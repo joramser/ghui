@@ -59,7 +59,9 @@ bun run dev
 
 ## Configuration
 
-- `GHUI_PR_FETCH_LIMIT`: max PRs fetched, defaults to `200`
+- `GHUI_PR_FETCH_LIMIT`: max PRs fetched, defaults to `500`
+- `GHUI_PR_PAGE_SIZE`: PRs per page, defaults to `50` and caps at `100`
+- `GHUI_COMMAND_TIMEOUT_MS`: command timeout in milliseconds, defaults to `15000`
 - `GHUI_RUN_FETCH_LIMIT`: max workflow runs fetched per PR, defaults to `20`
 
 Example:

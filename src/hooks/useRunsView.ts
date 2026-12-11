@@ -1,6 +1,6 @@
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { useCallback, useMemo } from "react"
-import * as AsyncResult from "effect/unstable/reactivity/AsyncResult"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type { PullRequestItem, WorkflowRun, WorkflowRunDetails } from "../domain.js"
 import type { RunsViewCtx } from "../keymap/runsView.js"
 import { openUrlAtom } from "../services/systemAtoms.js"

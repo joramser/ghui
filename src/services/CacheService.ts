@@ -1,10 +1,10 @@
 import { mkdir } from "node:fs/promises"
 import { dirname } from "node:path"
 import { SqliteClient, SqliteMigrator } from "@effect/sql-sqlite-bun"
-import { Context, Effect, Layer, Schema } from "effect"
-import * as Migrator from "effect/unstable/sql/Migrator"
-import * as SqlClient from "effect/unstable/sql/SqlClient"
-import type { SqlError } from "effect/unstable/sql/SqlError"
+import { Array as Arr, Context, Effect, Layer, Schema } from "effect"
+import * as Migrator from "effect/sql/Migrator"
+import * as SqlClient from "effect/sql/SqlClient"
+import type { SqlError } from "effect/sql/SqlError"
 import {
 	checkConclusions,
 	checkRollupStatuses,
@@ -40,7 +40,7 @@ export interface RepoRollupRow {
 	readonly lastActivityAt: Date | null
 }
 
-export class CacheError extends Schema.TaggedErrorClass<CacheError>()("CacheError", {
+export class CacheError extends Schema.TaggedError<CacheError>()("CacheError", {
 	operation: Schema.String,
 	cause: Schema.Defect(),
 }) {}
@@ -449,9 +449,9 @@ const pullRequestRow = (pullRequest: PullRequestItem, updatedAt = new Date().toI
 })
 
 const upsertPullRequestRowsSql = (sql: SqlClient.SqlClient, pullRequests: readonly PullRequestItem[]): Effect.Effect<void, SqlError> => {
-	if (pullRequests.length === 0) return Effect.void
+	if (!Arr.isReadonlyArrayNonEmpty(pullRequests)) return Effect.void
 	const updatedAt = new Date().toISOString()
-	const rows = pullRequests.map((pullRequest) => pullRequestRow(pullRequest, updatedAt))
+	const rows = Arr.map(pullRequests, (pullRequest) => pullRequestRow(pullRequest, updatedAt))
 	return sql`INSERT INTO pull_requests ${sql.insert(rows)}
 		ON CONFLICT(pr_key) DO UPDATE SET
 			repository = excluded.repository,
@@ -484,9 +484,9 @@ const issueRow = (issue: IssueItem, updatedAt = new Date().toISOString()) => ({
 })
 
 const upsertIssueRowsSql = (sql: SqlClient.SqlClient, issues: readonly IssueItem[]): Effect.Effect<void, SqlError> => {
-	if (issues.length === 0) return Effect.void
+	if (!Arr.isReadonlyArrayNonEmpty(issues)) return Effect.void
 	const updatedAt = new Date().toISOString()
-	const rows = issues.map((issue) => issueRow(issue, updatedAt))
+	const rows = Arr.map(issues, (issue) => issueRow(issue, updatedAt))
 	return sql`INSERT INTO issues ${sql.insert(rows)}
 		ON CONFLICT(issue_key) DO UPDATE SET
 			repository = excluded.repository,
@@ -769,14 +769,12 @@ const liveCacheService = (sql: SqlClient.SqlClient) => {
 				entry.issueCount = row.count
 				bumpActivity(entry, row.last_activity_at)
 			}
-			return [...byRepository.entries()].map(
-				([repository, entry]): RepoRollupRow => ({
-					repository,
-					pullRequestCount: entry.pullRequestCount,
-					issueCount: entry.issueCount,
-					lastActivityAt: entry.lastActivityAt,
-				}),
-			)
+			return [...byRepository.entries()].map(([repository, entry]): RepoRollupRow => ({
+				repository,
+				pullRequestCount: entry.pullRequestCount,
+				issueCount: entry.issueCount,
+				lastActivityAt: entry.lastActivityAt,
+			}))
 		}).pipe(Effect.mapError((cause) => toCacheError("readRepoRollup", cause)))
 
 	const readRepositoryDetails = (repository: string): Effect.Effect<RepositoryDetails | null, CacheError> =>

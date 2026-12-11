@@ -1,6 +1,6 @@
 import { RegistryContext, useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { ScrollBoxRenderable } from "@opentui/core"
-import * as AsyncResult from "effect/unstable/reactivity/AsyncResult"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { Cause } from "effect"
 import { type MutableRefObject, useCallback, useContext, useLayoutEffect, useMemo, useRef } from "react"
 import type { LoadStatus, PullRequestItem } from "../../domain.js"

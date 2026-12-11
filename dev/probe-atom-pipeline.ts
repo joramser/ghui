@@ -19,9 +19,9 @@
 
 process.env.GHUI_DEBUG_LOG ??= "/tmp/ghui-debug.log"
 
-import * as Atom from "effect/unstable/reactivity/Atom"
-import * as AtomRegistry from "effect/unstable/reactivity/AtomRegistry"
-import * as AsyncResult from "effect/unstable/reactivity/AsyncResult"
+import * as Atom from "effect/reactivity/Atom"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { activeViewAtom, displayedPullRequestsAtom, pullRequestsAtom, queueLoadCacheAtom, resolveLoad, visiblePullRequestsAtom } from "../src/ui/pullRequests/atoms.js"
 import { filteredPullRequestsAtom } from "../src/ui/pullRequests/atoms.js"
 import type { PullRequestView } from "../src/pullRequestViews.js"

@@ -1,6 +1,6 @@
 import { RegistryContext } from "@effect/atom-react"
 import { Effect } from "effect"
-import * as AtomRegistry from "effect/unstable/reactivity/AtomRegistry"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { type MutableRefObject, useContext, useEffect, useRef, useState } from "react"
 import type { LoadStatus, PullRequestItem } from "../../domain.js"
 import { errorMessage } from "../../errors.js"

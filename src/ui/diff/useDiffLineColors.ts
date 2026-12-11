@@ -163,10 +163,8 @@ export const useDiffLineColors = ({
 		for (const anchor of diffCommentThreadAnchors) {
 			applyLineColor(anchor, diffCommentLineColor(anchor, "thread"))
 		}
-		if (selectedDiffCommentRangeAnchors.length > 0) {
-			for (const anchor of selectedDiffCommentRangeAnchors) {
-				applyLineColor(anchor, diffCommentLineColor(anchor, "range"), true)
-			}
+		for (const anchor of selectedDiffCommentRangeAnchors) {
+			applyLineColor(anchor, diffCommentLineColor(anchor, "range"), true)
 		}
 		if (selectedDiffCommentAnchor) {
 			applyLineColor(selectedDiffCommentAnchor, diffCommentLineColor(selectedDiffCommentAnchor, "selected"), true)

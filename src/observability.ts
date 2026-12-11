@@ -1,13 +1,13 @@
 import { Config, Effect, Layer } from "effect"
-import { FetchHttpClient } from "effect/unstable/http"
-import { OtlpLogger, OtlpSerialization, OtlpTracer } from "effect/unstable/observability"
+import { FetchHttpClient } from "effect/http"
+import { OtlpLogger, OtlpSerialization, OtlpTracer } from "effect/observability"
 
 const observabilityConfig = Config.all({
-	endpoint: Config.string("GHUI_OTLP_ENDPOINT").pipe(
+	endpoint: Config.String("GHUI_OTLP_ENDPOINT").pipe(
 		Config.withDefault(""),
 		Config.map((value) => value.trim()),
 	),
-	motelPort: Config.string("GHUI_MOTEL_PORT").pipe(
+	motelPort: Config.String("GHUI_MOTEL_PORT").pipe(
 		Config.withDefault(""),
 		Config.map((value) => value.trim()),
 	),

@@ -100,7 +100,7 @@ export const loadStoredEditorConfig: Effect.Effect<StoredEditorConfig> = Effect.
 	() => Effect.succeed({ editorCommand: null, repoPaths: {} } satisfies StoredEditorConfig),
 )
 
-export const saveStoredThemeId = (theme: ThemeId): Effect.Effect<void> =>
+export const saveStoredThemeId = (theme: ThemeId) =>
 	Effect.tryPromise(async () => {
 		const config = await readStoredConfig()
 		if (config.themeMode !== "system" && config.theme === theme) return
@@ -108,7 +108,7 @@ export const saveStoredThemeId = (theme: ThemeId): Effect.Effect<void> =>
 		await writeStoredConfig({ ...config, themeMode: "fixed", theme })
 	})
 
-export const saveStoredThemeConfig = (themeConfig: ThemeConfig): Effect.Effect<void> =>
+export const saveStoredThemeConfig = (themeConfig: ThemeConfig) =>
 	Effect.tryPromise(async () => {
 		const config = await readStoredConfig()
 		const nextConfig =
@@ -124,7 +124,7 @@ export const saveStoredThemeConfig = (themeConfig: ThemeConfig): Effect.Effect<v
 		await writeStoredConfig(nextConfig)
 	})
 
-export const saveStoredDiffWhitespaceMode = (diffWhitespaceMode: DiffWhitespaceMode): Effect.Effect<void> =>
+export const saveStoredDiffWhitespaceMode = (diffWhitespaceMode: DiffWhitespaceMode) =>
 	Effect.tryPromise(async () => {
 		const config = await readStoredConfig()
 		if (config.diffWhitespaceMode === diffWhitespaceMode) return

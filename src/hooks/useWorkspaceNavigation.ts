@@ -1,5 +1,5 @@
 import type { MutableRefObject } from "react"
-import type * as Atom from "effect/unstable/reactivity/Atom"
+import type * as Atom from "effect/reactivity/Atom"
 import { useAtomSet } from "@effect/atom-react"
 import { devLog } from "../devLog.js"
 import type { PullRequestItem } from "../domain.js"

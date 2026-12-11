@@ -1,5 +1,5 @@
 import { Effect } from "effect"
-import * as Atom from "effect/unstable/reactivity/Atom"
+import * as Atom from "effect/reactivity/Atom"
 import { errorMessage } from "../errors.js"
 import { BrowserOpener } from "../services/BrowserOpener.js"
 import { Clipboard } from "../services/Clipboard.js"
@@ -81,17 +81,16 @@ import { defineCommand, type CommandDefinition } from "./registry.js"
 const queueModeHandoffKey = (mode: PullRequestUserQueueMode) =>
 	mode === "authored" ? ("viewAuthored" as const) : mode === "review" ? ("viewReview" as const) : mode === "assigned" ? ("viewAssigned" as const) : ("viewMentioned" as const)
 
-const queueViewCommands = pullRequestQueueModes.map(
-	(mode): CommandDefinition =>
-		defineCommand({
-			id: `view.${mode}`,
-			title: queueViewTitleFor(mode),
-			scope: "View",
-			subtitle: queueViewSubtitleAtom(mode),
-			keywords: [mode, "queue", "view"],
-			disabledReason: queueViewAlreadyActiveReasonAtom(mode),
-			run: Effect.sync(() => invokeHandoff(queueModeHandoffKey(mode))),
-		}),
+const queueViewCommands = pullRequestQueueModes.map((mode): CommandDefinition =>
+	defineCommand({
+		id: `view.${mode}`,
+		title: queueViewTitleFor(mode),
+		scope: "View",
+		subtitle: queueViewSubtitleAtom(mode),
+		keywords: [mode, "queue", "view"],
+		disabledReason: queueViewAlreadyActiveReasonAtom(mode),
+		run: Effect.sync(() => invokeHandoff(queueModeHandoffKey(mode))),
+	}),
 )
 
 const workspaceSurfaceCommands = workspaceSurfaces.map((surface, index): CommandDefinition => {
