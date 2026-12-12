@@ -1,6 +1,9 @@
 import packageJson from "../package.json" with { type: "json" }
 
-const help = `ghui ${packageJson.version}
+declare const __GHUI_VERSION__: string | undefined
+const version = typeof __GHUI_VERSION__ === "string" ? __GHUI_VERSION__ : packageJson.version
+
+const help = `ghui ${version}
 
 GitHub pull request inbox · joramser/ghui
 
@@ -34,7 +37,7 @@ if (command === "-h" || command === "--help" || command === "help") {
 }
 
 if (command === "-v" || command === "--version" || command === "version") {
-	console.log(packageJson.version)
+	console.log(version)
 	process.exit(0)
 }
 

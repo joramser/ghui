@@ -29,7 +29,7 @@ You can run the launcher by absolute path from another repository. It keeps the 
 
 ## Install with mise
 
-The first fork release is pending. Once it is published, use the [mise GitHub backend](https://mise.jdx.dev/dev-tools/backends/github.html) on macOS or Linux, on arm64 or x64. The standalone executable requires an authenticated GitHub CLI. Bun is only needed for development.
+Use the [mise GitHub backend](https://mise.jdx.dev/dev-tools/backends/github.html) on macOS or Linux, on arm64 or x64. Every push to `main` automatically publishes a new standalone release. The standalone executable requires an authenticated GitHub CLI. Bun is only needed for development.
 
 ```sh
 mise use -g github:joramser/ghui@latest
@@ -52,7 +52,7 @@ bun run smoke
 bun run build:standalone
 ```
 
-The test command runs the app and keymap suites once. Use `bun run test:keymap` for just the dispatcher library. The build writes the host archive and SHA-256 checksum under `dist/release/`. To check the archive, run `bun run smoke -- darwin-arm64` with your host target. See [release instructions](AGENTS.md#releases) for the tag workflow.
+The test command runs the app and keymap suites once. Use `bun run test:keymap` for just the dispatcher library. The build writes the host archive and SHA-256 checksum under `dist/release/`. To check the archive, run `bun run smoke -- darwin-arm64` with your host target. See [release instructions](AGENTS.md#releases) for how pushes to `main` publish releases.
 
 ## Configuration
 

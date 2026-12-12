@@ -2,7 +2,12 @@ name: Release standalone binaries
 
 on:
   push:
-    tags: ['v*.*.*']
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -11,8 +16,23 @@ jobs:
   check:
     uses: ./.github/workflows/ci.yml
 
-  build:
+  version:
     needs: check
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.compute.outputs.version }}
+      tag: ${{ steps.compute.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: compute
+        run: |
+          base="$(jq -r '.version | split(".")[0:2] | join(".")' package.json)"
+          version="${base}.${GITHUB_RUN_NUMBER}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${version}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
     strategy:
       matrix:
         include:
@@ -26,11 +46,13 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
-      - name: Verify release version
-        run: test "$GITHUB_REF_NAME" = "v$(bun -p 'require("./package.json").version')"
       - run: bun install --frozen-lockfile
-      - run: bun run build:standalone -- ${{ matrix.target }}
-      - run: bun run smoke -- ${{ matrix.target }}
+      - name: Build and verify standalone binary
+        env:
+          GHUI_RELEASE_VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          bun run build:standalone -- ${{ matrix.target }}
+          bun run smoke -- ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         with:
           name: ghui-${{ matrix.target }}
@@ -38,7 +60,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -50,9 +72,10 @@ jobs:
       - name: Verify and publish release assets
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
         run: |
           cat ghui-*.tar.gz.sha256 > checksums.txt
           test "$(wc -l < checksums.txt)" -eq 4
           sha256sum --check checksums.txt
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "$GITHUB_REF_NAME" --generate-notes ghui-*.tar.gz checksums.txt
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$TAG" --generate-notes ghui-*.tar.gz checksums.txt

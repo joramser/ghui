@@ -32,6 +32,7 @@ await mkdir(releaseDir, { recursive: true })
 
 const checksums: string[] = []
 const hostTargetId = currentReleaseTargetId()
+const releaseVersion = process.env.GHUI_RELEASE_VERSION?.trim() || null
 
 for (const target of targets) {
 	const stageDir = join(releaseDir, target.id)
@@ -40,7 +41,17 @@ for (const target of targets) {
 	const assetPath = join(releaseDir, assetName)
 
 	await mkdir(stageDir, { recursive: true })
-	run(["bun", "build", "--compile", "--bytecode", "--format=esm", `--target=${target.bunTarget}`, `--outfile=${binaryPath}`, "src/standalone.ts"])
+	run([
+		"bun",
+		"build",
+		"--compile",
+		"--bytecode",
+		"--format=esm",
+		`--target=${target.bunTarget}`,
+		...(releaseVersion ? [`--define=__GHUI_VERSION__=${JSON.stringify(releaseVersion)}`] : []),
+		`--outfile=${binaryPath}`,
+		"src/standalone.ts",
+	])
 	await chmod(binaryPath, 0o755)
 
 	if (target.id === hostTargetId) {

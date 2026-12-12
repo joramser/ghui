@@ -8,9 +8,9 @@
 
 ## Releases
 
-- This fork distributes standalone executables via GitHub Releases and mise. The package is private. Record user-facing changes in commit history and summarize them in CHANGELOG.md for each release.
-- For an authorized release, bump package.json, update CHANGELOG.md and run the checks above plus `bun run build:standalone` and `bun run smoke`. Commit, push main and push the matching `vX.Y.Z` tag to origin.
-- [The release workflow](.github/workflows/release.yml) checks the tag and publishes archives and SHA-256 checksums for macOS and Linux on arm64 and x64. Verify the release and test `mise exec github:joramser/ghui@X.Y.Z -- ghui --version`.
+- This fork distributes standalone executables via GitHub Releases and mise. The package is private.
+- Pushing to `main` automatically runs [the release workflow](.github/workflows/release.yml): it executes CI, computes a monotonic `v<major>.<minor>.<run_number>` version from `package.json`, builds and smoke-tests standalone archives for macOS and Linux on arm64 and x64, and publishes a GitHub Release with `checksums.txt`.
+- No manual tagging or changelog ceremony is required for routine updates — verify `mise upgrade github:joramser/ghui` (or `mise exec github:joramser/ghui@latest -- ghui --version`) after a push to `main`. Bump `package.json` `major.minor` only when you intentionally want to advance the version prefix.
 
 ## UI Conventions
 

@@ -64,19 +64,20 @@ const checkBoot = async (executable: string) => {
 	assert.match(stdout, /MY PRs/, `Expected ${executable} to render MY PRs. stderr:\n${stderr}`)
 	assert.match(stdout, /ASSIGNED/, `Expected ${executable} to render ASSIGNED. stderr:\n${stderr}`)
 }
-const check = async (executable: string) => {
-	assert.equal(run(executable, "--version"), manifest.version)
+const expectedReleaseVersion = process.env.GHUI_RELEASE_VERSION?.trim() || manifest.version
+const check = async (executable: string, expectedVersion: string) => {
+	assert.equal(run(executable, "--version"), expectedVersion)
 	assert.match(run(executable, "--help"), /joramser\/ghui/)
 	await checkBoot(executable)
 }
 try {
-	await check(join(import.meta.dir, "../bin/ghui"))
+	await check(join(import.meta.dir, "../bin/ghui"), manifest.version)
 	const target = Bun.argv[2]
 	if (target) {
 		assert.equal(target, currentReleaseTargetId())
 		const archive = join(import.meta.dir, "../dist/release", `ghui-${target}.tar.gz`)
 		run("tar", "-xzf", archive, "ghui")
-		await check(join(dir, "ghui"))
+		await check(join(dir, "ghui"), expectedReleaseVersion)
 	}
 	const cached = await Effect.runPromise(
 		CacheService.use((cache) => cache.readQueue("smoke", { _tag: "Queue", mode: "authored", repository: null })).pipe(
