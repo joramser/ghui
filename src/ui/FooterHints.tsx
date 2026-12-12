@@ -13,7 +13,6 @@ export interface HintsContext {
 	readonly width: number
 	readonly filterMode: boolean
 	readonly showFilterClear: boolean
-	readonly showWorkspaceBack: boolean
 	readonly detailFullView: boolean
 	readonly diffFullView: boolean
 	readonly diffRangeActive: boolean
@@ -24,10 +23,6 @@ export interface HintsContext {
 	readonly commentsViewCanEditSelected: boolean
 	readonly commentsViewCount: number
 	readonly canOpenDetails: boolean
-	readonly canOpenRepository: boolean
-	readonly canAddRepository: boolean
-	readonly canRemoveRepository: boolean
-	readonly canCycleScopeFilter: boolean
 	readonly canOpenDiff: boolean
 	readonly canOpenComments: boolean
 	readonly hasError: boolean
@@ -86,18 +81,14 @@ const defaultHints = (ctx: HintsContext): readonly HintItem[] => {
 
 	return [
 		{ key: "/", label: "filter" },
-		{ key: "b", label: ctx.showFilterClear ? "clear" : "back", when: ctx.showFilterClear || ctx.showWorkspaceBack },
+		{ key: "b", label: "clear", when: ctx.showFilterClear },
 		{ key: "r", label: "retry", when: ctx.hasError },
-		{ key: "a", label: "add repo", when: ctx.canAddRepository },
-		{ key: "enter", label: "open repo", when: ctx.canOpenRepository },
-		{ key: "x", label: "remove", when: ctx.canRemoveRepository },
-		{ key: "enter", label: compact ? "view" : "details", when: !ctx.canAddRepository, disabled: !ctx.canOpenDetails },
-		{ key: "c", label: compact ? "chat" : "comments", when: !ctx.canAddRepository, disabled: !ctx.canOpenComments },
+		{ key: "enter", label: compact ? "view" : "details", disabled: !ctx.canOpenDetails },
+		{ key: "c", label: compact ? "chat" : "comments", disabled: !ctx.canOpenComments },
 		{ key: "?", label: compact ? "help" : "commands" },
 		{ key: "←→", label: "tabs" },
-		{ key: "d", label: "diff", when: !ctx.canAddRepository, disabled: !ctx.canOpenDiff },
-		{ key: "a", label: "checks", when: !ctx.canAddRepository, disabled: !ctx.canOpenDiff },
-		{ key: "f", label: "filter", when: ctx.canCycleScopeFilter },
+		{ key: "d", label: "diff", disabled: !ctx.canOpenDiff },
+		{ key: "a", label: "checks", disabled: !ctx.canOpenDiff },
 		{ key: "r", label: "refresh", when: !ctx.hasError },
 		{ key: "↑↓", label: "move" },
 	]

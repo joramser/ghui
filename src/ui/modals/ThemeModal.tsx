@@ -31,6 +31,7 @@ export const ThemeModal = ({
 	const messageBottomRows = Math.max(0, maxVisible - messageTopRows - 1)
 	const toneLabel = state.tone === "dark" ? "Dark" : "Light"
 	const nextToneLabel = oppositeThemeTone(state.tone)
+	const hasOppositeTone = filterThemeDefinitions("", nextToneLabel).length > 0
 	const selectedDarkTheme = themeDefinitions.find((theme) => theme.id === state.darkTheme)
 	const selectedLightTheme = themeDefinitions.find((theme) => theme.id === state.lightTheme)
 	const fixedTheme = themeDefinitions.find((theme) => theme.id === state.fixedTheme)
@@ -61,7 +62,7 @@ export const ThemeModal = ({
 				<HintRow
 					items={[
 						{ key: "m", label: state.mode === "fixed" ? "follow system" : "fixed" },
-						{ key: "tab", label: `${nextToneLabel} mode` },
+						...(hasOppositeTone ? [{ key: "tab", label: `${nextToneLabel} mode` }] : []),
 						{ key: "enter", label: "save" },
 						{ key: state.filterMode ? "esc" : "b", label: "cancel" },
 					]}

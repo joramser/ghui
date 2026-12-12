@@ -137,7 +137,7 @@ describe("freshPullRequestLoad", () => {
 		expect(load.endCursor).toBe("team:next")
 	})
 	test("accepts an authoritative empty refresh over cached rows", () => {
-		const view = { _tag: "Repository", repository: "owner/repo" } as const
+		const view = { _tag: "Queue", mode: "authored", repository: null } as const
 		const previous = { view, data: [pullRequest()], fetchedAt: new Date(), endCursor: "cursor", hasNextPage: false }
 		const next = freshPullRequestLoad(view, { items: [], endCursor: null, hasNextPage: false }, previous, 500)
 

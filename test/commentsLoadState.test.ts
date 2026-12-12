@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test"
-import type { IssueItem, PullRequestComment } from "../src/domain.js"
+import type { PullRequestComment, PullRequestItem } from "../src/domain.js"
 import { useCommentsLoader } from "../src/hooks/useCommentsLoader.js"
 import { commentsHeaderStatus, commentsPaneMode, type StoredCommentLoadState } from "../src/ui/comments/loadState.js"
+import { pullRequestDiffKey } from "../src/ui/diff.js"
 
-const issue = { repository: "owner/repo", number: 42 } as IssueItem
-const key = "issue:owner/repo#42"
+const pullRequest = { repository: "owner/repo", number: 42, headRefOid: "abc123" } as PullRequestItem
+const key = pullRequestDiffKey(pullRequest)
 
 const deferred = <A>() => {
 	let resolve!: (value: A) => void
@@ -33,12 +34,11 @@ describe("comments load state", () => {
 			setPullRequestCommentsLoaded: (update) => {
 				states = update(states)
 			},
-			listPullRequestComments: async () => [],
-			listIssueComments: () => request.promise,
+			listPullRequestComments: () => request.promise,
 			flashNotice: (message) => notices.push(message),
 		})
 
-		loader.loadIssueComments(issue)
+		loader.loadPullRequestComments(pullRequest)
 		expect(states[key]).toEqual({ status: "loading", cached: false })
 
 		request.reject(new Error("GitHub unavailable"))
@@ -62,12 +62,11 @@ describe("comments load state", () => {
 			setPullRequestCommentsLoaded: (update) => {
 				states = update(states)
 			},
-			listPullRequestComments: async () => [],
-			listIssueComments: () => request.promise,
+			listPullRequestComments: () => request.promise,
 			flashNotice: () => {},
 		})
 
-		loader.loadIssueComments(issue)
+		loader.loadPullRequestComments(pullRequest)
 		expect(states[key]).toEqual({ status: "loading", cached: true })
 		expect(comments[key]).toEqual([cachedComment])
 
@@ -92,15 +91,14 @@ describe("comments load state", () => {
 			setPullRequestCommentsLoaded: (update) => {
 				states = update(states)
 			},
-			listPullRequestComments: async () => [],
-			listIssueComments: () => {
+			listPullRequestComments: () => {
 				calls++
 				return request.promise
 			},
 			flashNotice: () => {},
 		})
-		loader.loadIssueComments(issue)
-		loader.loadIssueComments(issue)
+		loader.loadPullRequestComments(pullRequest)
+		loader.loadPullRequestComments(pullRequest)
 		expect(calls).toBe(1)
 		const reply = { id: "new" } as PullRequestComment
 		comments = { [key]: [reply] }

@@ -93,11 +93,13 @@ export const useThemeModal = ({ themeModal, setThemeModal, closeActiveModal, fla
 
 	const openThemeModal = () => {
 		const systemConfig = themeConfig.mode === "system" ? themeConfig : systemThemeConfigForTheme(themeConfig.theme)
+		const initialTone = themeConfig.mode === "system" ? systemAppearance : themeToneForThemeId(themeId)
+		const tone: ThemeTone = filterThemeDefinitions("", initialTone).length > 0 ? initialTone : "dark"
 		setThemeModal({
 			query: "",
 			filterMode: false,
 			mode: themeConfig.mode,
-			tone: themeConfig.mode === "system" ? systemAppearance : themeToneForThemeId(themeId),
+			tone,
 			fixedTheme: themeConfig.mode === "fixed" ? themeConfig.theme : themeId,
 			darkTheme: systemConfig.darkTheme,
 			lightTheme: systemConfig.lightTheme,
@@ -171,6 +173,7 @@ export const useThemeModal = ({ themeModal, setThemeModal, closeActiveModal, fla
 	const toggleThemeTone = () => {
 		const current = themeModalRef.current
 		const tone: ThemeTone = current.tone === "dark" ? "light" : "dark"
+		if (filterThemeDefinitions("", tone).length === 0) return
 		const next = { ...current, query: "", filterMode: false, tone }
 		themeModalRef.current = next
 		setThemeModal(next)

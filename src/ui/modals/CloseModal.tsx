@@ -19,11 +19,9 @@ export const CloseModal = ({
 	loadingIndicator: string
 }) => {
 	const { contentWidth, bodyHeight } = standardModalDims(modalWidth, modalHeight)
-	const isIssue = state.kind === "issue"
-	const kindLabel = isIssue ? "issue" : "pull request"
-	const title = state.number ? `Close  #${state.number}` : `Close ${kindLabel}`
-	const subtitleText = isIssue ? "This will close the issue without resolving it." : "This will close the pull request without merging it."
-	const confirmLabel = isIssue ? "close issue" : "close"
+	const title = state.number ? `Close  #${state.number}` : "Close pull request"
+	const subtitleText = "This will close the pull request without merging it."
+	const confirmLabel = "close"
 	const rightText = state.running ? `${loadingIndicator} closing` : "confirm"
 	const repo = state.repository ? shortRepoName(state.repository) : ""
 	const titleLines = [fitCell(repo, contentWidth), fitCell(state.title, contentWidth)]

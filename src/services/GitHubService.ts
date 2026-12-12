@@ -2,13 +2,11 @@ import { Context, Effect, Layer, Schema } from "effect"
 import { config } from "../config.js"
 import {
 	type CreatePullRequestCommentInput,
-	type IssueItem,
 	type PullRequestComment,
 	type PullRequestItem,
 	type PullRequestMergeAction,
 	type PullRequestMergeInfo,
 	type PullRequestReviewComment,
-	type RepositoryDetails,
 	type RepositoryMergeMethods,
 	type SubmitPullRequestReviewInput,
 	type WorkflowRun,
@@ -25,14 +23,12 @@ import {
 	parseIssueComment,
 	parseIssueComments,
 	parseReviewBodies,
-	parseIssueSearchNode,
 	parsePullRequest,
 	parsePullRequestComment,
 	parsePullRequestComments,
 	parsePullRequestFiles,
 	parsePullRequestMergeInfo,
 	parsePullRequestSummary,
-	parseRepositoryDetails,
 	parseRepositoryMergeMethods,
 	parseRunDetails,
 	parseWorkflowRuns,
@@ -42,7 +38,6 @@ import {
 } from "./githubNormalize.js"
 import {
 	CommentsResponseSchema,
-	issueSearchQuery,
 	MergeInfoResponseSchema,
 	PullRequestAdminMergeResponseSchema,
 	PullRequestCommentSchema,
@@ -50,14 +45,9 @@ import {
 	PullRequestDetailResponseSchema,
 	PullRequestFilesResponseSchema,
 	pullRequestSummarySearchQuery,
-	RawIssueSearchNodeSchema,
 	RawPullRequestSummaryNodeSchema,
 	RepoLabelsResponseSchema,
-	RepositoryDetailsResponseSchema,
 	RepositoryMergeMethodsResponseSchema,
-	RepositoryPullRequestsResponseSchema,
-	repositoryDetailsQuery,
-	repositoryPullRequestsQuery,
 	SearchResponseSchema,
 	type SearchResponse,
 	ViewerSchema,
@@ -83,21 +73,17 @@ export class GitHubService extends Context.Service<
 	GitHubService,
 	{
 		readonly listPullRequestPage: (input: ItemListInput<"pullRequest">) => Effect.Effect<ItemPage<PullRequestItem>, GitHubError>
-		readonly listIssuePage: (input: ItemListInput<"issue">) => Effect.Effect<ItemPage<IssueItem>, GitHubError>
 		readonly getPullRequestDetails: (repository: string, number: number) => Effect.Effect<PullRequestItem, GitHubError>
-		readonly getRepositoryDetails: (repository: string) => Effect.Effect<RepositoryDetails, GitHubError>
 		readonly getAuthenticatedUser: () => Effect.Effect<string, GitHubError>
 		readonly getPullRequestDiff: (repository: string, number: number) => Effect.Effect<string, GitHubError>
 		readonly listWorkflowRunsForCommit: (repository: string, headSha: string) => Effect.Effect<readonly WorkflowRun[], GitHubError>
 		readonly getWorkflowRunDetails: (repository: string, runId: number) => Effect.Effect<WorkflowRunDetails, GitHubError>
 		readonly listPullRequestReviewComments: (repository: string, number: number) => Effect.Effect<readonly PullRequestReviewComment[], GitHubError>
 		readonly listPullRequestComments: (repository: string, number: number) => Effect.Effect<readonly PullRequestComment[], GitHubError>
-		readonly listIssueComments: (repository: string, number: number) => Effect.Effect<readonly PullRequestComment[], GitHubError>
 		readonly getPullRequestMergeInfo: (repository: string, number: number) => Effect.Effect<PullRequestMergeInfo, GitHubError>
 		readonly getRepositoryMergeMethods: (repository: string) => Effect.Effect<RepositoryMergeMethods, GitHubError>
 		readonly mergePullRequest: (repository: string, number: number, action: PullRequestMergeAction) => Effect.Effect<void, CommandError>
 		readonly closePullRequest: (repository: string, number: number) => Effect.Effect<void, CommandError>
-		readonly closeIssue: (repository: string, number: number) => Effect.Effect<void, CommandError>
 		readonly createPullRequestComment: (input: CreatePullRequestCommentInput) => Effect.Effect<PullRequestReviewComment, GitHubError>
 		readonly createPullRequestIssueComment: (repository: string, number: number, body: string) => Effect.Effect<PullRequestComment, GitHubError>
 		readonly replyToReviewComment: (repository: string, number: number, inReplyTo: string, body: string) => Effect.Effect<PullRequestComment, GitHubError>
@@ -110,8 +96,6 @@ export class GitHubService extends Context.Service<
 		readonly listRepoLabels: (repository: string) => Effect.Effect<readonly { readonly name: string; readonly color: string | null }[], GitHubError>
 		readonly addPullRequestLabel: (repository: string, number: number, label: string) => Effect.Effect<void, CommandError>
 		readonly removePullRequestLabel: (repository: string, number: number, label: string) => Effect.Effect<void, CommandError>
-		readonly addIssueLabel: (repository: string, number: number, label: string) => Effect.Effect<void, CommandError>
-		readonly removeIssueLabel: (repository: string, number: number, label: string) => Effect.Effect<void, CommandError>
 	}
 >()("ghui/GitHubService") {
 	static readonly layerNoDeps = Layer.effect(
@@ -130,91 +114,39 @@ export class GitHubService extends Context.Service<
 			const ghVoid = (label: string, args: readonly string[]) =>
 				command.run("gh", args).pipe(Effect.withSpan(`GitHubService.${label}`, { attributes: githubApiAttributes(label, args) }), Effect.asVoid)
 
-			// One search-page fetcher for items of any kind. Owns the GraphQL call,
-			// argument shaping, and decoder; the caller supplies the GraphQL query,
-			// the raw schema, and the parser.
-			const searchItemPage = <RawSchema extends Schema.Top, Item>(label: string, graphqlQuery: string, schema: RawSchema, parse: (node: RawSchema["Type"]) => Item) => {
-				const responseSchema = SearchResponseSchema(schema)
-				return <K extends "pullRequest" | "issue">(input: ItemListInput<K>, assignmentPhase?: "direct" | "team") =>
-					Effect.gen(function* () {
-						const args = [
-							"api",
-							"graphql",
-							"-f",
-							`query=${graphqlQuery}`,
-							"-F",
-							`searchQuery=${searchQualifier(input, assignmentPhase)}`,
-							"-F",
-							`first=${input.pageSize}`,
-							...(input.cursor ? ["-F", `after=${input.cursor}`] : []),
-						] as const
-						const response: SearchResponse<RawSchema["Type"]> = yield* ghJson(label, responseSchema, args)
-						return itemPage(response.data.search, parse)
-					})
-			}
+			const searchPullRequestPage = (input: ItemListInput<"pullRequest">, assignmentPhase?: "direct" | "team") =>
+				Effect.gen(function* () {
+					const args = [
+						"api",
+						"graphql",
+						"-f",
+						`query=${pullRequestSummarySearchQuery}`,
+						"-F",
+						`searchQuery=${searchQualifier(input, assignmentPhase)}`,
+						"-F",
+						`first=${input.pageSize}`,
+						...(input.cursor ? ["-F", `after=${input.cursor}`] : []),
+					] as const
+					const response: SearchResponse<typeof RawPullRequestSummaryNodeSchema.Type> = yield* ghJson(
+						"listPullRequestSearchPage",
+						SearchResponseSchema(RawPullRequestSummaryNodeSchema),
+						args,
+					)
+					return itemPage(response.data.search, parsePullRequestSummary)
+				})
 
-			const listPullRequestSearchPage = searchItemPage("listPullRequestSearchPage", pullRequestSummarySearchQuery, RawPullRequestSummaryNodeSchema, parsePullRequestSummary)
-			const listIssueSearchPage = searchItemPage("listIssueSearchPage", issueSearchQuery, RawIssueSearchNodeSchema, parseIssueSearchNode)
-
-			// Repo-scoped PRs use GitHub's `repository.pullRequests` connection rather
-			// than `search`; it's faster and returns authoritative repo ordering.
-			const listRepositoryPullRequestPage = Effect.fn("GitHubService.listRepositoryPullRequestPage")(function* (input: {
-				repository: string
-				cursor: string | null
-				pageSize: number
-			}) {
-				const repo = repositoryParts(input.repository)
-				if (!repo) {
-					return yield* new CommandError({ command: "gh", args: [], detail: `Invalid repository: ${input.repository}`, cause: input.repository })
-				}
-
-				const args = [
-					"api",
-					"graphql",
-					"-f",
-					`query=${repositoryPullRequestsQuery}`,
-					"-F",
-					`owner=${repo.owner}`,
-					"-F",
-					`name=${repo.name}`,
-					"-F",
-					`first=${input.pageSize}`,
-					...(input.cursor ? ["-F", `after=${input.cursor}`] : []),
-				] as const
-				const response = yield* ghJson("listRepositoryPullRequestPage", RepositoryPullRequestsResponseSchema, args)
-				const connection = response.data.repository?.pullRequests
-				if (!connection) {
-					return yield* new CommandError({ command: "gh", args: [], detail: `Repository not found: ${input.repository}`, cause: input.repository })
-				}
-				return itemPage(connection, parsePullRequestSummary)
-			})
-
-			// One page-fetcher per kind, accepting the unified `ItemListInput`.
-			// Mode "all" with a repository uses GitHub's repository connection (faster
-			// and authoritative ordering); everything else uses the search endpoint.
 			const listPullRequestPage = Effect.fn("GitHubService.listPullRequestPage")(function* (input: ItemListInput<"pullRequest">) {
 				const pageSize = Math.max(1, Math.min(100, input.pageSize))
-				if (input.mode === "all" && input.repository !== null) {
-					return yield* listRepositoryPullRequestPage({ repository: input.repository, cursor: input.cursor, pageSize })
-				}
-				if (input.mode !== "assigned") return yield* listPullRequestSearchPage({ ...input, pageSize })
+				if (input.mode !== "assigned") return yield* searchPullRequestPage({ ...input, pageSize })
 				// Finish direct assignments before spending any of the page budget on teams.
 				const teamPrefix = "team:"
 				const teamOnly = input.cursor?.startsWith(teamPrefix)
-				const direct = teamOnly ? null : yield* listPullRequestSearchPage({ ...input, pageSize }, "direct")
+				const direct = teamOnly ? null : yield* searchPullRequestPage({ ...input, pageSize }, "direct")
 				if (direct?.hasNextPage) return direct
 				const items = direct?.items ?? []
 				if (items.length === pageSize) return { items, hasNextPage: true, endCursor: teamPrefix }
-				const team = yield* listPullRequestSearchPage(
-					{ ...input, pageSize: pageSize - items.length, cursor: teamOnly ? input.cursor?.slice(teamPrefix.length) || null : null },
-					"team",
-				)
+				const team = yield* searchPullRequestPage({ ...input, pageSize: pageSize - items.length, cursor: teamOnly ? input.cursor?.slice(teamPrefix.length) || null : null }, "team")
 				return { ...team, items: [...items, ...team.items], endCursor: team.endCursor ? teamPrefix + team.endCursor : null }
-			})
-
-			const listIssuePage = Effect.fn("GitHubService.listIssuePage")(function* (input: ItemListInput<"issue">) {
-				const pageSize = Math.max(1, Math.min(100, input.pageSize))
-				return yield* listIssueSearchPage({ ...input, pageSize })
 			})
 
 			const getPullRequestDetails = Effect.fn("GitHubService.getPullRequestDetails")(function* (repository: string, number: number) {
@@ -247,28 +179,6 @@ export class GitHubService extends Context.Service<
 				Effect.cachedWithTTL("5 minutes"),
 			)
 			const getAuthenticatedUser = () => authenticatedUser
-
-			const getRepositoryDetails = Effect.fn("GitHubService.getRepositoryDetails")(function* (repository: string) {
-				const repo = repositoryParts(repository)
-				if (!repo) {
-					return yield* new CommandError({ command: "gh", args: [], detail: `Invalid repository: ${repository}`, cause: repository })
-				}
-				const response = yield* ghJson("getRepositoryDetails", RepositoryDetailsResponseSchema, [
-					"api",
-					"graphql",
-					"-f",
-					`query=${repositoryDetailsQuery}`,
-					"-F",
-					`owner=${repo.owner}`,
-					"-F",
-					`name=${repo.name}`,
-				])
-				const node = response.data.repository
-				if (!node) {
-					return yield* new CommandError({ command: "gh", args: [], detail: `Repository not found: ${repository}`, cause: repository })
-				}
-				return parseRepositoryDetails(repository, node)
-			})
 
 			const getPullRequestDiff = (repository: string, number: number) =>
 				ghJson("getPullRequestDiff", PullRequestFilesResponseSchema, ["api", "--paginate", "--slurp", `repos/${repository}/pulls/${number}/files`]).pipe(
@@ -317,9 +227,6 @@ export class GitHubService extends Context.Service<
 
 				return sortComments([...issueComments, ...reviewComments, ...reviews])
 			})
-
-			const listIssueComments = (repository: string, number: number) =>
-				ghJson("listIssueComments", CommentsResponseSchema, ["api", "--paginate", "--slurp", `repos/${repository}/issues/${number}/comments`]).pipe(Effect.map(parseIssueComments))
 
 			const getPullRequestMergeInfo = Effect.fn("GitHubService.getPullRequestMergeInfo")(function* (repository: string, number: number) {
 				const info = yield* ghJson("getPullRequestMergeInfo", MergeInfoResponseSchema, [
@@ -370,8 +277,6 @@ export class GitHubService extends Context.Service<
 				ghVoid("mergePullRequest", ["pr", "merge", String(number), "--repo", repository, ...mergeActionCliArgs(action)])
 
 			const closePullRequest = (repository: string, number: number) => ghVoid("closePullRequest", ["pr", "close", String(number), "--repo", repository])
-
-			const closeIssue = (repository: string, number: number) => ghVoid("closeIssue", ["issue", "close", String(number), "--repo", repository])
 
 			const createPullRequestIssueComment = Effect.fn("GitHubService.createPullRequestIssueComment")(function* (repository: string, number: number, body: string) {
 				const response = yield* command.runSchema(PullRequestCommentSchema, "gh", [
@@ -469,29 +374,19 @@ export class GitHubService extends Context.Service<
 			const removePullRequestLabel = (repository: string, number: number, label: string) =>
 				ghVoid("removePullRequestLabel", ["pr", "edit", String(number), "--repo", repository, "--remove-label", label])
 
-			const addIssueLabel = (repository: string, number: number, label: string) =>
-				ghVoid("addIssueLabel", ["issue", "edit", String(number), "--repo", repository, "--add-label", label])
-
-			const removeIssueLabel = (repository: string, number: number, label: string) =>
-				ghVoid("removeIssueLabel", ["issue", "edit", String(number), "--repo", repository, "--remove-label", label])
-
 			return GitHubService.of({
 				listPullRequestPage,
-				listIssuePage,
 				getPullRequestDetails,
-				getRepositoryDetails,
 				getAuthenticatedUser,
 				getPullRequestDiff,
 				listWorkflowRunsForCommit,
 				getWorkflowRunDetails,
 				listPullRequestReviewComments,
 				listPullRequestComments,
-				listIssueComments,
 				getPullRequestMergeInfo,
 				getRepositoryMergeMethods,
 				mergePullRequest,
 				closePullRequest,
-				closeIssue,
 				createPullRequestComment,
 				createPullRequestIssueComment,
 				replyToReviewComment,
@@ -504,8 +399,6 @@ export class GitHubService extends Context.Service<
 				listRepoLabels,
 				addPullRequestLabel,
 				removePullRequestLabel,
-				addIssueLabel,
-				removeIssueLabel,
 			})
 		}),
 	)

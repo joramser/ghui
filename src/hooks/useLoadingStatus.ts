@@ -19,11 +19,7 @@ export interface UseLoadingStatusInput {
 	readonly pullRequestResult: PullRequestResult
 	readonly pullRequestLoad: PullRequestLoadShape | null
 	readonly pullRequestStatus: "loading" | "ready" | "error"
-	readonly issuesStatus: "loading" | "ready" | "error"
 	readonly isLoadingMorePullRequests: boolean
-	readonly issueFetchInFlight: boolean
-	readonly isLoadingMoreIssues: boolean
-	readonly activeWorkspaceSurface: "pullRequests" | "issues" | "repos"
 	readonly selectedCommentsStatus: "idle" | "loading" | "ready" | "error"
 	readonly selectedDiffState: PullRequestDiffState | undefined
 	readonly labelModal: LabelModalState
@@ -46,21 +42,13 @@ export interface LoadingStatus {
 	readonly loadingIndicator: string
 }
 
-/**
- * Combines loading indicators for the active surface and its modals,
- * and records the first completed startup load.
- */
 export const useLoadingStatus = ({
 	selectedPullRequestDetailKey,
 	detailHydrationState,
 	pullRequestResult,
 	pullRequestLoad,
 	pullRequestStatus,
-	issuesStatus,
 	isLoadingMorePullRequests,
-	issueFetchInFlight,
-	isLoadingMoreIssues,
-	activeWorkspaceSurface,
 	selectedCommentsStatus,
 	selectedDiffState,
 	labelModal,
@@ -76,14 +64,11 @@ export const useLoadingStatus = ({
 	const selectedPullRequestDetailError = selectedPullRequestDetailHydrationState?._tag === "Error" ? (selectedPullRequestDetailHydrationState.message ?? null) : null
 	const isHydratingPullRequestDetails = selectedPullRequestDetailHydrationState?._tag === "Loading"
 	const isRefreshingPullRequests = pullRequestResult.waiting && pullRequestLoad !== null
-	const isActiveSurfaceLoading =
-		(activeWorkspaceSurface === "pullRequests" && (pullRequestStatus === "loading" || isRefreshingPullRequests || isHydratingPullRequestDetails || isLoadingMorePullRequests)) ||
-		(activeWorkspaceSurface === "issues" && (issuesStatus === "loading" || issueFetchInFlight || isLoadingMoreIssues))
+	const isActiveSurfaceLoading = pullRequestStatus === "loading" || isRefreshingPullRequests || isHydratingPullRequestDetails || isLoadingMorePullRequests
 	const hasActiveLoadingIndicator =
 		pullRequestResult.waiting ||
 		isHydratingPullRequestDetails ||
 		isLoadingMorePullRequests ||
-		(activeWorkspaceSurface === "issues" && (issueFetchInFlight || isLoadingMoreIssues)) ||
 		selectedCommentsStatus === "loading" ||
 		labelModal.loading ||
 		closeModal.running ||

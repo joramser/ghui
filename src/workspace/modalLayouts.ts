@@ -36,11 +36,9 @@ export interface ModalLayouts {
 	readonly PullRequestState: ModalRect
 	readonly Comment: ModalRect
 	readonly CommentThread: ModalRect
-	readonly Filter: ModalRect
 	readonly SubmitReview: ModalRect
 	readonly Merge: ModalRect
 	readonly Theme: ModalRect
-	readonly OpenRepository: ModalRect
 	readonly CommandPalette: ModalRect
 }
 
@@ -70,11 +68,9 @@ export const computeModalLayouts = ({ contentWidth, terminalHeight, longestLabel
 		PullRequestState: sized(46, 68, 12, 9),
 		Comment: sized(46, 76, 8, 16),
 		CommentThread: sized(50, 86, 8, 22),
-		Filter: sized(58, 76, 10, 12),
 		SubmitReview: sized(54, 84, 8, 18),
 		Merge: sized(46, 68, 14, 20),
 		Theme: sized(38, 58, 12, 16),
-		OpenRepository: sized(46, 76, 8, 8),
 		CommandPalette: sized(50, 88, 8, 24),
 	}
 }

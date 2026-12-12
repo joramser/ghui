@@ -5,9 +5,6 @@ export interface HeaderDerivations {
 	readonly headerRight: string
 	readonly headerLeftWidth: number
 	readonly homeCrumb: string
-	readonly breadcrumbSeparator: string
-	readonly breadcrumbSeparatorText: string
-	readonly headerRepoWidth: number
 }
 
 export const computeHeaderDerivations = (input: {
@@ -20,13 +17,10 @@ export const computeHeaderDerivations = (input: {
 	readonly retryProgress: RetryProgress
 	readonly loadingIndicator: string | null
 	readonly headerFooterWidth: number
-	readonly selectedRepository: string | null
 }): HeaderDerivations => {
-	const { username, notice, headerFooterWidth, selectedRepository, retryProgress, visibleFilterText, loadingIndicator } = input
+	const { username, notice, headerFooterWidth, retryProgress, visibleFilterText, loadingIndicator } = input
 	const homeCrumb = input.title
-	const breadcrumbSeparator = "/"
-	const breadcrumbSeparatorText = ` ${breadcrumbSeparator} `
-	const available = headerFooterWidth - homeCrumb.length - (selectedRepository ? breadcrumbSeparatorText.length + 1 : 0) - 1
+	const available = headerFooterWidth - homeCrumb.length - 1
 	const status = () => {
 		if (input.filterMode) return visibleFilterText ? `/ ${visibleFilterText.slice(-(available - 3))}█` : `/ █ ${input.filterPlaceholder}`
 		if (notice) return notice
@@ -37,8 +31,7 @@ export const computeHeaderDerivations = (input: {
 	}
 	const headerRight = trimCell(status(), available)
 	const headerLeftWidth = headerFooterWidth - headerRight.length
-	const headerRepoWidth = selectedRepository ? Math.max(0, headerLeftWidth - homeCrumb.length - breadcrumbSeparatorText.length) : 0
-	return { headerRight, headerLeftWidth, homeCrumb, breadcrumbSeparator, breadcrumbSeparatorText, headerRepoWidth }
+	return { headerRight, headerLeftWidth, homeCrumb }
 }
 
 /**

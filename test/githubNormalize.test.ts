@@ -12,13 +12,11 @@ import {
 	normalizeMergeable,
 	parseIssueComment,
 	parseIssueComments,
-	parseIssueSearchNode,
 	parsePullRequest,
 	parsePullRequestComment,
 	parsePullRequestComments,
 	parsePullRequestMergeInfo,
 	parsePullRequestSummary,
-	parseRepositoryDetails,
 	parseRepositoryMergeMethods,
 	restCommentId,
 	sortComments,
@@ -27,11 +25,9 @@ import {
 	type MergeInfoResponseSchema,
 	type RawCheckContext,
 	RawCheckContextSchema,
-	type RawIssueSearchNode,
 	type RawPullRequestComment,
 	type RawPullRequestNode,
 	type RawPullRequestSummaryNode,
-	type RepositoryDetailsResponseSchema,
 } from "../src/services/githubSchemas.ts"
 
 const checkRun = (over: { status?: string; conclusion?: string; name?: string } = {}): RawCheckContext =>
@@ -212,37 +208,6 @@ describe("parsePullRequest", () => {
 	})
 })
 
-describe("parseIssueSearchNode", () => {
-	const issue: RawIssueSearchNode = {
-		number: 7,
-		title: "Bug",
-		state: "OPEN",
-		createdAt: "2026-01-01T00:00:00Z",
-		updatedAt: "2026-01-02T00:00:00Z",
-		closedAt: null,
-		url: "https://github.com/owner/repo/issues/7",
-		author: { login: "kit" },
-		repository: { nameWithOwner: "owner/repo" },
-		body: "details",
-		labels: { nodes: [{ name: "ui", color: "#00ff00" }] },
-		comments: { totalCount: 3 },
-	}
-
-	test("strips a leading # from label colors and re-adds one", () => {
-		const parsed = parseIssueSearchNode(issue)
-		expect(parsed.labels[0]).toEqual({ name: "ui", color: "#00ff00" })
-	})
-
-	test("state defaults to open when not 'closed'", () => {
-		expect(parseIssueSearchNode(issue).state).toBe("open")
-		expect(parseIssueSearchNode({ ...issue, state: "CLOSED" }).state).toBe("closed")
-	})
-
-	test("keeps issues from deleted authors displayable", () => {
-		expect(parseIssueSearchNode({ ...issue, author: null }).author).toBe("unknown")
-	})
-})
-
 describe("restCommentId", () => {
 	const blank: RawPullRequestComment = {}
 
@@ -346,42 +311,6 @@ describe("sortComments", () => {
 			{ _tag: "comment", id: "dated", author: "x", body: "", createdAt: new Date("2026-01-01"), url: null },
 		])
 		expect(sorted.map((c) => c.id)).toEqual(["dated", "no-date"])
-	})
-})
-
-describe("parseRepositoryDetails", () => {
-	type Node = NonNullable<Schema.Schema.Type<typeof RepositoryDetailsResponseSchema>["data"]["repository"]>
-
-	const node: Node = {
-		description: "A repo",
-		url: "https://github.com/owner/repo",
-		stargazerCount: 1,
-		forkCount: 2,
-		openIssues: { totalCount: 3 },
-		openPRs: { totalCount: 4 },
-		defaultBranchRef: { name: "main" },
-		pushedAt: "2026-01-01T00:00:00Z",
-		isArchived: false,
-		isPrivate: true,
-	}
-
-	test("copies fields and projects nested totals", () => {
-		const details = parseRepositoryDetails("owner/repo", node)
-		expect(details.repository).toBe("owner/repo")
-		expect(details.openIssueCount).toBe(3)
-		expect(details.openPullRequestCount).toBe(4)
-		expect(details.defaultBranch).toBe("main")
-		expect(details.pushedAt).toEqual(new Date("2026-01-01T00:00:00Z"))
-	})
-
-	test("null defaultBranchRef → null defaultBranch", () => {
-		const details = parseRepositoryDetails("owner/repo", { ...node, defaultBranchRef: null })
-		expect(details.defaultBranch).toBeNull()
-	})
-
-	test("0001 sentinel pushedAt → null", () => {
-		const details = parseRepositoryDetails("owner/repo", { ...node, pushedAt: "0001-01-01T00:00:00Z" })
-		expect(details.pushedAt).toBeNull()
 	})
 })
 

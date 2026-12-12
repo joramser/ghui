@@ -7,10 +7,8 @@ export { CloseModal } from "./modals/CloseModal.js"
 export { CommentModal } from "./modals/CommentModal.js"
 export { CommentThreadModal } from "./modals/CommentThreadModal.js"
 export { DeleteCommentModal } from "./modals/DeleteCommentModal.js"
-export { FilterModal, filterOptions } from "./modals/FilterModal.js"
 export { LabelModal } from "./modals/LabelModal.js"
 export { MergeModal } from "./modals/MergeModal.js"
-export { OpenRepositoryModal } from "./modals/OpenRepositoryModal.js"
 export { PullRequestStateModal } from "./modals/PullRequestStateModal.js"
 export { SubmitReviewModal } from "./modals/SubmitReviewModal.js"
 export { ThemeModal } from "./modals/ThemeModal.js"
@@ -26,13 +24,11 @@ export type {
 	CommentModalTarget,
 	CommentThreadModalState,
 	DeleteCommentModalState,
-	FilterModalState,
 	FrozenCommentSubject,
 	LabelModalState,
 	MergeModalState,
 	ModalState,
 	ModalTag,
-	OpenRepositoryModalState,
 	PullRequestStateModalState,
 	SubmitReviewModalState,
 	ThemeModalState,
@@ -44,11 +40,9 @@ export {
 	initialCommentModalState,
 	initialCommentThreadModalState,
 	initialDeleteCommentModalState,
-	initialFilterModalState,
 	initialLabelModalState,
 	initialMergeModalState,
 	initialModal,
-	initialOpenRepositoryModalState,
 	initialPullRequestStateModalState,
 	initialSubmitReviewModalState,
 	initialThemeModalState,

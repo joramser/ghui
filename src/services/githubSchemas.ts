@@ -51,14 +51,6 @@ const RawItemSearchCommonFields = {
 	repository: RawRepositorySchema,
 } as const
 
-export const RawIssueSearchNodeSchema = Schema.Struct({
-	...RawItemSearchCommonFields,
-	updatedAt: Schema.String,
-	body: Schema.String,
-	labels: Schema.Struct({ nodes: Schema.Array(RawLabelSchema) }),
-	comments: Schema.Struct({ totalCount: Schema.Number }),
-})
-
 const RawStatusCheckRollupSchema = Schema.Struct({
 	contexts: Schema.Struct({ nodes: Schema.Array(RawCheckContextSchema) }),
 })
@@ -141,19 +133,6 @@ export const SearchResponseSchema = <Item extends Schema.Top>(item: Item) =>
 		}),
 	})
 
-export const RepositoryPullRequestsResponseSchema = Schema.Struct({
-	data: Schema.Struct({
-		repository: Schema.NullOr(
-			Schema.Struct({
-				pullRequests: Schema.Struct({
-					nodes: Schema.Array(Schema.NullOr(RawPullRequestSummaryNodeSchema)),
-					pageInfo: PageInfoSchema,
-				}),
-			}),
-		),
-	}),
-})
-
 export const ViewerSchema = Schema.Struct({ login: Schema.String })
 
 export const RepositoryMergeMethodsResponseSchema = Schema.Struct({
@@ -178,25 +157,6 @@ export const PullRequestAdminMergeResponseSchema = Schema.Struct({
 		repository: Schema.Struct({
 			pullRequest: Schema.NullOr(Schema.Struct({ viewerCanMergeAsAdmin: Schema.Boolean, mergeQueue: Schema.NullOr(Schema.Struct({ id: Schema.String })) })),
 		}),
-	}),
-})
-
-export const RepositoryDetailsResponseSchema = Schema.Struct({
-	data: Schema.Struct({
-		repository: Schema.NullOr(
-			Schema.Struct({
-				description: NullableString,
-				url: Schema.String,
-				stargazerCount: Schema.Number,
-				forkCount: Schema.Number,
-				isArchived: Schema.Boolean,
-				isPrivate: Schema.Boolean,
-				pushedAt: NullableString,
-				defaultBranchRef: Schema.NullOr(Schema.Struct({ name: Schema.String })),
-				openIssues: Schema.Struct({ totalCount: Schema.Number }),
-				openPRs: Schema.Struct({ totalCount: Schema.Number }),
-			}),
-		),
 	}),
 })
 
@@ -307,7 +267,6 @@ export type RawPullRequestNode = Schema.Schema.Type<typeof RawPullRequestNodeSch
 export type RawCheckContext = Schema.Schema.Type<typeof RawCheckContextSchema>
 export type RawPullRequestComment = Schema.Schema.Type<typeof PullRequestCommentSchema>
 export type RawPullRequestFile = Schema.Schema.Type<typeof PullRequestFileSchema>
-export type RawIssueSearchNode = Schema.Schema.Type<typeof RawIssueSearchNodeSchema>
 
 export type SearchResponse<Item> = {
 	readonly data: {
@@ -397,61 +356,6 @@ query PullRequests($searchQuery: String!, $first: Int!, $after: String) {
       }
     }
     pageInfo { hasNextPage endCursor }
-  }
-}
-`
-
-const ISSUE_FIELDS_FRAGMENT = `
-        number
-        title
-        body
-        state
-        createdAt
-        updatedAt
-        closedAt
-        url
-        author { login }
-        repository { nameWithOwner defaultBranchRef { name } }
-        labels(first: 20) { nodes { name color } }
-        comments(first: 0) { totalCount }`
-
-export const issueSearchQuery = `
-query Issues($searchQuery: String!, $first: Int!, $after: String) {
-  search(query: $searchQuery, type: ISSUE, first: $first, after: $after) {
-    nodes {
-      ... on Issue {${ISSUE_FIELDS_FRAGMENT}
-      }
-    }
-    pageInfo { hasNextPage endCursor }
-  }
-}
-`
-
-export const repositoryPullRequestsQuery = `
-query RepositoryPullRequests($owner: String!, $name: String!, $first: Int!, $after: String) {
-  repository(owner: $owner, name: $name) {
-    pullRequests(states: OPEN, first: $first, after: $after, orderBy: { field: UPDATED_AT, direction: DESC }) {
-      nodes {${SUMMARY_FIELDS_FRAGMENT}
-      }
-      pageInfo { hasNextPage endCursor }
-    }
-  }
-}
-`
-
-export const repositoryDetailsQuery = `
-query RepositoryDetails($owner: String!, $name: String!) {
-  repository(owner: $owner, name: $name) {
-    description
-    url
-    stargazerCount
-    forkCount
-    isArchived
-    isPrivate
-    pushedAt
-    defaultBranchRef { name }
-    openIssues: issues(states: OPEN) { totalCount }
-    openPRs: pullRequests(states: OPEN) { totalCount }
   }
 }
 `

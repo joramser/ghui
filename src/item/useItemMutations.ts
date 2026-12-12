@@ -1,10 +1,8 @@
-import type { IssueItem, PullRequestItem } from "../domain.js"
+import type { PullRequestItem } from "../domain.js"
 
 export interface UseItemMutationsInput {
 	readonly pullRequests: readonly PullRequestItem[]
-	readonly issues: readonly IssueItem[]
 	readonly setPullRequestOverrides: (next: (prev: Readonly<Record<string, PullRequestItem>>) => Readonly<Record<string, PullRequestItem>>) => void
-	readonly setIssueOverrides: (next: (prev: Readonly<Record<string, IssueItem>>) => Readonly<Record<string, IssueItem>>) => void
 	readonly setRecentlyCompletedPullRequests: (
 		next: Readonly<Record<string, PullRequestItem>> | ((prev: Readonly<Record<string, PullRequestItem>>) => Readonly<Record<string, PullRequestItem>>),
 	) => void
@@ -12,28 +10,15 @@ export interface UseItemMutationsInput {
 
 export interface ItemMutations {
 	readonly updatePullRequest: (url: string, transform: (pr: PullRequestItem) => PullRequestItem) => void
-	readonly updateIssue: (url: string, transform: (issue: IssueItem) => IssueItem) => void
 	readonly markPullRequestCompleted: (pullRequest: PullRequestItem, state: "closed" | "merged") => void
 	readonly restoreOptimisticPullRequest: (pullRequest: PullRequestItem) => void
 }
 
-// Optimistic-update helpers for both kinds of Item (PR and Issue).
-// `updatePullRequest` / `updateIssue` write to per-url override atoms
-// that the list memos fold in. `markPullRequestCompleted` parks a PR
-// in the recently-completed map so a freshly merged/closed PR stays
-// visible until the next server refresh removes it.
-// `restoreOptimisticPullRequest` is the rollback path used by failed
-// mutations.
-export const useItemMutations = ({ pullRequests, issues, setPullRequestOverrides, setIssueOverrides, setRecentlyCompletedPullRequests }: UseItemMutationsInput): ItemMutations => {
+export const useItemMutations = ({ pullRequests, setPullRequestOverrides, setRecentlyCompletedPullRequests }: UseItemMutationsInput): ItemMutations => {
 	const updatePullRequest = (url: string, transform: (pr: PullRequestItem) => PullRequestItem) => {
 		const pullRequest = pullRequests.find((item) => item.url === url)
 		if (!pullRequest) return
 		setPullRequestOverrides((current) => ({ ...current, [url]: transform(pullRequest) }))
-	}
-	const updateIssue = (url: string, transform: (issue: IssueItem) => IssueItem) => {
-		const issue = issues.find((item) => item.url === url)
-		if (!issue) return
-		setIssueOverrides((current) => ({ ...current, [url]: transform(issue) }))
 	}
 	const markPullRequestCompleted = (pullRequest: PullRequestItem, state: "closed" | "merged") => {
 		setRecentlyCompletedPullRequests((current) => ({
@@ -50,5 +35,5 @@ export const useItemMutations = ({ pullRequests, issues, setPullRequestOverrides
 		})
 		updatePullRequest(pullRequest.url, () => pullRequest)
 	}
-	return { updatePullRequest, updateIssue, markPullRequestCompleted, restoreOptimisticPullRequest }
+	return { updatePullRequest, markPullRequestCompleted, restoreOptimisticPullRequest }
 }

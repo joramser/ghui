@@ -1,23 +1,15 @@
 import { context } from "@ghui/keymap"
 import { backKeys, countedVerticalBindings } from "./helpers.ts"
-import type { WorkspaceSurface, WorkspaceTab } from "../workspaceSurfaces.ts"
+import type { WorkspaceTab } from "../workspaceSurfaces.ts"
 
 export interface ListNavCtx {
 	readonly halfPage: number
 	readonly visibleCount: number
 	readonly hasFilter: boolean
-	readonly activeTab: WorkspaceTab
-	readonly activeSurface: WorkspaceSurface
 	readonly surfaces: readonly WorkspaceTab[]
-	readonly canGoUpWorkspace: boolean
 	readonly canScrollDetailPreview: boolean
 	readonly runCommandById: (id: string) => void
 	readonly openSelection: () => void
-	readonly openRepositoryPicker: () => void
-	readonly toggleFavoriteRepository: () => void
-	readonly removeSelectedRepository: () => void
-	readonly openFilterModal: () => void
-	readonly goUpWorkspace: () => void
 	readonly switchQueueMode: (delta: 1 | -1) => void
 	readonly switchWorkspaceSurface: (surface: WorkspaceTab) => void
 	readonly cycleWorkspaceSurface: (delta: 1 | -1) => void
@@ -36,48 +28,31 @@ export interface ListNavCtx {
 
 const List = context<ListNavCtx>()
 const itemSelected = (s: ListNavCtx) => (s.visibleCount > 0 ? true : "No item selected.")
-const reposActive = (s: ListNavCtx) => s.activeSurface === "repos"
-const filterableSurfaceActive = (s: ListNavCtx) => s.canGoUpWorkspace && (s.activeSurface === "pullRequests" || s.activeSurface === "issues")
-const pullRequestsActive = (s: ListNavCtx) => s.activeSurface === "pullRequests"
-const issuesActive = (s: ListNavCtx) => s.activeSurface === "issues"
 const surfaceAt = (s: ListNavCtx, index: number) => s.surfaces[index] ?? null
 export const listNavKeymap = List(
 	// Single-key command shortcuts (delegate to existing AppCommand registry)
-	{ id: "workspace.first", title: "First surface", keys: ["1"], run: (s) => (surfaceAt(s, 0) ? s.switchWorkspaceSurface(surfaceAt(s, 0)!) : undefined) },
-	{ id: "workspace.second", title: "Second surface", keys: ["2"], run: (s) => (surfaceAt(s, 1) ? s.switchWorkspaceSurface(surfaceAt(s, 1)!) : undefined) },
-	{ id: "workspace.next-tab", title: "Next surface", keys: ["right", "l"], run: (s) => s.cycleWorkspaceSurface(1) },
-	{ id: "workspace.prev-tab", title: "Previous surface", keys: ["left", "h"], run: (s) => s.cycleWorkspaceSurface(-1) },
-	{ id: "workspace.go-home", title: "Go home", keys: ["g h"], run: (s) => s.goUpWorkspace() },
-	{ id: "list.inbox", title: "Assigned to me", keys: ["g i"], when: pullRequestsActive, run: (s) => s.runCommandById("view.assigned") },
-	{ id: "list.mine", title: "My pull requests", keys: ["g m"], when: pullRequestsActive, run: (s) => s.runCommandById("view.authored") },
+	{ id: "workspace.first", title: "First tab", keys: ["1"], run: (s) => (surfaceAt(s, 0) ? s.switchWorkspaceSurface(surfaceAt(s, 0)!) : undefined) },
+	{ id: "workspace.second", title: "Second tab", keys: ["2"], run: (s) => (surfaceAt(s, 1) ? s.switchWorkspaceSurface(surfaceAt(s, 1)!) : undefined) },
+	{ id: "workspace.next-tab", title: "Next tab", keys: ["right", "l"], run: (s) => s.cycleWorkspaceSurface(1) },
+	{ id: "workspace.prev-tab", title: "Previous tab", keys: ["left", "h"], run: (s) => s.cycleWorkspaceSurface(-1) },
+	{ id: "list.inbox", title: "Assigned to me", keys: ["g i"], run: (s) => s.runCommandById("view.assigned") },
+	{ id: "list.mine", title: "My pull requests", keys: ["g m"], run: (s) => s.runCommandById("view.authored") },
 	{ id: "list.filter", title: "Filter", keys: ["/"], run: (s) => s.runCommandById("filter.open") },
-	{ id: "list.add-repo", title: "Add repository", keys: ["a"], when: reposActive, run: (s) => s.openRepositoryPicker() },
-	{ id: "list.favorite-repo", title: "Favorite repository", keys: ["f"], when: reposActive, run: (s) => s.toggleFavoriteRepository() },
-	{ id: "list.scope-filter", title: "Filter items", keys: ["f"], when: filterableSurfaceActive, run: (s) => s.openFilterModal() },
-	{ id: "list.remove-repo", title: "Remove repository", keys: ["x"], when: reposActive, run: (s) => s.removeSelectedRepository() },
-	{ id: "list.refresh", title: "Refresh", keys: ["r"], when: pullRequestsActive, run: (s) => s.runCommandById("pull.refresh") },
-	{ id: "list.refresh-issues", title: "Refresh issues", keys: ["r"], when: (s) => s.activeSurface === "issues", run: (s) => s.runCommandById("issue.refresh") },
-	{ id: "list.diff", title: "Open diff", keys: ["d"], when: pullRequestsActive, run: (s) => s.runCommandById("diff.open") },
-	{ id: "list.runs", title: "Open workflow runs", keys: ["a"], when: pullRequestsActive, run: (s) => s.runCommandById("runs.open") },
+	{ id: "list.refresh", title: "Refresh", keys: ["r"], run: (s) => s.runCommandById("pull.refresh") },
+	{ id: "list.diff", title: "Open diff", keys: ["d"], run: (s) => s.runCommandById("diff.open") },
+	{ id: "list.runs", title: "Open workflow runs", keys: ["a"], run: (s) => s.runCommandById("runs.open") },
 	{ id: "list.comments", title: "Open comments", keys: ["c"], enabled: itemSelected, run: (s) => s.runCommandById("comments.open") },
-	{ id: "list.close-issue", title: "Close issue", keys: ["x"], when: issuesActive, run: (s) => s.runCommandById("issue.close") },
-	{ id: "list.open-browser", title: "Open in browser", keys: ["o"], when: pullRequestsActive, run: (s) => s.runCommandById("pull.open-browser") },
-	{ id: "list.open-editor", title: "Open in editor", keys: ["e"], when: pullRequestsActive, run: (s) => s.runCommandById("pull.open-editor") },
-	{ id: "list.issue-open-browser", title: "Open in browser", keys: ["o"], when: issuesActive, run: (s) => s.runCommandById("issue.open-browser") },
-	{ id: "list.copy", title: "Copy metadata", keys: ["y"], when: pullRequestsActive, run: (s) => s.runCommandById("pull.copy-metadata") },
-	{ id: "list.issue-copy", title: "Copy metadata", keys: ["y"], when: issuesActive, run: (s) => s.runCommandById("issue.copy-metadata") },
+	{ id: "list.open-browser", title: "Open in browser", keys: ["o"], run: (s) => s.runCommandById("pull.open-browser") },
+	{ id: "list.open-editor", title: "Open in editor", keys: ["e"], run: (s) => s.runCommandById("pull.open-editor") },
+	{ id: "list.copy", title: "Copy metadata", keys: ["y"], run: (s) => s.runCommandById("pull.copy-metadata") },
 	{ id: "list.detail.open", title: "Open selected", keys: ["return"], enabled: itemSelected, run: (s) => s.openSelection() },
 
-	// Clear the local filter before leaving the workspace.
 	{
 		id: "workspace.escape",
-		title: "Clear filter / go up workspace",
+		title: "Clear filter",
 		keys: [...backKeys],
-		enabled: (s) => (s.hasFilter || s.canGoUpWorkspace || !s.surfaces.includes(s.activeTab) ? true : "Already at top workspace."),
-		run: (s) => {
-			if (s.hasFilter) s.clearFilter()
-			else s.goUpWorkspace()
-		},
+		enabled: (s) => (s.hasFilter ? true : "No filter is active."),
+		run: (s) => s.clearFilter(),
 	},
 
 	// Wide-layout detail preview scroll

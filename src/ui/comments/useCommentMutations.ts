@@ -1,4 +1,4 @@
-import type { CreatePullRequestCommentInput, IssueItem, PullRequestComment, PullRequestReviewComment } from "../../domain.js"
+import type { CreatePullRequestCommentInput, PullRequestComment, PullRequestReviewComment } from "../../domain.js"
 import { errorMessage } from "../../errors.js"
 import { quotedReplyBody } from "../comments.js"
 import {
@@ -44,8 +44,6 @@ export interface UseCommentMutationsInput {
 	readonly selectedOrderedComment: PullRequestComment | null
 	readonly selectedComments: readonly PullRequestComment[]
 	readonly username: string | null
-	readonly activeWorkspaceSurface: string
-	readonly selectedIssue: IssueItem | null
 	readonly pullRequestComments: Record<string, readonly PullRequestComment[]>
 	readonly diffCommentThreads: Record<string, readonly PullRequestReviewComment[]>
 
@@ -63,7 +61,6 @@ export interface UseCommentMutationsInput {
 	// App-level helpers
 	readonly closeActiveModal: () => void
 	readonly flashNotice: (message: string) => void
-	readonly updateIssue: (url: string, transform: (issue: IssueItem) => IssueItem) => void
 
 	// Diff-comment thread key encoding (reused by App for color/anchor work)
 	readonly diffCommentThreadMapKey: (diffKey: string, location: Pick<PullRequestReviewComment, "path" | "side" | "line">) => string
@@ -107,8 +104,6 @@ export const useCommentMutations = (input: UseCommentMutationsInput): UseComment
 		selectedOrderedComment,
 		selectedComments,
 		username,
-		activeWorkspaceSurface,
-		selectedIssue,
 		pullRequestComments,
 		diffCommentThreads,
 		commentModal,
@@ -120,7 +115,6 @@ export const useCommentMutations = (input: UseCommentMutationsInput): UseComment
 		setDiffCommentRangeStartIndex,
 		closeActiveModal,
 		flashNotice,
-		updateIssue,
 		diffCommentThreadMapKey,
 	} = input
 
@@ -167,7 +161,6 @@ export const useCommentMutations = (input: UseCommentMutationsInput): UseComment
 					repository: selectedCommentSubject.repository,
 					number: selectedCommentSubject.number,
 					key: selectedCommentKey,
-					issueUrl: activeWorkspaceSurface === "issues" ? (selectedIssue?.url ?? null) : null,
 				}
 			: null
 
@@ -271,19 +264,13 @@ export const useCommentMutations = (input: UseCommentMutationsInput): UseComment
 		if (commentModal.target.kind !== "issue" || !commentModal.target.subject) return
 		const body = requireCommentBody()
 		if (body === null) return
-		const { repository, number, key, issueUrl } = commentModal.target.subject
+		const { repository, number, key } = commentModal.target.subject
 		submitOptimisticComment({
 			key,
 			optimistic: { _tag: "comment", id: `local:issue:${Date.now()}`, author: username ?? "you", body, createdAt: new Date(), url: null },
 			postingMessage: `Posting comment on #${number}`,
 			successMessage: `Commented on #${number}`,
 			request: () => createPullRequestIssueComment({ repository, number, body }),
-			onOptimistic: () => {
-				if (issueUrl) updateIssue(issueUrl, (issue) => ({ ...issue, commentCount: issue.commentCount + 1 }))
-			},
-			onRevert: () => {
-				if (issueUrl) updateIssue(issueUrl, (issue) => ({ ...issue, commentCount: Math.max(0, issue.commentCount - 1) }))
-			},
 		})
 	}
 
@@ -463,7 +450,6 @@ export const useCommentMutations = (input: UseCommentMutationsInput): UseComment
 		const previousThread = threadKey ? (diffCommentThreads[threadKey] ?? []) : []
 		const previousThreadIndex = previousReview ? previousThread.findIndex((entry) => entry.id === previous.id) : -1
 		const repository = deleteCommentModal.subject.repository
-		const selectedIssueUrl = deleteCommentModal.subject.issueUrl
 
 		setPullRequestComments((current) => ({
 			...current,
@@ -486,8 +472,6 @@ export const useCommentMutations = (input: UseCommentMutationsInput): UseComment
 				? () => deletePullRequestIssueComment({ repository, commentId: target.commentId })
 				: () => deleteReviewComment({ repository, commentId: target.commentId })
 
-		if (selectedIssueUrl && target.commentTag === "comment") updateIssue(selectedIssueUrl, (issue) => ({ ...issue, commentCount: Math.max(0, issue.commentCount - 1) }))
-
 		void request()
 			.then(() => flashNotice("Comment deleted"))
 			.catch((error) => {
@@ -509,7 +493,6 @@ export const useCommentMutations = (input: UseCommentMutationsInput): UseComment
 						return { ...current, [threadKey]: restored }
 					})
 				}
-				if (selectedIssueUrl && target.commentTag === "comment") updateIssue(selectedIssueUrl, (issue) => ({ ...issue, commentCount: issue.commentCount + 1 }))
 				flashNotice(errorMessage(error))
 			})
 	}

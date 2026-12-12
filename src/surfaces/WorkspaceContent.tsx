@@ -1,35 +1,25 @@
 import type { ScrollBoxRenderable, DiffRenderable } from "@opentui/core"
 import type { MutableRefObject } from "react"
-import type { DiffCommentSide, IssueItem, PullRequestComment, PullRequestItem, PullRequestReviewComment, RepositoryDetails } from "../domain.js"
+import type { DiffCommentSide, PullRequestComment, PullRequestItem, PullRequestReviewComment } from "../domain.js"
 import type { ThemeId } from "../ui/colors.js"
 import type { DetailCommentsStatus, DetailPlaceholderContent } from "../ui/DetailsPane.js"
 import type { DiffFilePatch, DiffView, DiffWhitespaceMode, DiffWrapMode, PullRequestDiffState, StackedDiffCommentAnchor, StackedDiffFilePatch } from "../ui/diff.js"
 import type { ChangedFileSearchResult } from "../ui/modals/shared.js"
 import type { OrderedComment } from "../ui/CommentsPane.js"
 import type { CommentLoadState } from "../ui/comments/loadState.js"
-import type { RepositoryListItem } from "../ui/RepoList.js"
-import type { WorkspaceSurface } from "../workspaceSurfaces.js"
 import type { WorkspaceLayout } from "../workspace/layout.js"
 import type { WorkspaceDerivations } from "../workspace/derivations.js"
-import { IssueSurface } from "./IssueSurface.js"
 import { PullRequestSurface } from "./PullRequestSurface.js"
 import type { RunsViewModel } from "../hooks/useRunsView.js"
-import { RepoSurface } from "./RepoSurface.js"
 
 export interface WorkspaceContentProps {
 	readonly showScrollbars: boolean
-	readonly activeWorkspaceSurface: WorkspaceSurface
 	readonly commentsViewActive: boolean
 	readonly diffFullView: boolean
 	readonly runsView: RunsViewModel
 	readonly detailFullView: boolean
 	readonly layout: WorkspaceLayout
 	readonly derivations: WorkspaceDerivations
-	readonly issueActiveFilterLabel: string | null
-	readonly pullRequestActiveFilterLabel: string | null
-	readonly selectedRepositoryItem: RepositoryListItem | null
-	readonly selectedRepositoryDetails: RepositoryDetails | null
-	readonly selectedIssue: IssueItem | null
 	readonly selectedPullRequest: PullRequestItem | null
 	readonly selectedComments: readonly PullRequestComment[]
 	readonly selectedCommentsStatus: DetailCommentsStatus
@@ -40,7 +30,7 @@ export interface WorkspaceContentProps {
 	readonly selectedPullRequestDetailError: string | null
 	readonly commentsViewSelection: number
 	readonly orderedComments: readonly OrderedComment[]
-	readonly selectedCommentSubject: IssueItem | PullRequestItem | null
+	readonly selectedCommentSubject: PullRequestItem | null
 	readonly displayedDiffState: PullRequestDiffState | undefined
 	readonly stackedDiffFiles: readonly StackedDiffFilePatch[]
 	readonly diffScrollTop: number
@@ -60,7 +50,6 @@ export interface WorkspaceContentProps {
 		readonly detailScrollRef: MutableRefObject<ScrollBoxRenderable | null>
 		readonly detailPreviewScrollRef: MutableRefObject<ScrollBoxRenderable | null>
 		readonly diffScrollRef: MutableRefObject<ScrollBoxRenderable | null>
-		readonly issueListScrollRef: MutableRefObject<ScrollBoxRenderable | null>
 	}
 	readonly openInlineLink: (url: string) => void
 	readonly diffFilePanel: DiffFilePanelBundle
@@ -80,58 +69,7 @@ export interface DiffFilePanelBundle {
 }
 
 export const WorkspaceContent = (props: WorkspaceContentProps) => {
-	const { activeWorkspaceSurface, commentsViewActive, diffFullView, detailFullView, layout, derivations } = props
-	if (activeWorkspaceSurface === "repos" && !commentsViewActive && !diffFullView && !detailFullView) {
-		return (
-			<RepoSurface
-				showScrollbars={props.showScrollbars}
-				isWideLayout={layout.isWideLayout}
-				wideBodyHeight={layout.wideBodyHeight}
-				contentWidth={layout.contentWidth}
-				leftPaneWidth={layout.leftPaneWidth}
-				rightPaneWidth={layout.rightPaneWidth}
-				leftContentWidth={layout.leftContentWidth}
-				fullscreenContentWidth={layout.fullscreenContentWidth}
-				sectionPadding={layout.sectionPadding}
-				narrowRepoListHeight={derivations.narrowRepoListHeight}
-				narrowRepoDetailHeight={derivations.narrowRepoDetailHeight}
-				repoListNeedsScroll={derivations.repoListNeedsScroll}
-				narrowRepoListNeedsScroll={derivations.narrowRepoListNeedsScroll}
-				repoListProps={derivations.repoListProps}
-				selectedRepositoryItem={props.selectedRepositoryItem}
-				selectedRepositoryDetails={props.selectedRepositoryDetails}
-				detailPreviewScrollRef={props.scrollRefs.detailPreviewScrollRef}
-			/>
-		)
-	}
-	if (activeWorkspaceSurface === "issues" && !commentsViewActive && !diffFullView) {
-		return (
-			<IssueSurface
-				showScrollbars={props.showScrollbars}
-				isWideLayout={layout.isWideLayout}
-				wideBodyHeight={layout.wideBodyHeight}
-				contentWidth={layout.contentWidth}
-				leftPaneWidth={layout.leftPaneWidth}
-				rightPaneWidth={layout.rightPaneWidth}
-				leftContentWidth={layout.leftContentWidth}
-				fullscreenContentWidth={layout.fullscreenContentWidth}
-				sectionPadding={layout.sectionPadding}
-				narrowIssueListHeight={derivations.narrowIssueListHeight}
-				narrowIssueDetailHeight={derivations.narrowIssueDetailHeight}
-				issueListNeedsScroll={derivations.issueListNeedsScroll}
-				narrowIssueListNeedsScroll={derivations.narrowIssueListNeedsScroll}
-				activeFilterLabel={props.issueActiveFilterLabel}
-				issueJunctions={derivations.issueJunctions}
-				issueListProps={derivations.issueListProps}
-				selectedIssue={props.selectedIssue}
-				issueListScrollRef={props.scrollRefs.issueListScrollRef}
-				detailScrollRef={props.scrollRefs.detailScrollRef}
-				detailPreviewScrollRef={props.scrollRefs.detailPreviewScrollRef}
-				detailFullView={detailFullView}
-				onLinkOpen={props.openInlineLink}
-			/>
-		)
-	}
+	const { commentsViewActive, diffFullView, detailFullView, layout, derivations } = props
 	return (
 		<PullRequestSurface
 			showScrollbars={props.showScrollbars}
@@ -159,7 +97,7 @@ export const WorkspaceContent = (props: WorkspaceContentProps) => {
 			narrowDetailsPaneHeight={derivations.narrowDetailsPaneHeight}
 			narrowPreviewBodyHeight={derivations.narrowPreviewBodyHeight}
 			narrowPreviewScrollable={derivations.narrowPreviewScrollable}
-			activeFilterLabel={props.pullRequestActiveFilterLabel}
+			activeFilterLabel={null}
 			detailJunctions={derivations.detailJunctions}
 			prListProps={derivations.prListProps}
 			selectedPullRequest={props.selectedPullRequest}

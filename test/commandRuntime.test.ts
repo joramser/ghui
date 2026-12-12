@@ -3,32 +3,6 @@ import { invokeHandoff, registerHandoff } from "../src/commands/handoffs.ts"
 import { runIsolatedProbe } from "./isolatedProbe.ts"
 
 describe("command runtime", () => {
-	test("an actual workspace command resets cross-view state", async () => {
-		const probe = `
-			import { Effect } from "effect"
-			import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-			import { dispatchCommand } from "./src/commands/dispatch.ts"
-			import { viewModeAtom } from "./src/workspace/viewMode.ts"
-			import { diffCommentRangeStartIndexAtom } from "./src/ui/diff/atoms.ts"
-			import { filterModeAtom } from "./src/ui/filter/atoms.ts"
-			import { workspaceSurfaceAtom } from "./src/workspace/atoms.ts"
-			const registry = AtomRegistry.make()
-			registry.set(viewModeAtom, "comments")
-			registry.set(diffCommentRangeStartIndexAtom, 4)
-			registry.set(filterModeAtom, true)
-			await Effect.runPromise(dispatchCommand("workspace.repos").pipe(Effect.provideService(AtomRegistry.AtomRegistry, registry)))
-			const first = { surface: registry.get(workspaceSurfaceAtom), detail: registry.get(viewModeAtom) === "detail", diff: registry.get(viewModeAtom) === "diff", comments: registry.get(viewModeAtom) === "comments", range: registry.get(diffCommentRangeStartIndexAtom), filter: registry.get(filterModeAtom) }
-			registry.set(viewModeAtom, "detail")
-			await Effect.runPromise(dispatchCommand("workspace.repos").pipe(Effect.provideService(AtomRegistry.AtomRegistry, registry)))
-			console.log(JSON.stringify({ first, disabledDetail: registry.get(viewModeAtom) === "detail" }))
-		`
-		const stdout = await runIsolatedProbe(probe)
-		expect(JSON.parse(stdout)).toEqual({
-			first: { surface: "repos", detail: false, diff: false, comments: false, range: null, filter: false },
-			disabledDetail: true,
-		})
-	})
-
 	test("pull.copy-metadata copies branch, review, and check metadata", async () => {
 		const probe = `
 			import { Effect } from "effect"
@@ -37,9 +11,7 @@ describe("command runtime", () => {
 			import { Clipboard } from "./src/services/Clipboard.ts"
 			import { noticeAtom } from "./src/ui/notice/atoms.ts"
 			import { selectedPullRequestAtom } from "./src/ui/pullRequests/atoms.ts"
-			import { workspaceSurfaceAtom } from "./src/workspace/atoms.ts"
 			const registry = AtomRegistry.make({ initialValues: [
-				[workspaceSurfaceAtom, "pullRequests"],
 				[selectedPullRequestAtom, {
 					repository: "owner/repo", number: 42, title: "Fix metadata copying",
 					url: "https://github.com/owner/repo/pull/42",
@@ -75,38 +47,6 @@ describe("command runtime", () => {
 				].join("\n"),
 			],
 			notice: "Pull request metadata copied",
-		})
-	})
-
-	test("issue.copy-metadata copies comment count and labels", async () => {
-		const probe = `
-			import { Effect } from "effect"
-			import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-			import { dispatchCommand } from "./src/commands/dispatch.ts"
-			import { Clipboard } from "./src/services/Clipboard.ts"
-			import { selectedIssueAtom } from "./src/ui/issues/atoms.ts"
-			import { noticeAtom } from "./src/ui/notice/atoms.ts"
-			import { workspaceSurfaceAtom } from "./src/workspace/atoms.ts"
-			const registry = AtomRegistry.make({ initialValues: [
-				[workspaceSurfaceAtom, "issues"],
-				[selectedIssueAtom, {
-					repository: "owner/repo", number: 43, title: "Missing clipboard fields",
-					url: "https://github.com/owner/repo/issues/43", commentCount: 3,
-					labels: [{ name: "bug", color: null }, { name: "clipboard", color: null }],
-				}],
-			] })
-			const copies = []
-			await Effect.runPromise(dispatchCommand("issue.copy-metadata").pipe(
-				Effect.provideService(AtomRegistry.AtomRegistry, registry),
-				Effect.provideService(Clipboard, { copy: (text) => Effect.sync(() => { copies.push(text) }) }),
-			))
-			console.log(JSON.stringify({ copies, notice: registry.get(noticeAtom) }))
-			registry.dispose()
-		`
-		const stdout = await runIsolatedProbe(probe)
-		expect(JSON.parse(stdout)).toEqual({
-			copies: [["Missing clipboard fields", "owner/repo #43", "https://github.com/owner/repo/issues/43", "3 comments", "labels: bug, clipboard"].join("\n")],
-			notice: "Issue metadata copied",
 		})
 	})
 

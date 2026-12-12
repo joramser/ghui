@@ -2,13 +2,11 @@ import { Schema } from "effect"
 import {
 	type CheckItem,
 	type CreatePullRequestCommentInput,
-	type IssueItem,
 	type Mergeable,
 	type PullRequestComment,
 	type PullRequestItem,
 	type PullRequestMergeInfo,
 	type PullRequestReviewComment,
-	type RepositoryDetails,
 	type RepositoryMergeMethods,
 	type ReviewStatus,
 	type RunConclusion,
@@ -27,7 +25,6 @@ import {
 	type PullRequestFilesResponseSchema,
 	type RawCheckContext,
 	RawCheckContextSchema,
-	type RawIssueSearchNode,
 	type RawPullRequestComment,
 	type RawPullRequestFile,
 	type RawPullRequestNode,
@@ -36,7 +33,6 @@ import {
 	type RawRunStep,
 	type RawWorkflowRun,
 	type RawWorkflowRunDetails,
-	type RepositoryDetailsResponseSchema,
 	type RepositoryMergeMethodsResponseSchema,
 } from "./githubSchemas.js"
 
@@ -156,7 +152,7 @@ export const getCheckInfoFromContexts = (contexts: readonly RawCheckContext[]): 
 }
 
 // ---------------------------------------------------------------------------
-// PR / Issue / Repository / MergeInfo parsing
+// PR / MergeInfo parsing
 // ---------------------------------------------------------------------------
 
 export const inboxMetadata = (item: Pick<RawPullRequestSummaryNode, "assignees" | "reviewRequests" | "comments" | "reviews">): NonNullable<PullRequestItem["inbox"]> => {
@@ -230,39 +226,6 @@ export const parsePullRequest = (item: RawPullRequestNode): PullRequestItem => {
 		detailLoaded: true,
 	}
 }
-
-export const parseIssueSearchNode = (item: RawIssueSearchNode): IssueItem => ({
-	repository: item.repository.nameWithOwner,
-	number: item.number,
-	state: item.state.toLowerCase() === "closed" ? "closed" : "open",
-	title: item.title,
-	body: item.body,
-	author: item.author?.login ?? "unknown",
-	labels: item.labels.nodes.map((label) => ({
-		name: label.name,
-		color: label.color ? `#${label.color.replace(/^#/, "")}` : null,
-	})),
-	commentCount: item.comments.totalCount,
-	createdAt: new Date(item.createdAt),
-	updatedAt: new Date(item.updatedAt),
-	url: item.url,
-})
-
-type RawRepositoryDetailsNode = NonNullable<Schema.Schema.Type<typeof RepositoryDetailsResponseSchema>["data"]["repository"]>
-
-export const parseRepositoryDetails = (repository: string, node: RawRepositoryDetailsNode): RepositoryDetails => ({
-	repository,
-	description: node.description,
-	url: node.url,
-	stargazerCount: node.stargazerCount,
-	forkCount: node.forkCount,
-	openIssueCount: node.openIssues.totalCount,
-	openPullRequestCount: node.openPRs.totalCount,
-	defaultBranch: node.defaultBranchRef?.name ?? null,
-	pushedAt: normalizeDate(node.pushedAt),
-	isArchived: node.isArchived,
-	isPrivate: node.isPrivate,
-})
 
 // === Workflow runs ===
 

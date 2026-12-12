@@ -102,46 +102,6 @@ const branchTopics = [
 	"prompt-steer-queue-draft",
 ] as const
 
-const issueTitles = [
-	"fix: custom provider dialog does not expose attachment toggle",
-	"[FEATURE]: Streaming output renders word-by-word causing distracting reflow",
-	"Bug: custom provider models cannot use image attachment",
-	"[FEATURE]: Font size adjustment",
-	"Does not support non-ASCII paths and filenames",
-	"[FEATURE]: Show reasoning variant for subagents in the UI",
-	"Bug: 404 Not Found when adding a custom Gemini provider",
-	"opencode desktop does not respond with zen model",
-	"Extremely slow performance with OpenCode on Ubuntu",
-	"Desktop shows modified files as unmodified",
-	"MCP failed to get tools from Stitch proxy",
-	"An error during launch of opencode beta",
-	"Where are normal Windows desktop builds",
-	"[FEATURE]: support resolving file tags from external editor output",
-	"[FEATURE]: allow compact host-rendered sidebar sections",
-	"C# LSP does not load on Razor extensions",
-	"Monthly token quota ends too early",
-	"Silent completion failure for OpenRouter FOSS models",
-	"[FEATURE]: highlight color looks like clickable links",
-	"Keybinds using keymap not recognized",
-	"[FEATURE]: support manually installed CLI in VS Code extension",
-	"Can we add /copy-last for only the last response",
-	"[FEATURE]: add /menu slash command alternative to Ctrl+P",
-	"MCP toggle not working",
-	"[FEATURE]: Neovim editor context support in the TUI",
-	"Double compaction for Copilot Opus 4.7",
-	"Show subagent output in opencode run",
-	"macOS Desktop notifications do not show",
-	"Agents get stuck during build commands",
-	"Kiro provider crashes with languageModel is not a function",
-	"OpenCode enters infinite loop after tool calls complete",
-	"GPT-5.5 fails because reasoningEffort is added automatically",
-	"TUI blank screen with external plugin on macOS",
-	"Antigravity model issues",
-	"OpenCode Go API proxy returns cost zero",
-	"Windows Desktop cannot use OMO plugin",
-	"Desktop sessions missing from Windows sidebar history",
-] as const
-
 const pullRequestBodies = [
 	"Align Anthropic Opus reasoning variants with provider-supported effort values. Add regression coverage for the Opus mapping.",
 	"Document verified OpenAI o-series reasoning effort variants. Constrain deep-research models to their supported medium effort.",
@@ -177,39 +137,6 @@ const pullRequestBodies = [
 	"Always capture Home and End in prompt normal mode so cursor movement does not scroll the transcript.",
 ] as const
 
-const issueBodies = [
-	"When adding a custom provider through the dialog, image paste fails because the model row never exposes the attachment capability toggle.",
-	"Streaming responses render word by word, causing the last line to constantly reflow. Larger buffered chunks would be easier on the eyes.",
-	"Custom OpenAI-compatible providers default every model to attachment false, so multimodal models cannot accept images from the prompt input.",
-	"Users want Ctrl+mousewheel and keyboard shortcuts for adjusting desktop font size without editing configuration files.",
-	"Reading files fails for Japanese and Chinese paths. The CLI should support non-ASCII filenames and paths everywhere it accepts file input.",
-	"Subagents show the model name but not the selected reasoning variant, which makes it hard to understand what setting is running.",
-	"A company-proxied Gemini custom provider is routed to /chat/completions and returns 404 instead of using the expected endpoint.",
-	"The desktop app with a zen model loads the same config as the TUI but does not respond to prompts on Windows.",
-	"A comparable workflow takes much longer in OpenCode than Claude Code on the same Ubuntu machine and environment.",
-	"The desktop editor view shows files as unmodified even after the underlying files have changed on disk.",
-	"The Stitch MCP proxy connects and discovers tools, but OpenCode fails to resolve a schema reference when loading them.",
-	"The beta Electron app can fail during launch with a generic application loading error and no clear recovery path.",
-	"Users depending on older Windows desktop builds report plugin breakage after the switch to Electron artifacts.",
-	"Prompt text written from an external editor does not resolve @filename tags when returning to the TUI.",
-	"Host-rendered sidebar sections need an option for compact spacing so dense integrations can fit more useful information.",
-	"The C# language server only loads for .cs files even though common .NET extensions include .razor and .cshtml.",
-	"A subscription shows fewer usable days than expected, raising questions about token quota accounting.",
-	"Several non-default OpenRouter models return no visible completion through OpenCode while direct HTTP requests work.",
-	"The current highlight color reads as a link color, which is confusing when the highlighted text is not clickable.",
-	"Keybinds configured with keymap are not recognized from tui.json, leaving users unable to override shortcuts.",
-	"The VS Code extension cannot find a manually installed opencode binary that is available on PATH.",
-	"Users want a /copy-last command to copy only the most recent assistant response instead of the full session transcript.",
-	"A slash-command alternative to Ctrl-P would help in IDE terminals where the shortcut conflicts with editor commands.",
-	"The MCP toggle appears even after uninstalling related plugins and does nothing when activated.",
-	"Neovim users want editor context support through RPC, matching the existing Claude Code IDE and Zed integrations.",
-	"Copilot Opus sessions can trigger double compaction and rapidly inflate token usage after model switches.",
-	"When opencode run delegates to subagents, users need a way to see subagent output in the console.",
-	"Desktop notifications on macOS can silently fail when renderer Notification permission is denied, even though main-process IPC works.",
-	"Agents often get stuck during build commands and require manual interruption before the session can continue.",
-	"The native Kiro provider fails every request with a languageModel function error.",
-] as const
-
 export const mockAuthor = (index: number) => pick(people, index)
 
 export const mockLabels = (index: number): readonly PullRequestLabel[] => pick(labels, index)
@@ -218,9 +145,4 @@ export const mockPullRequestTitle = (index: number) => pick(pullRequestTitles, i
 
 export const mockPullRequestBranch = (index: number) => `${pick(["fix", "feat", "chore", "perf", "ui"], index)}/${pick(branchTopics, index)}-${1000 + index}`
 
-export const mockIssueTitle = (index: number) => pick(issueTitles, index)
-
-export const mockBody = (kind: "issue" | "pull-request", index: number) => {
-	if (kind === "pull-request") return pick(pullRequestBodies, index)
-	return pick(issueBodies, index)
-}
+export const mockBody = (index: number) => pick(pullRequestBodies, index)

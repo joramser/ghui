@@ -1,11 +1,9 @@
-import type { IssueItem, PullRequestComment, PullRequestItem } from "../domain.js"
+import type { PullRequestComment, PullRequestItem } from "../domain.js"
 import { errorMessage } from "../errors.js"
 import { capRecord } from "../recordCap.js"
 import { pullRequestDiffKey } from "../ui/diff.js"
 import type { StoredCommentLoadState } from "../ui/comments/loadState.js"
 
-// Cap of the in-memory comments cache. One entry per PR/issue ever opened;
-// without a cap, day-long TUI sessions accumulate forever.
 const COMMENTS_CACHE_CAP = 64
 
 export interface UseCommentsLoaderInput {
@@ -14,13 +12,11 @@ export interface UseCommentsLoaderInput {
 	readonly setPullRequestComments: (next: (prev: Record<string, readonly PullRequestComment[]>) => Record<string, readonly PullRequestComment[]>) => void
 	readonly setPullRequestCommentsLoaded: (next: (prev: Record<string, StoredCommentLoadState>) => Record<string, StoredCommentLoadState>) => void
 	readonly listPullRequestComments: (input: { repository: string; number: number }) => Promise<readonly PullRequestComment[]>
-	readonly listIssueComments: (input: { repository: string; number: number }) => Promise<readonly PullRequestComment[]>
 	readonly flashNotice: (msg: string) => void
 }
 
 export interface CommentsLoader {
 	readonly loadPullRequestComments: (pullRequest: PullRequestItem) => void
-	readonly loadIssueComments: (issue: IssueItem) => void
 }
 
 export const useCommentsLoader = ({
@@ -29,7 +25,6 @@ export const useCommentsLoader = ({
 	setPullRequestComments,
 	setPullRequestCommentsLoaded,
 	listPullRequestComments,
-	listIssueComments,
 	flashNotice,
 }: UseCommentsLoaderInput): CommentsLoader => {
 	const load = (key: string, fetch: () => Promise<readonly PullRequestComment[]>) => {
@@ -60,6 +55,5 @@ export const useCommentsLoader = ({
 	return {
 		loadPullRequestComments: (pullRequest) =>
 			load(pullRequestDiffKey(pullRequest), () => listPullRequestComments({ repository: pullRequest.repository, number: pullRequest.number })),
-		loadIssueComments: (issue) => load(`issue:${issue.repository}#${issue.number}`, () => listIssueComments({ repository: issue.repository, number: issue.number })),
 	}
 }

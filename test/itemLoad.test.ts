@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { itemQueryCacheKeyHasRepository } from "../src/item.ts"
 import { appendItemPage, freshItemLoad, nextItemLoadAfterPage, resolveItemLoad, trimItemLoadCache, type ItemLoad } from "../src/item/load.ts"
 
 interface Item {
@@ -63,12 +62,5 @@ describe("Item Load", () => {
 		const cache = { user: 0, "repo:first": 1, "repo:second": 2, "repo:third": 3 }
 
 		expect(trimItemLoadCache(cache, (key) => key.startsWith("repo:"), 2)).toEqual({ user: 0, "repo:second": 2, "repo:third": 3 })
-	})
-
-	test("classifies repository-scoped cache keys in every queue mode", () => {
-		expect(itemQueryCacheKeyHasRepository("pullRequest:all:owner/repo")).toBe(true)
-		expect(itemQueryCacheKeyHasRepository("pullRequest:authored:owner/repo")).toBe(true)
-		expect(itemQueryCacheKeyHasRepository("issue:assigned:owner/repo")).toBe(true)
-		expect(itemQueryCacheKeyHasRepository("issue:authored:_")).toBe(false)
 	})
 })

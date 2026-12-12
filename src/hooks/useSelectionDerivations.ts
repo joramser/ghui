@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react"
 import { useMemo } from "react"
-import type { IssueItem, PullRequestComment, PullRequestItem, PullRequestLabel } from "../domain.js"
+import type { PullRequestComment, PullRequestItem, PullRequestLabel } from "../domain.js"
 import type { DetailCommentsStatus } from "../ui/DetailsPane.js"
 import {
 	selectedCommentKeyAtom,
@@ -23,7 +23,7 @@ export interface UseSelectionDerivationsInput {
 }
 
 export interface SelectionDerivations {
-	readonly selectedCommentSubject: IssueItem | PullRequestItem | null
+	readonly selectedCommentSubject: PullRequestItem | null
 	readonly selectedCommentKey: string | null
 	readonly selectedItemLabels: readonly PullRequestLabel[]
 	readonly selectedComments: readonly PullRequestComment[]
@@ -34,11 +34,6 @@ export interface SelectionDerivations {
 	readonly changedFileResults: ReturnType<typeof filterChangedFiles>
 }
 
-// Thin React-side wrapper over the selection-derived atoms. Items that can
-// be computed entirely from atoms (selectedComments, readyDiffFiles, …) live
-// in their respective atom modules — see `ui/comments/atoms.ts` and
-// `ui/diff/atoms.ts`. The hook still owns the few derivations that depend on
-// React-only state (terminal width, modal flags, the row-index lookup).
 export const useSelectionDerivations = ({ diffRenderView, contentWidth, changedFilesModalActive, changedFilesQuery }: UseSelectionDerivationsInput): SelectionDerivations => {
 	const selectedCommentSubject = useAtomValue(selectedCommentSubjectAtom)
 	const selectedCommentKey = useAtomValue(selectedCommentKeyAtom)

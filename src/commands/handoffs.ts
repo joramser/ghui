@@ -22,7 +22,6 @@ type Handoff =
 	| "openThemeModal"
 	| "openMergeModal"
 	| "refreshPullRequests"
-	| "refreshIssues"
 	| "loadMorePullRequests"
 	| "openCommentsView"
 	| "openReplyToSelectedComment"
@@ -39,11 +38,8 @@ type Handoff =
 	| "openSelectedDiffComment"
 	| "toggleDiffCommentRange"
 	| "openDiffCommentModal"
-	| "viewRepository"
 	| "viewAuthored"
-	| "viewReview"
 	| "viewAssigned"
-	| "viewMentioned"
 
 const slots: Partial<Record<Handoff, () => void>> = {}
 

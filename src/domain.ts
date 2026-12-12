@@ -5,29 +5,21 @@ export type LoadStatus = "loading" | "ready" | "error"
 export const pullRequestStates = ["open", "closed", "merged"] as const
 export type PullRequestState = (typeof pullRequestStates)[number]
 
-export const pullRequestQueueModes = ["authored", "assigned", "review", "mentioned"] as const
+export const pullRequestQueueModes = ["authored", "assigned"] as const
 export type PullRequestUserQueueMode = (typeof pullRequestQueueModes)[number]
-export type PullRequestQueueMode = "repository" | PullRequestUserQueueMode
+export type PullRequestQueueMode = PullRequestUserQueueMode
 
 export const pullRequestQueueLabels = {
-	repository: "repository",
 	authored: "authored",
-	review: "review requested",
 	assigned: "assigned",
-	mentioned: "mentioned",
 } as const satisfies Record<PullRequestQueueMode, string>
 
-export const pullRequestQueueSearchQualifier = (mode: PullRequestQueueMode, repository: string | null) => {
+export const pullRequestQueueSearchQualifier = (mode: PullRequestQueueMode) => {
 	const qualifiers = {
-		repository: repository ? `repo:${repository}` : "author:@me",
 		authored: "author:@me",
-		review: "review-requested:@me",
 		assigned: "assignee:@me",
-		mentioned: "mentions:@me",
 	} as const satisfies Record<PullRequestQueueMode, string>
-	const qualifier = qualifiers[mode]
-	const repositoryQualifier = mode === "repository" || !repository ? "" : ` repo:${repository}`
-	return mode === "repository" && repository ? qualifier : `${qualifier}${repositoryQualifier} archived:false`
+	return `${qualifiers[mode]} archived:false`
 }
 
 export const checkConclusions = ["success", "failure", "neutral", "skipped", "cancelled", "timed_out"] as const
@@ -226,36 +218,6 @@ export interface WorkflowRun {
 
 export interface WorkflowRunDetails extends WorkflowRun {
 	readonly jobs: readonly RunJob[]
-}
-
-export interface RepositoryDetails {
-	readonly repository: string
-	readonly description: string | null
-	readonly url: string
-	readonly stargazerCount: number
-	readonly forkCount: number
-	readonly openIssueCount: number
-	readonly openPullRequestCount: number
-	readonly defaultBranch: string | null
-	readonly pushedAt: Date | null
-	readonly isArchived: boolean
-	readonly isPrivate: boolean
-}
-
-export type IssueState = "open" | "closed"
-
-export interface IssueItem {
-	readonly repository: string
-	readonly number: number
-	readonly state: IssueState
-	readonly title: string
-	readonly body: string
-	readonly author: string
-	readonly labels: readonly PullRequestLabel[]
-	readonly commentCount: number
-	readonly createdAt: Date
-	readonly updatedAt: Date
-	readonly url: string
 }
 
 export interface PullRequestMergeInfo {

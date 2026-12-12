@@ -2,16 +2,16 @@ import { Effect } from "effect"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import { config } from "../../config.js"
-import type { LoadStatus, PullRequestItem, PullRequestLabel, PullRequestMergeAction, PullRequestMergeMethod, RepositoryDetails, RepositoryMergeMethods } from "../../domain.js"
+import type { LoadStatus, PullRequestItem, PullRequestLabel, PullRequestMergeAction, PullRequestMergeMethod, RepositoryMergeMethods } from "../../domain.js"
 import { devLog } from "../../devLog.js"
-import { itemQueryCacheKeyHasRepository, type ItemListInput, searchQualifier } from "../../item.js"
-import { resolveItemLoad, trimItemLoadCache } from "../../item/load.js"
+import { type ItemListInput, searchQualifier } from "../../item.js"
+import { resolveItemLoad } from "../../item/load.js"
 import { loadItemQueue } from "../../item/queue.js"
 import { retryItemQueueFirstPage } from "../../item/retry.js"
 import { freshPullRequestLoad, mergePullRequestDetail } from "../../pullRequestCache.js"
 export { nextLoadAfterPage } from "../../pullRequestCache.js"
 import type { PullRequestLoad } from "../../pullRequestLoad.js"
-import { activePullRequestViews, initialPullRequestView, type PullRequestView, viewCacheKey, viewRepository, viewToListInput } from "../../pullRequestViews.js"
+import { activePullRequestViews, initialPullRequestView, type PullRequestView, viewCacheKey, viewToListInput } from "../../pullRequestViews.js"
 import { CacheService } from "../../services/CacheService.js"
 import { GitHubService } from "../../services/GitHubService.js"
 import { githubRuntime, pullRequestPageSize } from "../../services/runtime.js"
@@ -20,9 +20,7 @@ import { effectiveFilterQueryAtom } from "../filter/atoms.js"
 import { filterByScore, pullRequestFilterScore } from "../filter/scoring.js"
 import { initialRetryProgress, RetryProgress } from "../FooterHints.js"
 import { selectedIndexAtom } from "../listSelection/atoms.js"
-import { groupBy, groupAuthored, groupAssignments } from "../pullRequests.js"
-
-const MAX_REPOSITORY_CACHE_ENTRIES = 8
+import { groupAuthored, groupAssignments } from "../pullRequests.js"
 
 // === UI cache atoms ===
 export const labelCacheAtom = Atom.make<Record<string, readonly PullRequestLabel[]>>({}).pipe(Atom.keepAlive)
@@ -30,7 +28,6 @@ export const repoMergeMethodsCacheAtom = Atom.make<Record<string, RepositoryMerg
 export const lastUsedMergeMethodAtom = Atom.make<Record<string, PullRequestMergeMethod>>({}).pipe(Atom.keepAlive)
 export const pullRequestOverridesAtom = Atom.make<Record<string, PullRequestItem>>({}).pipe(Atom.keepAlive)
 export const recentlyCompletedPullRequestsAtom = Atom.make<Record<string, PullRequestItem>>({}).pipe(Atom.keepAlive)
-export const repositoryDetailsCacheAtom = Atom.make<Record<string, RepositoryDetails>>({}).pipe(Atom.keepAlive)
 
 // === Atom-key helpers (shared with diff atoms) ===
 export const pullRequestRevisionAtomKey = (pullRequest: PullRequestItem) => `${pullRequest.repository}\u0000${pullRequest.number}\u0000${pullRequest.headRefOid}`
@@ -41,17 +38,9 @@ export const parsePullRequestRevisionAtomKey = (key: string, label: string): { r
 }
 export const pullRequestDetailKey = (pullRequest: PullRequestItem) => `${pullRequest.url}:${pullRequest.headRefOid}`
 
-// === Helpers used by atom bodies and by load-more handlers ===
-// `nextLoadAfterPage` is re-exported from pullRequestCache.js above so callers
-// don't need to know where it lives.
-
-const trimQueueLoadCache = (cache: Partial<Record<string, PullRequestLoad>>) => {
-	return trimItemLoadCache(cache, itemQueryCacheKeyHasRepository, MAX_REPOSITORY_CACHE_ENTRIES)
-}
-
 // === View / queue state atoms ===
 export const retryProgressFor = Atom.family((_view: PullRequestView) => Atom.make<RetryProgress>(initialRetryProgress))
-export const activeViewAtom = Atom.make<PullRequestView>(initialPullRequestView(null)).pipe(Atom.keepAlive)
+export const activeViewAtom = Atom.make<PullRequestView>(initialPullRequestView()).pipe(Atom.keepAlive)
 export const queueLoadCacheAtom = Atom.make<Partial<Record<string, PullRequestLoad>>>({}).pipe(Atom.keepAlive)
 export const queueSelectionAtom = Atom.make<Partial<Record<string, number>>>({}).pipe(Atom.keepAlive)
 
@@ -76,7 +65,7 @@ const loadPullRequestQueue = Effect.fnUntraced(function* (view: PullRequestView,
 				return yield* foreground ? retryItemQueueFirstPage(fetch, retryProgressFor(view)) : fetch
 			}),
 		freshLoad: (queueView, page, existing) => freshPullRequestLoad(queueView, page, existing, config.prFetchLimit),
-		trimCache: trimQueueLoadCache,
+		trimCache: (cache) => cache,
 	})
 	devLog("pullRequestsAtom:done", {
 		cacheKey,
@@ -98,21 +87,14 @@ export const pullRequestQueueFor = Atom.family((view: PullRequestView) =>
 )
 export const pullRequestsAtom = Atom.make((get) => get(pullRequestQueueFor(get(activeViewAtom))))
 
-// Keep both inbox queues mounted while changing tabs. Secondary queues only
-// stay mounted while active.
+// Keep both inbox queues mounted while changing tabs.
 export const prefetchPullRequestTabsAtom = Atom.make((get) => {
-	const { repository } = get(activeViewAtom)
-	for (const mode of workspaceTabs) get.mount(pullRequestQueueFor({ _tag: "Queue", mode, repository }))
+	for (const mode of workspaceTabs) get.mount(pullRequestQueueFor({ _tag: "Queue", mode, repository: null }))
 })
 
 export const usernameAtom = githubRuntime.atom(GitHubService.use((github) => github.getAuthenticatedUser())).pipe(Atom.keepAlive)
 
 export const listOpenPullRequestPageAtom = githubRuntime.fn<ItemListInput<"pullRequest">>()((input) => GitHubService.use((github) => github.listPullRequestPage(input)))
-
-// These are singleton imperative actions; repository is their input value.
-export const readCachedRepositoryDetailsAtom = githubRuntime.fn<string>()((repository) => CacheService.use((cache) => cache.readRepositoryDetails(repository)))
-export const writeRepositoryDetailsAtom = githubRuntime.fn<RepositoryDetails>()((details) => CacheService.use((cache) => cache.writeRepositoryDetails(details)))
-export const fetchRepositoryDetailsAtom = githubRuntime.fn<string>()((repository) => GitHubService.use((github) => github.getRepositoryDetails(repository)))
 
 const applyPullRequestDetail = (loads: Partial<Record<string, PullRequestLoad>>, detail: PullRequestItem) => {
 	let changed = false
@@ -228,7 +210,7 @@ export const pullRequestStatusAtom = Atom.make((get): LoadStatus => {
 	return "ready"
 })
 
-export const activeViewsAtom = Atom.make((get) => activePullRequestViews(get(activeViewAtom)))
+export const activeViewsAtom = Atom.make(() => activePullRequestViews())
 export const loadedPullRequestCountAtom = Atom.make((get) => cachedPullRequestLoad(get)?.data.length ?? 0)
 export const hasMorePullRequestsAtom = Atom.make((get) => {
 	const load = cachedPullRequestLoad(get)
@@ -266,28 +248,20 @@ export const displayedPullRequestsAtom = Atom.make((get) => {
 	const load = get(queueLoadCacheAtom)[viewCacheKey(view)] ?? null
 	const overrides = get(pullRequestOverridesAtom)
 	const recentlyCompleted = get(recentlyCompletedPullRequestsAtom)
-	const scope = viewRepository(view)
 	devLog("displayedPullRequestsAtom", {
 		view,
-		scope,
 		loadView: load?.view,
 		loadDataLen: load?.data.length ?? 0,
 		overridesCount: Object.keys(overrides).length,
 		recentlyCompletedCount: Object.keys(recentlyCompleted).length,
 	})
-	// Defensive scope filter: when a repository is selected, only show PRs
-	// for that repo. Without this, stale cache entries or orphans from
-	// `recentlyCompletedPullRequestsAtom` (which is a global url→pr map)
-	// can leak across views and surface PRs from the previous repository
-	// under the new breadcrumb.
-	const inScope = (pullRequest: PullRequestItem) => scope === null || pullRequest.repository === scope
-	const source = (load?.data ?? []).filter(inScope)
+	const source = load?.data ?? []
 	const seenUrls = new Set<string>()
 	const open = source.map((pullRequest) => {
 		seenUrls.add(pullRequest.url)
 		return recentlyCompleted[pullRequest.url] ?? overrides[pullRequest.url] ?? pullRequest
 	})
-	const orphans = Object.values(recentlyCompleted).filter((pullRequest) => inScope(pullRequest) && !seenUrls.has(pullRequest.url))
+	const orphans = Object.values(recentlyCompleted).filter((pullRequest) => !seenUrls.has(pullRequest.url))
 	// Sort by updatedAt DESC. Server already sorts this way, but pagination
 	// drift and merged orphans can scramble the order — guarantee it here.
 	return [...open, ...orphans].sort((left, right) => right.updatedAt.getTime() - left.updatedAt.getTime())
@@ -301,32 +275,10 @@ export const filteredPullRequestsAtom = Atom.make((get) => {
 	return filterByScore(pullRequests, query, pullRequestFilterScore, (pullRequest) => pullRequest.updatedAt.getTime())
 })
 
-export const visibleRepoOrderAtom = Atom.make((get) => {
-	const pullRequests = get(filteredPullRequestsAtom)
-	const query = get(effectiveFilterQueryAtom)
-	// While the user is filtering, the ranked filter score drives the order so
-	// the best-matching repo stays at the top. Without a query, sort projects
-	// by their newest-opened PR so freshly-active repos surface first.
-	if (query.length > 0) return [...new Set(pullRequests.map((pullRequest) => pullRequest.repository))]
-	const newestByRepository = new Map<string, number>()
-	for (const pullRequest of pullRequests) {
-		const created = pullRequest.createdAt.getTime()
-		const previous = newestByRepository.get(pullRequest.repository)
-		if (previous === undefined || created > previous) newestByRepository.set(pullRequest.repository, created)
-	}
-	return [...newestByRepository.entries()]
-		.sort(([leftRepo, leftCreated], [rightRepo, rightCreated]) => rightCreated - leftCreated || leftRepo.localeCompare(rightRepo))
-		.map(([repo]) => repo)
-})
-
 export const visibleGroupsAtom = Atom.make((get) => {
 	const view = get(activeViewAtom)
 	const items = get(filteredPullRequestsAtom)
-	if (view._tag === "Queue") {
-		if (view.mode === "authored") return groupAuthored(items)
-		if (view.mode === "assigned" || view.mode === "review") return groupAssignments(items)
-	}
-	return groupBy(items, (pr) => pr.repository, get(visibleRepoOrderAtom))
+	return view.mode === "authored" ? groupAuthored(items) : groupAssignments(items)
 })
 
 export const visiblePullRequestsAtom = Atom.make((get) => get(visibleGroupsAtom).flatMap(([, pullRequests]) => pullRequests))

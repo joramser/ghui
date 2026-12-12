@@ -6,19 +6,24 @@ describe("normalizeThemeConfig", () => {
 		expect(normalizeThemeConfig({ theme: "catppuccin" })).toEqual({ mode: "fixed", theme: "catppuccin" })
 	})
 
-	test("builds follow-system config with dark and light themes", () => {
-		expect(normalizeThemeConfig({ themeMode: "system", darkTheme: "catppuccin", lightTheme: "catppuccin-latte" })).toEqual({
+	test("falls back to tokyo-night for removed or unknown themes", () => {
+		expect(normalizeThemeConfig({ theme: "ghui" })).toEqual({ mode: "fixed", theme: "tokyo-night" })
+		expect(normalizeThemeConfig({ theme: "catppuccin-latte" })).toEqual({ mode: "fixed", theme: "tokyo-night" })
+	})
+
+	test("builds follow-system config with curated themes", () => {
+		expect(normalizeThemeConfig({ themeMode: "system", darkTheme: "catppuccin", lightTheme: "rose-pine" })).toEqual({
 			mode: "system",
 			darkTheme: "catppuccin",
-			lightTheme: "catppuccin-latte",
+			lightTheme: "rose-pine",
 		})
 	})
 
-	test("falls back to paired themes for invalid system entries", () => {
-		expect(normalizeThemeConfig({ themeMode: "system", theme: "solarized-dark", darkTheme: "solarized-light", lightTheme: "missing" })).toEqual({
+	test("falls back to tokyo-night for removed system entries", () => {
+		expect(normalizeThemeConfig({ themeMode: "system", theme: "nord", darkTheme: "missing", lightTheme: "catppuccin-latte" })).toEqual({
 			mode: "system",
-			darkTheme: "solarized-dark",
-			lightTheme: "solarized-light",
+			darkTheme: "nord",
+			lightTheme: "tokyo-night",
 		})
 	})
 })
@@ -31,22 +36,22 @@ describe("resolveThemeId", () => {
 	})
 
 	test("resolves system theme by appearance", () => {
-		const config = { mode: "system", darkTheme: "rose-pine", lightTheme: "rose-pine-dawn" } as const
+		const config = { mode: "system", darkTheme: "rose-pine", lightTheme: "nord" } as const
 		expect(resolveThemeId(config, "dark")).toBe("rose-pine")
-		expect(resolveThemeId(config, "light")).toBe("rose-pine-dawn")
+		expect(resolveThemeId(config, "light")).toBe("nord")
 	})
 })
 
 describe("themeConfigWithSelection", () => {
 	test("updates the selected system tone only", () => {
-		expect(themeConfigWithSelection({ mode: "system", darkTheme: "ghui", lightTheme: "catppuccin-latte" }, "rose-pine-dawn", "light")).toEqual({
+		expect(themeConfigWithSelection({ mode: "system", darkTheme: "tokyo-night", lightTheme: "catppuccin" }, "rose-pine", "light")).toEqual({
 			mode: "system",
-			darkTheme: "ghui",
-			lightTheme: "rose-pine-dawn",
+			darkTheme: "tokyo-night",
+			lightTheme: "rose-pine",
 		})
 	})
 
-	test("creates a paired system config from one fixed theme", () => {
-		expect(systemThemeConfigForTheme("gruvbox")).toEqual({ mode: "system", darkTheme: "gruvbox", lightTheme: "gruvbox-light" })
+	test("creates a system config from one fixed theme", () => {
+		expect(systemThemeConfigForTheme("gruvbox")).toEqual({ mode: "system", darkTheme: "gruvbox", lightTheme: "tokyo-night" })
 	})
 })

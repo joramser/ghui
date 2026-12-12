@@ -80,14 +80,6 @@ const observeInbox = async (calls: string[]) => {
 					calls.push(input.mode)
 					return github.listPullRequestPage(input)
 				},
-				listIssuePage: (input) => {
-					calls.push("issues")
-					return github.listIssuePage(input)
-				},
-				getRepositoryDetails: (repo) => {
-					calls.push("repo")
-					return github.getRepositoryDetails(repo)
-				},
 				getPullRequestDiff: (repo, n) => {
 					calls.push("diff")
 					return github.getPullRequestDiff(repo, n)
@@ -324,14 +316,11 @@ describe("PR list scrolling", () => {
 		expect(header()).not.toContain("mock-org/")
 		renderer.destroy()
 	})
-	test("secondary views are palette-only and b returns to the inbox", async () => {
+	test("palette actions open and b returns to the inbox", async () => {
 		const { captureCharFrame, renderer, mockInput, renderOnce } = await setupApp(110, 24)
 		for (const name of ["m", "s", "t", "x", "3"]) await press(mockInput, renderOnce, { kind: "key", name })
 		expect(selectedNumber(captureCharFrame()), captureCharFrame()).toBe(1000)
 		for (const [query, title] of [
-			["show repos", "REPOS"],
-			["show mentioned", "MENTIONED"],
-			["show review requested", "REVIEW REQUESTED"],
 			["choose theme", "Themes"],
 			["merge pull request", "Merge"],
 		] as const) {

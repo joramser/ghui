@@ -8,10 +8,8 @@ import {
 	CommentModal,
 	CommentThreadModal,
 	DeleteCommentModal,
-	FilterModal,
 	LabelModal,
 	MergeModal,
-	OpenRepositoryModal,
 	PullRequestStateModal,
 	SubmitReviewModal,
 	ThemeModal,
@@ -80,10 +78,8 @@ export const WorkspaceModals = (props: WorkspaceModalsProps) =>
 			props.suppressChangedFilesModal ? null : (
 				<ChangedFilesModal state={state} results={props.changedFileResults} totalCount={props.readyDiffFileCount} {...layoutToProps(props.layouts.ChangedFiles)} />
 			),
-		Filter: (state) => <FilterModal state={state} {...layoutToProps(props.layouts.Filter)} />,
 		SubmitReview: (state) => <SubmitReviewModal state={state} {...layoutToProps(props.layouts.SubmitReview)} />,
 		Theme: (state) => <ThemeModal state={state} {...layoutToProps(props.layouts.Theme)} />,
-		OpenRepository: (state) => <OpenRepositoryModal state={state} {...layoutToProps(props.layouts.OpenRepository)} />,
 		CommandPalette: (state) => (
 			<CommandPalette
 				commands={props.commandPaletteCommands}

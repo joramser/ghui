@@ -1,14 +1,12 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { useEffect, useMemo, useRef } from "react"
 import type { AppCommand } from "../commands.js"
-import { clampCommandIndex, type CommandScope, commandEnabled, defineCommand, filterCommands, sortCommandsByActiveScope } from "../commands.js"
+import { clampCommandIndex, type CommandScope, commandEnabled, filterCommands, sortCommandsByActiveScope } from "../commands.js"
 import { commandSnapshotsAtom } from "../commands/atoms.js"
 import { dispatchCommandAtom } from "../commands/dispatch.js"
 import { commandRuntimeAtom } from "../commands/runtimeAtom.js"
 import { canEditComment } from "../ui/comments/useCommentMutations.js"
 import type { PullRequestComment } from "../domain.js"
-import type { PullRequestView } from "../pullRequestViews.js"
-import { parseRepositoryInput } from "../pullRequestViews.js"
 
 interface CommandPaletteShape {
 	readonly query: string
@@ -18,8 +16,6 @@ interface CommandPaletteShape {
 export interface UseCommandRegistryInput {
 	readonly commandPaletteActive: boolean
 	readonly commandPalette: CommandPaletteShape
-	readonly selectedRepository: string | null
-	readonly switchViewTo: (view: PullRequestView) => void
 	readonly commentsViewActive: boolean
 	readonly diffFullView: boolean
 	readonly detailFullView: boolean
@@ -46,19 +42,9 @@ export interface CommandRegistry {
 	readonly runCommandByIdRef: React.MutableRefObject<(id: string, options?: { readonly notifyDisabled?: boolean }) => boolean>
 }
 
-/**
- * Wraps the new-style command registry: snapshot atoms → AppCommand[] →
- * fuzzy-filtered palette list. Also keeps `commandRuntimeAtom` in sync
- * with the per-render computed values that derivation atoms consult.
- *
- * `runCommandById` is exposed via ref so callers downstream can fire
- * a command without re-running the effect that installs them.
- */
 export const useCommandRegistry = ({
 	commandPaletteActive,
 	commandPalette,
-	selectedRepository,
-	switchViewTo,
 	commentsViewActive,
 	diffFullView,
 	detailFullView,
@@ -128,20 +114,6 @@ export const useCommandRegistry = ({
 	const runCommandByIdRef = useRef(runCommandById)
 	runCommandByIdRef.current = runCommandById
 
-	const dynamicPaletteCommands: readonly AppCommand[] = (() => {
-		if (!commandPaletteActive) return []
-		const repository = parseRepositoryInput(commandPalette.query)
-		if (!repository || repository === selectedRepository) return []
-		return [
-			defineCommand({
-				id: `view.repository.dynamic:${repository}`,
-				title: `Open ${repository}`,
-				scope: "View",
-				subtitle: "Switch to this repository",
-				run: () => switchViewTo({ _tag: "Repository", repository }),
-			}),
-		]
-	})()
 	const staticPaletteCommands = commandPaletteActive
 		? filterCommands(
 				appCommands.filter((command) => command.id !== "command.open" && commandEnabled(command)),
@@ -150,7 +122,9 @@ export const useCommandRegistry = ({
 		: []
 	const activePaletteScope: CommandScope | null = commentsViewActive ? "Comments" : diffFullView ? "Diff" : detailFullView ? "View" : null
 	const commandPaletteCommands = commandPaletteActive
-		? [...dynamicPaletteCommands, ...(commandPalette.query.trim().length > 0 ? staticPaletteCommands : sortCommandsByActiveScope(staticPaletteCommands, activePaletteScope))]
+		? commandPalette.query.trim().length > 0
+			? staticPaletteCommands
+			: sortCommandsByActiveScope(staticPaletteCommands, activePaletteScope)
 		: []
 	const selectedCommandIndex = clampCommandIndex(commandPalette.selectedIndex, commandPaletteCommands)
 	const selectedCommand = commandPaletteCommands[selectedCommandIndex] ?? null

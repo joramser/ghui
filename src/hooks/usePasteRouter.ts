@@ -1,12 +1,4 @@
-import type {
-	CommandPaletteState,
-	FilterModalState,
-	OpenRepositoryModalState,
-	ThemeModalState,
-	ChangedFilesModalState,
-	LabelModalState,
-	SubmitReviewModalState,
-} from "../ui/modals/types.js"
+import type { CommandPaletteState, ThemeModalState, ChangedFilesModalState, LabelModalState, SubmitReviewModalState } from "../ui/modals/types.js"
 import { insertText, type CommentEditorValue } from "../ui/commentEditor.js"
 import { singleLineText } from "../ui/singleLineInput.js"
 import { usePasteHandler } from "../ui/usePasteHandler.js"
@@ -14,7 +6,6 @@ import { usePasteHandler } from "../ui/usePasteHandler.js"
 export interface UsePasteRouterInput {
 	readonly renderer: { readonly keyInput: unknown }
 	readonly commandPaletteActive: boolean
-	readonly openRepositoryModalActive: boolean
 	readonly themeModalActive: boolean
 	readonly themeModal: ThemeModalState
 	readonly commentModalActive: boolean
@@ -23,7 +14,6 @@ export interface UsePasteRouterInput {
 	readonly changedFilesModalActive: boolean
 	readonly filterMode: boolean
 	readonly setCommandPalette: (next: (prev: CommandPaletteState) => CommandPaletteState) => void
-	readonly setOpenRepositoryModal: (next: OpenRepositoryModalState | ((prev: OpenRepositoryModalState) => OpenRepositoryModalState)) => void
 	readonly editThemeQuery: (transform: (query: string) => string) => void
 	readonly setSubmitReviewModal: (next: (prev: SubmitReviewModalState) => SubmitReviewModalState) => void
 	readonly setLabelModal: (next: (prev: LabelModalState) => LabelModalState) => void
@@ -31,17 +21,9 @@ export interface UsePasteRouterInput {
 	readonly setFilterDraft: (next: (prev: string) => string) => void
 }
 
-/**
- * Routes the renderer's paste event to whichever input the user is
- * currently in. Each modal/input owns its own paste handler; this
- * hook is the dispatcher that picks the right one based on which
- * modal is open, returning `false` only when paste isn't relevant
- * (e.g. the in-modal comment editor handles its own paste).
- */
 export const usePasteRouter = ({
 	renderer,
 	commandPaletteActive,
-	openRepositoryModalActive,
 	themeModalActive,
 	themeModal,
 	commentModalActive,
@@ -50,7 +32,6 @@ export const usePasteRouter = ({
 	changedFilesModalActive,
 	filterMode,
 	setCommandPalette,
-	setOpenRepositoryModal,
 	editThemeQuery,
 	setSubmitReviewModal,
 	setLabelModal,
@@ -61,10 +42,6 @@ export const usePasteRouter = ({
 		if (text.length === 0) return false
 		if (commandPaletteActive) {
 			setCommandPalette((current) => ({ ...current, query: current.query + singleLineText(text), selectedIndex: 0 }))
-			return true
-		}
-		if (openRepositoryModalActive) {
-			setOpenRepositoryModal((current) => ({ ...current, query: current.query + singleLineText(text), error: null }))
 			return true
 		}
 		if (themeModalActive && themeModal.filterMode) {
@@ -97,5 +74,4 @@ export const usePasteRouter = ({
 	usePasteHandler({ renderer, onPaste: insertPastedText })
 }
 
-// Type re-export so callers don't have to import from commentEditor.
-export type { CommentEditorValue, FilterModalState }
+export type { CommentEditorValue }

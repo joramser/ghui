@@ -11,8 +11,8 @@ export interface StoredThemeConfigInput {
 	readonly lightTheme?: unknown
 }
 
-const defaultDarkThemeId = "ghui" satisfies ThemeId
-const defaultLightThemeId = "catppuccin-latte" satisfies ThemeId
+const defaultDarkThemeId = "tokyo-night" satisfies ThemeId
+const defaultLightThemeId = "tokyo-night" satisfies ThemeId
 
 export const defaultThemeConfig: ThemeConfig = { mode: "fixed", theme: defaultDarkThemeId }
 
@@ -27,6 +27,7 @@ const storedThemeId = (value: unknown, fallback: ThemeId) => (isThemeId(value) ?
 
 const storedThemeIdForTone = (value: unknown, tone: ThemeTone, fallback: ThemeId) => {
 	const id = storedThemeId(value, fallback)
+	if (filterThemeDefinitions("", tone).length === 0) return id
 	return themeToneForThemeId(id) === tone ? id : fallback
 }
 

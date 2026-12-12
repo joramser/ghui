@@ -1,19 +1,11 @@
 import type { ViewMode } from "../workspace/viewMode.js"
-import type { IssueItem, PullRequestItem } from "../domain.js"
+import type { PullRequestItem } from "../domain.js"
 import { errorMessage } from "../errors.js"
 import { parseIssueReferenceUrl } from "../ui/inlineSegments.js"
-import type { WorkspaceSurface } from "../workspaceSurfaces.js"
 
 export interface UseLinkNavigationInput {
-	readonly issues: readonly IssueItem[]
-	readonly allIssues: readonly IssueItem[]
 	readonly pullRequests: readonly PullRequestItem[]
-	readonly setActiveWorkspaceSurface: (next: WorkspaceSurface) => void
-	readonly setSelectedIssueIndex: (next: number) => void
 	readonly setViewMode: (mode: ViewMode) => void
-	readonly setFilterQuery: (next: string) => void
-	readonly setFilterDraft: (next: string) => void
-	readonly setFilterMode: (next: boolean) => void
 	readonly selectPullRequestByUrl: (url: string) => void
 	readonly openUrl: (url: string) => Promise<unknown>
 	readonly flashNotice: (msg: string) => void
@@ -25,47 +17,13 @@ export interface LinkNavigation {
 }
 
 /**
- * Navigate to issue references already available in the active queue. A
- * reference that is not loaded opens its exact GitHub URL instead of silently
- * switching to an unrelated issue list.
+ * Resolve loaded PR references locally and open everything else (including
+ * issues and unloaded PRs) in GitHub.
  */
-export const useLinkNavigation = ({
-	issues,
-	allIssues,
-	pullRequests,
-	setActiveWorkspaceSurface,
-	setSelectedIssueIndex,
-	setViewMode,
-	setFilterQuery,
-	setFilterDraft,
-	setFilterMode,
-	selectPullRequestByUrl,
-	openUrl,
-	flashNotice,
-}: UseLinkNavigationInput): LinkNavigation => {
+export const useLinkNavigation = ({ pullRequests, setViewMode, selectPullRequestByUrl, openUrl, flashNotice }: UseLinkNavigationInput): LinkNavigation => {
 	const navigateIssueReference = (repository: string, number: number): boolean => {
-		const issueIndex = issues.findIndex((issue) => issue.repository === repository && issue.number === number)
-		if (issueIndex >= 0) {
-			setActiveWorkspaceSurface("issues")
-			setSelectedIssueIndex(issueIndex)
-			setViewMode("list")
-			flashNotice(`Opened ${repository}#${number}`)
-			return true
-		}
-		const unfilteredIssueIndex = allIssues.findIndex((issue) => issue.repository === repository && issue.number === number)
-		if (unfilteredIssueIndex >= 0) {
-			setFilterQuery("")
-			setFilterDraft("")
-			setFilterMode(false)
-			setActiveWorkspaceSurface("issues")
-			setSelectedIssueIndex(unfilteredIssueIndex)
-			setViewMode("list")
-			flashNotice(`Opened ${repository}#${number}`)
-			return true
-		}
 		const pullRequest = pullRequests.find((item) => item.repository === repository && item.number === number)
 		if (pullRequest) {
-			setActiveWorkspaceSurface("pullRequests")
 			selectPullRequestByUrl(pullRequest.url)
 			setViewMode("list")
 			flashNotice(`Opened ${repository}#${number}`)

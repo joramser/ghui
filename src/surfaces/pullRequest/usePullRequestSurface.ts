@@ -41,9 +41,8 @@ import { buildPullRequestListRows, pullRequestListRowIndex, type PullRequestGrou
 import { useScrollFollowSelected } from "../../ui/useScrollFollowSelected.js"
 import { useScrollPersistence } from "../../ui/useScrollPersistence.js"
 import type { WorkspaceTabCounts } from "../../ui/WorkspaceTabs.js"
-import { pullRequestTab, isInboxTab } from "../../workspaceSurfaces.js"
+import { pullRequestTab } from "../../workspaceSurfaces.js"
 import { AUTO_REFRESH_JITTER_MS, FOCUS_RETURN_REFRESH_MIN_MS, FOCUSED_IDLE_REFRESH_MS } from "../../workspace/placeholders.js"
-import { selectedRepositoryAtom } from "../../workspace/atoms.js"
 
 type SetState<T> = (next: T | ((prev: T) => T)) => void
 
@@ -94,9 +93,6 @@ export interface PullRequestSurfaceShell {
 	readonly visibleGroups: PullRequestGroups
 	readonly groupStarts: readonly number[]
 	readonly selectedPullRequest: PullRequestItem | null
-	readonly selectedRepository: string | null
-	readonly pullRequestActiveFilterLabel: string | null
-	readonly compactPullRequestRows: boolean
 	readonly pullRequestListRows: readonly PullRequestListRow[]
 	readonly selectedPullRequestRowIndex: number | null
 	// Atom setters re-exposed for App-shell-level consumers (modals, mutations,
@@ -190,10 +186,6 @@ export const usePullRequestSurface = (input: UsePullRequestSurfaceInput): PullRe
 	const pullRequestStatus: LoadStatus =
 		pullRequestResult.waiting && pullRequestLoad === null ? "loading" : AsyncResult.isFailure(pullRequestResult) && pullRequestLoad === null ? "error" : "ready"
 	const pullRequestFetchInFlight = pullRequestResult.waiting
-	const selectedRepository = useAtomValue(selectedRepositoryAtom)
-	const pullRequestAuthorFilterActive = selectedRepository !== null && activeView._tag === "Queue" && activeView.mode === "authored"
-	const pullRequestActiveFilterLabel = pullRequestAuthorFilterActive ? "author:@me" : null
-	const compactPullRequestRows = activeView._tag === "Queue" && activeView.mode !== "mentioned"
 	const pullRequestError = AsyncResult.isFailure(pullRequestResult) ? errorMessage(Cause.squash(pullRequestResult.cause)) : null
 
 	const visibleGroups = useAtomValue(visibleGroupsAtom)
@@ -207,7 +199,6 @@ export const usePullRequestSurface = (input: UsePullRequestSurfaceInput): PullRe
 	const workspaceTabCounts: WorkspaceTabCounts = {}
 	for (const view of activeViews) {
 		const tab = pullRequestTab(view)
-		if (!isInboxTab(tab)) continue
 		const key = viewCacheKey(view)
 		const active = key === currentQueueCacheKey
 		const load = active ? pullRequestLoad : queueLoadCache[key]
@@ -260,26 +251,16 @@ export const usePullRequestSurface = (input: UsePullRequestSurfaceInput): PullRe
 			buildPullRequestListRows({
 				groups: visibleGroups,
 				showTitle: false,
-				showRepositoryGroups: selectedRepository === null || compactPullRequestRows,
+				showRepositoryGroups: true,
 				status: pullRequestStatus,
 				error: pullRequestError,
 				filterText: visibleFilterText,
 				loadedCount: loadedPullRequestCount,
 				hasMore: loadMoreSlotAvailable,
 				isLoadingMore: isLoadingMorePullRequests,
-				compact: compactPullRequestRows,
+				compact: true,
 			}),
-		[
-			selectedRepository,
-			visibleGroups,
-			pullRequestStatus,
-			pullRequestError,
-			visibleFilterText,
-			loadedPullRequestCount,
-			loadMoreSlotAvailable,
-			isLoadingMorePullRequests,
-			compactPullRequestRows,
-		],
+		[visibleGroups, pullRequestStatus, pullRequestError, visibleFilterText, loadedPullRequestCount, loadMoreSlotAvailable, isLoadingMorePullRequests],
 	)
 	const selectedPullRequestRowIndex = pullRequestListRowIndex(pullRequestListRows, selectedPullRequest?.url ?? null, loadMoreRowSelected)
 
@@ -383,9 +364,6 @@ export const usePullRequestSurface = (input: UsePullRequestSurfaceInput): PullRe
 		visibleGroups,
 		groupStarts,
 		selectedPullRequest,
-		selectedRepository,
-		pullRequestActiveFilterLabel,
-		compactPullRequestRows,
 		pullRequestListRows,
 		selectedPullRequestRowIndex,
 		setPullRequestOverrides,

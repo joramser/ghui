@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react"
 import type { ViewMode } from "../workspace/viewMode.js"
-import type { IssueItem, PullRequestComment, PullRequestItem } from "../domain.js"
+import type { PullRequestComment, PullRequestItem } from "../domain.js"
 import { errorMessage } from "../errors.js"
 
 const COMMENTS_REFRESH_MS = 30_000
@@ -10,9 +10,7 @@ interface OrderedComment {
 }
 
 export interface UseCommentsViewActionsInput {
-	readonly activeWorkspaceSurface: string
 	readonly activeCommentKey: string | null
-	readonly selectedIssue: IssueItem | null
 	readonly selectedPullRequest: PullRequestItem | null
 	readonly selectedComments: readonly PullRequestComment[]
 	readonly orderedComments: readonly OrderedComment[]
@@ -22,7 +20,6 @@ export interface UseCommentsViewActionsInput {
 	readonly setViewMode: (mode: ViewMode) => void
 	readonly setCommentsViewSelection: (next: number | ((current: number) => number)) => void
 	readonly loadPullRequestComments: (pr: PullRequestItem) => void
-	readonly loadIssueComments: (issue: IssueItem) => void
 	readonly openNewIssueCommentModal: () => void
 	readonly openReplyToSelectedComment: () => void
 	readonly openUrl: (url: string) => Promise<unknown>
@@ -39,17 +36,8 @@ export interface CommentsViewActions {
 	readonly refreshSelectedComments: () => void
 }
 
-/**
- * Imperative actions for the full-screen comments view. The view shows
- * either a PR's or an issue's comments; each action picks the right
- * subject based on `activeWorkspaceSurface`. j/k navigates the visual
- * (threaded) order via `commentsRowCount`, which accounts for reply
- * indentation and the trailing "new comment" placeholder row.
- */
 export const useCommentsViewActions = ({
-	activeWorkspaceSurface,
 	activeCommentKey,
-	selectedIssue,
 	selectedPullRequest,
 	selectedComments,
 	orderedComments,
@@ -59,14 +47,13 @@ export const useCommentsViewActions = ({
 	setViewMode,
 	setCommentsViewSelection,
 	loadPullRequestComments,
-	loadIssueComments,
 	openNewIssueCommentModal,
 	openReplyToSelectedComment,
 	openUrl,
 	flashNotice,
 }: UseCommentsViewActionsInput): CommentsViewActions => {
 	const openCommentsView = () => {
-		if (activeWorkspaceSurface === "issues" ? !selectedIssue : !selectedPullRequest) return
+		if (!selectedPullRequest) return
 		setViewMode("comments")
 		setCommentsViewSelection(0)
 	}
@@ -101,11 +88,7 @@ export const useCommentsViewActions = ({
 	}
 
 	const refreshSelectedComments = () => {
-		if (activeWorkspaceSurface === "issues") {
-			if (selectedIssue) loadIssueComments(selectedIssue)
-		} else if (selectedPullRequest) {
-			loadPullRequestComments(selectedPullRequest)
-		}
+		if (selectedPullRequest) loadPullRequestComments(selectedPullRequest)
 	}
 
 	// Use the current subject without restarting the timer on every render.

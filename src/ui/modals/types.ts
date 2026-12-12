@@ -2,12 +2,11 @@ import { Data } from "effect"
 import type { DiffCommentSide, PullRequestLabel, PullRequestMergeInfo, PullRequestMergeKind, PullRequestMergeMethod, RepositoryMergeMethods } from "../../domain.js"
 import type { ThemeConfig, ThemeMode } from "../../themeConfig.js"
 import type { ThemeId, ThemeTone } from "../colors.js"
-import type { WorkspaceSurface } from "../../workspaceSurfaces.js"
 
 export interface LabelModalState {
 	readonly repository: string | null
 	readonly target: {
-		readonly kind: "pullRequest" | "issue"
+		readonly kind: "pullRequest"
 		readonly repository: string
 		readonly number: number
 		readonly url: string
@@ -33,7 +32,7 @@ export interface MergeModalState {
 }
 
 export interface CloseModalState {
-	readonly kind: "pullRequest" | "issue"
+	readonly kind: "pullRequest"
 	readonly repository: string | null
 	readonly number: number | null
 	readonly title: string
@@ -57,7 +56,6 @@ export interface FrozenCommentSubject {
 	readonly repository: string
 	readonly number: number
 	readonly key: string
-	readonly issueUrl: string | null
 }
 
 export type CommentModalTarget =
@@ -105,11 +103,6 @@ export interface ChangedFilesModalState {
 	readonly selectedIndex: number
 }
 
-export interface FilterModalState {
-	readonly surface: Extract<WorkspaceSurface, "pullRequests" | "issues">
-	readonly selectedIndex: number
-}
-
 export interface SubmitReviewModalState {
 	readonly repository: string | null
 	readonly number: number | null
@@ -135,11 +128,6 @@ export interface ThemeModalState {
 export interface CommandPaletteState {
 	readonly query: string
 	readonly selectedIndex: number
-}
-
-export interface OpenRepositoryModalState {
-	readonly query: string
-	readonly error: string | null
 }
 
 export const initialLabelModalState: LabelModalState = {
@@ -211,11 +199,6 @@ export const initialChangedFilesModalState: ChangedFilesModalState = {
 	selectedIndex: 0,
 }
 
-export const initialFilterModalState: FilterModalState = {
-	surface: "pullRequests",
-	selectedIndex: 0,
-}
-
 export const initialSubmitReviewModalState: SubmitReviewModalState = {
 	repository: null,
 	number: null,
@@ -232,20 +215,15 @@ export const initialThemeModalState: ThemeModalState = {
 	filterMode: false,
 	mode: "fixed",
 	tone: "dark",
-	fixedTheme: "ghui",
-	darkTheme: "ghui",
-	lightTheme: "catppuccin-latte",
-	initialThemeConfig: { mode: "fixed", theme: "ghui" },
+	fixedTheme: "tokyo-night",
+	darkTheme: "tokyo-night",
+	lightTheme: "tokyo-night",
+	initialThemeConfig: { mode: "fixed", theme: "tokyo-night" },
 }
 
 export const initialCommandPaletteState: CommandPaletteState = {
 	query: "",
 	selectedIndex: 0,
-}
-
-export const initialOpenRepositoryModalState: OpenRepositoryModalState = {
-	query: "",
-	error: null,
 }
 
 export type Modal = Data.TaggedEnum<{
@@ -258,11 +236,9 @@ export type Modal = Data.TaggedEnum<{
 	DeleteComment: DeleteCommentModalState
 	CommentThread: CommentThreadModalState
 	ChangedFiles: ChangedFilesModalState
-	Filter: FilterModalState
 	SubmitReview: SubmitReviewModalState
 	Theme: ThemeModalState
 	CommandPalette: CommandPaletteState
-	OpenRepository: OpenRepositoryModalState
 }>
 
 export const Modal = Data.taggedEnum<Modal>()
@@ -280,9 +256,7 @@ export const modalInitialStates = {
 	DeleteComment: initialDeleteCommentModalState,
 	CommentThread: initialCommentThreadModalState,
 	ChangedFiles: initialChangedFilesModalState,
-	Filter: initialFilterModalState,
 	SubmitReview: initialSubmitReviewModalState,
 	Theme: initialThemeModalState,
 	CommandPalette: initialCommandPaletteState,
-	OpenRepository: initialOpenRepositoryModalState,
 } as const satisfies { [Tag in Exclude<ModalTag, "None">]: ModalState<Tag> }

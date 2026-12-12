@@ -8,15 +8,8 @@ test("inline references match repository and number before falling back to GitHu
 	const selected: string[] = []
 	const pr = { repository: "owner/first", number: 42, url: "https://github.com/owner/first/pull/42" } as PullRequestItem
 	const { openInlineLink } = useLinkNavigation({
-		issues: [],
-		allIssues: [],
 		pullRequests: [pr],
-		setActiveWorkspaceSurface: () => {},
-		setSelectedIssueIndex: () => {},
 		setViewMode: () => {},
-		setFilterQuery: () => {},
-		setFilterDraft: () => {},
-		setFilterMode: () => {},
 		flashNotice: () => {},
 		selectPullRequestByUrl: (url) => selected.push(url),
 		openUrl: async (url) => opened.push(url),

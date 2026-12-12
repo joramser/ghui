@@ -6,9 +6,7 @@ import type { PullRequestView } from "../pullRequestViews.js"
 export interface UseCommandHandoffsInput {
 	readonly renderer: { destroy: () => void }
 	readonly selectedPullRequest: PullRequestItem | null
-	readonly selectedRepository: string | null
 	readonly refreshPullRequests: (message?: string, options?: { readonly resetTransientState?: boolean }) => void
-	readonly refreshIssues: () => void
 	readonly loadMorePullRequests: () => boolean | Promise<void> | void
 	readonly loadPullRequestDiff: (pr: PullRequestItem, options?: { readonly force?: boolean; readonly includeComments?: boolean }) => void
 	readonly flashNotice: (message: string) => void
@@ -29,20 +27,10 @@ export interface UseCommandHandoffsInput {
 	readonly openDeleteSelectedComment: () => void
 }
 
-/**
- * Connects hook-bound imperative actions to the new command registry.
- * Each registerHandoff installs a no-arg fn closing over current state;
- * command Effects invoke them via Effect.sync(() => invokeHandoff(key)).
- *
- * Centralizing this here keeps App.tsx free of ~25 useEffect lines and
- * makes the bridge between hooks and commands a single seam.
- */
 export const useCommandHandoffs = ({
 	renderer,
 	selectedPullRequest,
-	selectedRepository,
 	refreshPullRequests,
-	refreshIssues,
 	loadMorePullRequests,
 	loadPullRequestDiff,
 	flashNotice,
@@ -64,7 +52,6 @@ export const useCommandHandoffs = ({
 }: UseCommandHandoffsInput): void => {
 	useEffect(() => registerHandoff("quit", () => renderer.destroy()), [renderer])
 	useEffect(() => registerHandoff("refreshPullRequests", () => refreshPullRequests("Refreshed", { resetTransientState: true })), [refreshPullRequests])
-	useEffect(() => registerHandoff("refreshIssues", refreshIssues), [refreshIssues])
 	useEffect(() => registerHandoff("loadMorePullRequests", () => void loadMorePullRequests()), [loadMorePullRequests])
 	useEffect(() => registerHandoff("openThemeModal", openThemeModal), [openThemeModal])
 	useEffect(() => registerHandoff("openMergeModal", openMergeModal), [openMergeModal])
@@ -91,15 +78,6 @@ export const useCommandHandoffs = ({
 	useEffect(() => registerHandoff("openReplyToSelectedComment", openReplyToSelectedComment), [openReplyToSelectedComment])
 	useEffect(() => registerHandoff("openEditSelectedComment", openEditSelectedComment), [openEditSelectedComment])
 	useEffect(() => registerHandoff("openDeleteSelectedComment", openDeleteSelectedComment), [openDeleteSelectedComment])
-	useEffect(
-		() =>
-			registerHandoff("viewRepository", () => {
-				if (selectedRepository !== null) switchViewTo({ _tag: "Repository", repository: selectedRepository })
-			}),
-		[selectedRepository, switchViewTo],
-	)
-	useEffect(() => registerHandoff("viewAuthored", () => switchViewTo({ _tag: "Queue", mode: "authored", repository: selectedRepository })), [selectedRepository, switchViewTo])
-	useEffect(() => registerHandoff("viewReview", () => switchViewTo({ _tag: "Queue", mode: "review", repository: selectedRepository })), [selectedRepository, switchViewTo])
-	useEffect(() => registerHandoff("viewAssigned", () => switchViewTo({ _tag: "Queue", mode: "assigned", repository: selectedRepository })), [selectedRepository, switchViewTo])
-	useEffect(() => registerHandoff("viewMentioned", () => switchViewTo({ _tag: "Queue", mode: "mentioned", repository: selectedRepository })), [selectedRepository, switchViewTo])
+	useEffect(() => registerHandoff("viewAuthored", () => switchViewTo({ _tag: "Queue", mode: "authored", repository: null })), [switchViewTo])
+	useEffect(() => registerHandoff("viewAssigned", () => switchViewTo({ _tag: "Queue", mode: "assigned", repository: null })), [switchViewTo])
 }

@@ -2,7 +2,6 @@ import { Effect, Layer } from "effect"
 import type {
 	CheckItem,
 	CreatePullRequestCommentInput,
-	IssueItem,
 	Mergeable,
 	PullRequestComment,
 	PullRequestItem,
@@ -13,7 +12,7 @@ import type {
 } from "../domain.js"
 import type { ItemListInput } from "../item.js"
 import { mergeInfoFromPullRequest } from "../mergeActions.js"
-import { mockAuthor, mockBody, mockIssueTitle, mockLabels, mockPullRequestBranch, mockPullRequestTitle } from "./mockData.js"
+import { mockAuthor, mockBody, mockLabels, mockPullRequestBranch, mockPullRequestTitle } from "./mockData.js"
 import { mockWorkflowRunDetails, mockWorkflowRuns } from "./mockRuns.js"
 import { GitHubService } from "./GitHubService.js"
 import { loadMockFixtureSnapshot } from "./mockFixtures.js"
@@ -65,7 +64,7 @@ const buildPullRequest = (index: number, options: Required<MockOptions>): PullRe
 		defaultBranchName: "main",
 		number,
 		title: mockPullRequestTitle(index),
-		body: mockBody("pull-request", index),
+		body: mockBody(index),
 		labels: mockLabels(index),
 		additions: 10 + index,
 		deletions: 5 + (index % 11),
@@ -94,44 +93,10 @@ export const buildMockPullRequests = (options: MockOptions): readonly PullReques
 	return Array.from({ length: resolved.prCount }, (_, index) => buildPullRequest(index, resolved))
 }
 
-const buildMockIssues = (options: MockOptions): readonly IssueItem[] => {
-	const resolved: Required<MockOptions> = {
-		prCount: options.prCount,
-		repoCount: options.repoCount ?? 4,
-		repository: options.repository ?? null,
-		repositories: options.repositories ?? [],
-		username: options.username ?? "mock-user",
-		seed: options.seed ?? 0,
-	}
-	return Array.from({ length: Math.max(8, Math.ceil(resolved.prCount / 3)) }, (_, index) => {
-		const repoIndex = index % resolved.repoCount
-		const repository = mockRepository(repoIndex, resolved.repository)
-		const number = 2000 + index
-		return {
-			repository,
-			number,
-			state: "open" as const,
-			title: mockIssueTitle(index),
-			body: mockBody("issue", index),
-			author: index % 2 === 0 ? resolved.username : mockAuthor(index),
-			labels: mockLabels(index),
-			commentCount: index % 6,
-			createdAt: new Date(Date.now() - index * 43_200_000),
-			updatedAt: new Date(Date.now() - index * 3_600_000),
-			url: `https://github.com/${repository}/issues/${number}`,
-		} satisfies IssueItem
-	})
-}
-
-const filterByView = (mode: PullRequestQueueMode, repository: string | null, source: readonly PullRequestItem[], username: string, strictUserScope: boolean) => {
-	if (mode === "repository") return repository ? source.filter((item) => item.repository === repository) : []
-	if (repository) return source.filter((item) => item.repository === repository)
+const filterByView = (mode: PullRequestQueueMode, source: readonly PullRequestItem[], username: string, strictUserScope: boolean) => {
 	if (!strictUserScope) return source
-	const authored = source.filter((item) => item.author === username)
-	if (mode === "authored") return authored
-	if (mode === "review") return source.filter((item) => item.author !== username && item.reviewStatus === "review")
-	if (mode === "assigned") return source.filter((item) => item.author !== username && item.reviewStatus === "changes")
-	return source.filter((item) => item.author !== username).slice(0, Math.ceil(source.length / 8))
+	if (mode === "authored") return source.filter((item) => item.author === username)
+	return source.filter((item) => item.author !== username && item.reviewStatus === "changes")
 }
 
 const slicePage = <T>(source: readonly T[], cursor: string | null, pageSize: number): { items: readonly T[]; endCursor: string | null; hasNextPage: boolean } => {
@@ -181,28 +146,10 @@ export const MockGitHubService = {
 					username,
 				})
 			: items.map((item) => ({ ...item, author: username }))
-		const issues = fixture ? fixture.issues : buildMockIssues(options)
 		const fixturePullRequestsByKey = new Map(fixture?.pullRequests.map((item) => [`${item.repository}#${item.number}`, item]))
-		const fixtureIssuesByKey = new Map(fixture?.issues.map((item) => [`${item.repository}#${item.number}`, item]))
-		const pullRequestSource = (mode: PullRequestQueueMode, repository: string | null) => (mode === "repository" || repository ? items : userItems)
-
-		// Map the new `ItemListMode` onto the legacy `PullRequestQueueMode` filter
-		// path so the mock applies the same scoping as the real service.
-		const queueModeForListMode = (mode: "all" | "authored" | "review" | "assigned" | "mentioned"): PullRequestQueueMode => (mode === "all" ? "repository" : mode)
-
-		const filterIssuesByMode = (mode: "all" | "authored" | "assigned" | "mentioned", repository: string | null, source: readonly IssueItem[]): readonly IssueItem[] => {
-			const scopedToRepo = repository ? source.filter((issue) => issue.repository === repository) : source
-			if (mode === "all") return scopedToRepo
-			if (mode === "authored") return scopedToRepo.filter((issue) => issue.author === username)
-			// Mock has no assignee/mentions metadata; treat both as "items not authored by me"
-			// so the mode visibly differs from "authored".
-			return scopedToRepo.filter((issue) => issue.author !== username).slice(0, Math.max(1, Math.ceil(scopedToRepo.length / 4)))
-		}
 		const fixturePullRequest = (repository: string, number: number) => fixturePullRequestsByKey.get(`${repository}#${number}`) ?? null
-		const fixtureIssue = (repository: string, number: number) => fixtureIssuesByKey.get(`${repository}#${number}`) ?? null
 		const findPullRequest = (repository: string, number: number) => [...items, ...userItems].find((item) => item.repository === repository && item.number === number) ?? items[0]!
-		const labelsForRepository = (repository: string) =>
-			uniqueLabels([...items.filter((item) => item.repository === repository), ...issues.filter((issue) => issue.repository === repository)])
+		const labelsForRepository = (repository: string) => uniqueLabels(items.filter((item) => item.repository === repository))
 		const comments = (repository: string, number: number): readonly PullRequestComment[] => [
 			{
 				_tag: "comment",
@@ -239,17 +186,6 @@ export const MockGitHubService = {
 		]
 		const pullRequestComments = (repository: string, number: number): readonly PullRequestComment[] =>
 			fixturePullRequest(repository, number)?.comments ?? comments(repository, number)
-		const issueComments = (repository: string, number: number): readonly PullRequestComment[] => {
-			const fixture = fixtureIssue(repository, number)
-			if (fixture?.comments) return fixture.comments
-			const issue = fixture ?? issues.find((item) => item.repository === repository && item.number === number)
-			if (!issue) return []
-			return issue.commentCount > 0
-				? comments(repository, number)
-						.filter((comment) => comment._tag === "comment")
-						.slice(0, issue.commentCount)
-				: []
-		}
 		const reviewComments = (repository: string, number: number): readonly PullRequestReviewComment[] =>
 			fixturePullRequest(repository, number)?.reviewComments ??
 			pullRequestComments(repository, number).flatMap((comment) =>
@@ -274,24 +210,6 @@ export const MockGitHubService = {
 			GitHubService,
 			GitHubService.of({
 				getPullRequestDetails: (repository, number) => Effect.succeed(findPullRequest(repository, number)),
-				getRepositoryDetails: (repository: string) => {
-					const seed = Array.from(repository).reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 0)
-					const openIssueCount = issues.filter((issue) => issue.repository === repository).length
-					const openPullRequestCount = items.filter((item) => item.repository === repository).length
-					return Effect.succeed({
-						repository,
-						description: `Mock repository ${repository} — synthesized for offline development.`,
-						url: `https://github.com/${repository}`,
-						stargazerCount: 12 + (seed % 4000),
-						forkCount: 1 + (seed % 80),
-						openIssueCount,
-						openPullRequestCount,
-						defaultBranch: "main",
-						pushedAt: new Date(Date.now() - (seed % 86_400_000)),
-						isArchived: false,
-						isPrivate: seed % 5 === 0,
-					})
-				},
 				getAuthenticatedUser: () => Effect.succeed(username),
 				getPullRequestDiff: (repository, number) => Effect.succeed(fixturePullRequest(repository, number)?.diff ?? mockDiff),
 				listWorkflowRunsForCommit: (repository, headSha) => Effect.succeed(mockWorkflowRuns(repository, headSha)),
@@ -307,7 +225,6 @@ export const MockGitHubService = {
 				},
 				listPullRequestReviewComments: (repository, number) => Effect.succeed(reviewComments(repository, number)),
 				listPullRequestComments: (repository, number) => Effect.succeed(pullRequestComments(repository, number)),
-				listIssueComments: (repository, number) => Effect.succeed(issueComments(repository, number)),
 				getPullRequestMergeInfo: (repository, number) => {
 					const pr = findPullRequest(repository, number)
 					return Effect.succeed({
@@ -323,7 +240,6 @@ export const MockGitHubService = {
 				getRepositoryMergeMethods: () => Effect.succeed({ squash: true, merge: true, rebase: true }),
 				mergePullRequest: () => Effect.void,
 				closePullRequest: () => Effect.void,
-				closeIssue: () => Effect.void,
 				createPullRequestComment: (input: CreatePullRequestCommentInput) =>
 					Effect.succeed({
 						id: `mock:${Date.now()}`,
@@ -387,14 +303,10 @@ export const MockGitHubService = {
 				listRepoLabels: (repository) => Effect.succeed(labelsForRepository(repository)),
 				addPullRequestLabel: () => Effect.void,
 				removePullRequestLabel: () => Effect.void,
-				addIssueLabel: () => Effect.void,
-				removeIssueLabel: () => Effect.void,
 				listPullRequestPage: (input: ItemListInput<"pullRequest">) => {
-					const queueMode = queueModeForListMode(input.mode)
-					const filtered = filterByView(queueMode, input.repository, pullRequestSource(queueMode, input.repository), username, strictUserScope)
+					const filtered = filterByView(input.mode, userItems, username, strictUserScope)
 					return Effect.succeed(slicePage(filtered, input.cursor, input.pageSize))
 				},
-				listIssuePage: (input: ItemListInput<"issue">) => Effect.succeed(slicePage(filterIssuesByMode(input.mode, input.repository, issues), input.cursor, input.pageSize)),
 			}),
 		)
 	},

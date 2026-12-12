@@ -12,17 +12,14 @@ import { detailScrollOffsetAtom } from "../ui/detail/atoms.js"
 import { diffCommentRangeStartIndexAtom, diffRenderViewAtom, diffWhitespaceModeAtom, diffWrapModeAtom } from "../ui/diff/atoms.js"
 import { pullRequestRunsFor, runDetailSelectionAtom, runsKey, runsListSelectionAtom, selectedRunIdAtom } from "../ui/runs/atoms.js"
 import { filterDraftAtom, filterModeAtom, filterQueryAtom } from "../ui/filter/atoms.js"
-import { selectedIssueAtom } from "../ui/issues/atoms.js"
 import { activeModalAtom } from "../ui/modals/atoms.js"
 import { submitReviewOptions } from "../ui/modals/shared.js"
-import { initialCommandPaletteState, initialCommentModalState, initialOpenRepositoryModalState, Modal } from "../ui/modals/types.js"
+import { initialCommandPaletteState, initialCommentModalState, Modal } from "../ui/modals/types.js"
 import { noticeAtom } from "../ui/notice/atoms.js"
 import type { PullRequestUserQueueMode } from "../domain.js"
 import { pullRequestQueueModes } from "../domain.js"
-import { issueMetadataText, pullRequestMetadataText } from "../ui/pullRequests.js"
+import { pullRequestMetadataText } from "../ui/pullRequests.js"
 import { labelCacheAtom, selectedPullRequestAtom } from "../ui/pullRequests/atoms.js"
-import { selectedRepositoryAtom, workspaceSurfaceAtom, availableWorkspaceSurfacesAtom } from "../workspace/atoms.js"
-import { type WorkspaceSurface, workspaceSurfaceLabels, workspaceSurfaces } from "../workspaceSurfaces.js"
 import {
 	changedFilesReasonAtom,
 	changedFilesSubtitleAtom,
@@ -37,10 +34,6 @@ import {
 	diffThreadSubtitleAtom,
 	diffToggleRangeTitleAtom,
 	filterClearDisabledReasonAtom,
-	filterTitleAtom,
-	issueSelectedReasonAtom,
-	issueSurfaceReasonAtom,
-	noOpenIssueReasonAtom,
 	loadMoreDisabledReasonAtom,
 	loadMoreSubtitleAtom,
 	noOpenPullRequestReasonAtom,
@@ -48,39 +41,20 @@ import {
 	noSelectedItemReasonAtom,
 	ownCommentReasonAtom,
 	pullRequestRefreshTitleAtom,
-	pullRequestSurfaceReasonAtom,
-	repositoryOpenSubtitleAtom,
 	selectedCommentReasonAtom,
 	selectedCommentSubjectAtom,
 	selectedDiffLineReasonAtom,
-	selectedIssueLabelAtom,
 	selectedItemLabelAtom,
 	selectedPullRequestLabelAtom,
 	queueViewAlreadyActiveReasonAtom,
 	queueViewSubtitleAtom,
 	queueViewTitleFor,
-	repositoryViewAlreadyActiveReasonAtom,
-	repositoryViewAvailableAtom,
-	repositoryViewSubtitleAtom,
-	repositoryViewTitleAtom,
 	runsCloseDisabledReasonAtom,
-	workspaceSurfaceAlreadyActiveReasonAtom,
-	workspaceSurfaceSubtitleAtom,
 } from "./derivations.js"
 import { invokeHandoff } from "./handoffs.js"
 import { defineCommand, type CommandDefinition } from "./registry.js"
 
-// Most commands fall into one of three shapes:
-//   1. "Open this modal": yield* Atom.set(activeModalAtom, Modal.X(...))
-//   2. "Toggle this atom": yield* Atom.update(atom, …)
-//   3. "Read selection, do thing with service": Effect.gen reading selection
-//      via Atom.get and calling Clipboard.use / BrowserOpener.use / ...
-//
-// Everything is dispatchable by id and depends only on atoms — no closures
-// over component-local state.
-
-const queueModeHandoffKey = (mode: PullRequestUserQueueMode) =>
-	mode === "authored" ? ("viewAuthored" as const) : mode === "review" ? ("viewReview" as const) : mode === "assigned" ? ("viewAssigned" as const) : ("viewMentioned" as const)
+const queueModeHandoffKey = (mode: PullRequestUserQueueMode) => (mode === "authored" ? ("viewAuthored" as const) : ("viewAssigned" as const))
 
 const queueViewCommands = pullRequestQueueModes.map((mode): CommandDefinition =>
 	defineCommand({
@@ -93,37 +67,6 @@ const queueViewCommands = pullRequestQueueModes.map((mode): CommandDefinition =>
 		run: Effect.sync(() => invokeHandoff(queueModeHandoffKey(mode))),
 	}),
 )
-
-const workspaceSurfaceCommands = workspaceSurfaces.map((surface): CommandDefinition => {
-	const subtitleAtom = workspaceSurfaceSubtitleAtom(surface)
-	const disabledAtom = workspaceSurfaceAlreadyActiveReasonAtom(surface)
-	return defineCommand({
-		id: `workspace.${surface}`,
-		title: `Show ${workspaceSurfaceLabels[surface]}`,
-		scope: "View",
-		subtitle: subtitleAtom,
-		when: Atom.make((get) => get(availableWorkspaceSurfacesAtom).includes(surface)),
-		keywords: [workspaceSurfaceLabels[surface], "workspace", "surface", "tab"],
-		disabledReason: disabledAtom,
-		run: switchWorkspaceSurfaceEffect(surface),
-	})
-})
-
-function switchWorkspaceSurfaceEffect(surface: WorkspaceSurface) {
-	return Effect.gen(function* () {
-		const allowed = yield* Atom.get(availableWorkspaceSurfacesAtom)
-		if (!allowed.includes(surface)) return
-		const current = yield* Atom.get(workspaceSurfaceAtom)
-		if (current === surface) return
-		yield* Atom.set(workspaceSurfaceAtom, surface)
-		yield* Atom.set(viewModeAtom, "list")
-		yield* Atom.set(diffCommentRangeStartIndexAtom, null)
-		yield* Atom.set(filterModeAtom, false)
-		const query = yield* Atom.get(filterQueryAtom)
-		yield* Atom.set(filterDraftAtom, query)
-		yield* Atom.set(noticeAtom, null)
-	})
-}
 
 const flashErrorEffect = (error: unknown) =>
 	Effect.gen(function* () {
@@ -142,9 +85,9 @@ export const globalCommands: readonly CommandDefinition[] = [
 	}),
 	defineCommand({
 		id: "filter.open",
-		title: filterTitleAtom,
+		title: "Filter pull requests",
 		scope: "Global",
-		subtitle: "Search the visible surface",
+		subtitle: "Search the visible pull requests",
 		shortcut: "/",
 		keywords: ["search"],
 		run: Effect.gen(function* () {
@@ -157,7 +100,7 @@ export const globalCommands: readonly CommandDefinition[] = [
 		id: "filter.clear",
 		title: "Clear filter",
 		scope: "Global",
-		subtitle: "Show every item in the current surface",
+		subtitle: "Show every pull request in the current view",
 		shortcut: "b",
 		disabledReason: filterClearDisabledReasonAtom,
 		run: Effect.gen(function* () {
@@ -166,9 +109,6 @@ export const globalCommands: readonly CommandDefinition[] = [
 			yield* Atom.set(filterModeAtom, false)
 		}),
 	}),
-
-	// === Workspace surface switches ===
-	...workspaceSurfaceCommands,
 
 	// === Detail / diff toggles ===
 	defineCommand({
@@ -298,17 +238,6 @@ export const globalCommands: readonly CommandDefinition[] = [
 	}),
 	// === Modal openers (selection-seeded) ===
 	defineCommand({
-		id: "repository.open",
-		title: "Open repository...",
-		scope: "View",
-		subtitle: repositoryOpenSubtitleAtom,
-		keywords: ["repo", "repository", "owner", "github"],
-		run: Effect.gen(function* () {
-			const repository = yield* Atom.get(selectedRepositoryAtom)
-			yield* Atom.set(activeModalAtom, Modal.OpenRepository({ ...initialOpenRepositoryModalState, query: repository ?? "" }))
-		}),
-	}),
-	defineCommand({
 		id: "pull.close",
 		title: "Close pull request",
 		scope: "Pull request",
@@ -325,31 +254,6 @@ export const globalCommands: readonly CommandDefinition[] = [
 					number: pr.number,
 					title: pr.title,
 					url: pr.url,
-					running: false,
-					error: null,
-				}),
-			)
-		}),
-	}),
-	defineCommand({
-		id: "issue.close",
-		title: "Close issue",
-		scope: "Issue",
-		subtitle: selectedIssueLabelAtom,
-		shortcut: "x",
-		keywords: ["close", "resolve"],
-		disabledReason: noOpenIssueReasonAtom,
-		run: Effect.gen(function* () {
-			const issue = yield* Atom.get(selectedIssueAtom)
-			if (!issue || issue.state !== "open") return
-			yield* Atom.set(
-				activeModalAtom,
-				Modal.Close({
-					kind: "issue",
-					repository: issue.repository,
-					number: issue.number,
-					title: issue.title,
-					url: issue.url,
 					running: false,
 					error: null,
 				}),
@@ -425,12 +329,11 @@ export const globalCommands: readonly CommandDefinition[] = [
 			const subject = yield* Atom.get(selectedCommentSubjectAtom)
 			const key = yield* Atom.get(selectedCommentKeyAtom)
 			if (!subject || !key) return
-			const surface = yield* Atom.get(workspaceSurfaceAtom)
 			yield* Atom.set(
 				activeModalAtom,
 				Modal.Comment({
 					...initialCommentModalState,
-					target: { kind: "issue", subject: { repository: subject.repository, number: subject.number, key, issueUrl: surface === "issues" ? subject.url : null } },
+					target: { kind: "issue", subject: { repository: subject.repository, number: subject.number, key } },
 				}),
 			)
 		}),
@@ -445,8 +348,7 @@ export const globalCommands: readonly CommandDefinition[] = [
 			const subject = yield* Atom.get(selectedCommentSubjectAtom)
 			if (!subject) return
 			const repository = subject.repository
-			const surface = yield* Atom.get(workspaceSurfaceAtom)
-			const target = { kind: surface === "issues" ? ("issue" as const) : ("pullRequest" as const), repository, number: subject.number, url: subject.url, labels: subject.labels }
+			const target = { kind: "pullRequest" as const, repository, number: subject.number, url: subject.url, labels: subject.labels }
 			const cache = yield* Atom.get(labelCacheAtom)
 			const cached = cache[repository]
 			if (cached) {
@@ -523,39 +425,6 @@ export const globalCommands: readonly CommandDefinition[] = [
 			)
 		}),
 	}),
-	defineCommand({
-		id: "issue.copy-metadata",
-		title: "Copy issue metadata",
-		scope: "Comments",
-		subtitle: selectedIssueLabelAtom,
-		shortcut: "y",
-		keywords: ["clipboard", "url", "title"],
-		disabledReason: issueSelectedReasonAtom,
-		run: Effect.gen(function* () {
-			const issue = yield* Atom.get(selectedIssueAtom)
-			if (!issue) return
-			const text = issueMetadataText(issue)
-			yield* Clipboard.use((clipboard) => clipboard.copy(text)).pipe(
-				Effect.tap(() => Atom.set(noticeAtom, "Issue metadata copied")),
-				Effect.catch(flashErrorEffect),
-			)
-		}),
-	}),
-	defineCommand({
-		id: "issue.open-browser",
-		title: "Open issue in browser",
-		scope: "Issue",
-		subtitle: selectedIssueLabelAtom,
-		shortcut: "o",
-		keywords: ["github", "web"],
-		disabledReason: issueSelectedReasonAtom,
-		run: Effect.gen(function* () {
-			const issue = yield* Atom.get(selectedIssueAtom)
-			if (!issue) return
-			yield* BrowserOpener.use((opener) => opener.openUrl(issue.url)).pipe(Effect.catch(flashErrorEffect))
-		}),
-	}),
-
 	// === Pull-request lifecycle (hook-bound via handoff) ===
 	defineCommand({
 		id: "pull.refresh",
@@ -563,19 +432,8 @@ export const globalCommands: readonly CommandDefinition[] = [
 		scope: "Global",
 		subtitle: "Fetch the latest queue from GitHub",
 		shortcut: "r",
-		disabledReason: pullRequestSurfaceReasonAtom,
 		keywords: ["reload", "sync"],
 		run: Effect.sync(() => invokeHandoff("refreshPullRequests")),
-	}),
-	defineCommand({
-		id: "issue.refresh",
-		title: "Refresh issues",
-		scope: "Global",
-		subtitle: "Fetch the latest issue queue from GitHub",
-		shortcut: "r",
-		disabledReason: issueSurfaceReasonAtom,
-		keywords: ["reload", "sync"],
-		run: Effect.sync(() => invokeHandoff("refreshIssues")),
 	}),
 	defineCommand({
 		id: "pull.load-more",
@@ -629,16 +487,6 @@ export const globalCommands: readonly CommandDefinition[] = [
 	}),
 
 	// === View switches ===
-	defineCommand({
-		id: "view.repository",
-		title: repositoryViewTitleAtom,
-		scope: "View",
-		subtitle: repositoryViewSubtitleAtom,
-		keywords: ["repository", "queue", "view"],
-		when: repositoryViewAvailableAtom,
-		disabledReason: repositoryViewAlreadyActiveReasonAtom,
-		run: Effect.sync(() => invokeHandoff("viewRepository")),
-	}),
 	...queueViewCommands,
 
 	// === Diff cluster ===

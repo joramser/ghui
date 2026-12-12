@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import type { IssueItem, PullRequestComment, PullRequestItem, PullRequestReviewComment } from "../domain.js"
+import type { PullRequestComment, PullRequestItem, PullRequestReviewComment } from "../domain.js"
 
 export interface MockFixturePullRequest extends PullRequestItem {
 	readonly diff: string
@@ -8,15 +8,10 @@ export interface MockFixturePullRequest extends PullRequestItem {
 	readonly reviewComments: readonly PullRequestReviewComment[]
 }
 
-export interface MockFixtureIssue extends IssueItem {
-	readonly comments?: readonly PullRequestComment[]
-}
-
 export interface MockFixtureSnapshot {
 	readonly repository: string
 	readonly generatedAt: string
 	readonly pullRequests: readonly MockFixturePullRequest[]
-	readonly issues: readonly MockFixtureIssue[]
 }
 
 const fixturePath = () => {
@@ -44,12 +39,6 @@ export const loadMockFixtureSnapshot = (): MockFixtureSnapshot | null => {
 			closedAt: pullRequest.closedAt === null ? null : asDate(pullRequest.closedAt),
 			comments: pullRequest.comments.map(reviveComment),
 			reviewComments: pullRequest.reviewComments.map((comment) => ({ ...comment, createdAt: comment.createdAt === null ? null : asDate(comment.createdAt) })),
-		})),
-		issues: parsed.issues.map((issue) => ({
-			...issue,
-			createdAt: asDate(issue.createdAt),
-			updatedAt: asDate(issue.updatedAt),
-			...(issue.comments ? { comments: issue.comments.map(reviveComment) } : {}),
 		})),
 	}
 }

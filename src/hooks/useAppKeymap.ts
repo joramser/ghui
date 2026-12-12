@@ -1,18 +1,9 @@
 import type { AppCommand } from "../commands.js"
-import type { DiffCommentSide } from "../domain.js"
-import type { PullRequestComment } from "../domain.js"
-import type {
-	ChangedFilesModalState,
-	CommandPaletteState,
-	LabelModalState,
-	MergeModalState,
-	OpenRepositoryModalState,
-	SubmitReviewModalState,
-	ThemeModalState,
-} from "../ui/modals/types.js"
+import type { DiffCommentSide, PullRequestComment } from "../domain.js"
+import type { ChangedFilesModalState, CommandPaletteState, LabelModalState, MergeModalState, SubmitReviewModalState, ThemeModalState } from "../ui/modals/types.js"
 import { canEditComment } from "../ui/comments/useCommentMutations.js"
 import type { RunsViewCtx } from "../keymap/runsView.js"
-import type { WorkspaceSurface, WorkspaceTab } from "../workspaceSurfaces.js"
+import type { WorkspaceTab } from "../workspaceSurfaces.js"
 import { useKeymapWiring } from "./useKeymapWiring.js"
 import type { CommentEditorValue } from "../ui/commentEditor.js"
 
@@ -25,11 +16,9 @@ export interface UseAppKeymapInput {
 	readonly mergeModalActive: boolean
 	readonly commentThreadModalActive: boolean
 	readonly changedFilesModalActive: boolean
-	readonly filterModalActive: boolean
 	readonly submitReviewModalActive: boolean
 	readonly labelModalActive: boolean
 	readonly themeModalActive: boolean
-	readonly openRepositoryModalActive: boolean
 	readonly commentModalActive: boolean
 	readonly deleteCommentModalActive: boolean
 	readonly commandPaletteActive: boolean
@@ -45,9 +34,8 @@ export interface UseAppKeymapInput {
 	readonly mergeModal: MergeModalState
 	readonly commandPaletteSelectedCommand: AppCommand | null
 
-	// Surfaces
+	// Tabs
 	readonly activeTab: WorkspaceTab
-	readonly activeWorkspaceSurface: WorkspaceSurface
 	readonly workspaceTabSurfaces: readonly WorkspaceTab[]
 
 	// Modal action handlers
@@ -64,8 +52,6 @@ export interface UseAppKeymapInput {
 	readonly changedFileResultsLength: number
 	readonly selectChangedFile: () => void
 	readonly moveChangedFileSelection: (delta: -1 | 1) => void
-	readonly applySelectedFilter: () => void
-	readonly moveFilterSelection: (delta: -1 | 1) => void
 	readonly setSubmitReviewModal: (next: SubmitReviewModalState | ((prev: SubmitReviewModalState) => SubmitReviewModalState)) => void
 	readonly confirmSubmitReview: () => void
 	readonly editSubmitReview: (transform: (value: CommentEditorValue) => CommentEditorValue) => void
@@ -77,7 +63,6 @@ export interface UseAppKeymapInput {
 	readonly toggleThemeMode: () => void
 	readonly toggleThemeTone: () => void
 	readonly moveThemeSelection: (delta: -1 | 1) => void
-	readonly openRepositoryFromInput: () => void
 	readonly confirmDeleteComment: () => void
 	readonly runCommandPaletteCommand: (command: AppCommand) => void
 	readonly moveCommandPaletteSelection: (delta: -1 | 1) => void
@@ -89,7 +74,7 @@ export interface UseAppKeymapInput {
 	readonly filterQuery: string
 	readonly filterDraft: string
 
-	// Runs view (pre-built ctx; the runs feature owns its own atom logic)
+	// Runs view
 	readonly runsViewCtx: RunsViewCtx
 
 	// Diff actions
@@ -120,23 +105,9 @@ export interface UseAppKeymapInput {
 
 	// List nav
 	readonly visiblePullRequestsLength: number
-	readonly issuesLength: number
-	readonly repositoryItemsLength: number
-	readonly selectedRepository: string | null
 	readonly selectedPullRequest: unknown | null
-	readonly selectedIssue: unknown | null
-	readonly selectedRepositoryItem: unknown | null
-	readonly isWideLayout: boolean
 	readonly loadMoreRowSelected: boolean
-	readonly loadMoreIssueRowSelected: boolean
 	readonly loadMorePullRequests: () => boolean | Promise<void> | void
-	readonly loadMoreIssues: () => boolean | Promise<void> | void
-	readonly openSelectedRepository: () => void
-	readonly openRepositoryPicker: () => void
-	readonly toggleFavoriteRepository: () => void
-	readonly removeSelectedRepository: () => void
-	readonly openFilterModal: () => void
-	readonly goUpWorkspaceScope: () => boolean
 	readonly switchQueueMode: (delta: 1 | -1) => void
 	readonly switchWorkspaceSurface: (next: WorkspaceTab) => void
 	readonly cycleWorkspaceSurface: (delta: 1 | -1) => void
@@ -150,29 +121,17 @@ export interface UseAppKeymapInput {
 	readonly moveSelectedToPreviousGroup: () => void
 	readonly moveSelectedToNextGroup: () => void
 	readonly setSelectedIndex: (next: number | ((current: number) => number)) => void
-	readonly setSelectedIssueIndex: (next: number | ((current: number) => number)) => void
-	readonly setSelectedRepositoryIndex: (next: number | ((current: number) => number)) => void
 
 	// Shell
 	readonly handleQuitOrClose: () => void
 
 	// Text-input dispatch
 	readonly setCommandPalette: (next: CommandPaletteState | ((prev: CommandPaletteState) => CommandPaletteState)) => void
-	readonly setOpenRepositoryModal: (next: OpenRepositoryModalState | ((prev: OpenRepositoryModalState) => OpenRepositoryModalState)) => void
 	readonly setChangedFilesModal: (next: ChangedFilesModalState | ((prev: ChangedFilesModalState) => ChangedFilesModalState)) => void
 	readonly setLabelModal: (next: LabelModalState | ((prev: LabelModalState) => LabelModalState)) => void
 	readonly editThemeQuery: (transform: (query: string) => string) => void
 }
 
-/**
- * Single seam for keymap wiring. Takes a flat record of every input the
- * keymap context needs and constructs the structured BuildAppCtxInput +
- * UseTextInputDispatcherInput internally, then binds them via
- * useKeymapWiring.
- *
- * Lifts ~140 LOC of object-shaping out of App.tsx; App.tsx now hands
- * over a flat bundle and lets this hook produce the right shape.
- */
 export const useAppKeymap = (i: UseAppKeymapInput): void => {
 	useKeymapWiring({
 		activeTab: i.activeTab,
@@ -184,11 +143,9 @@ export const useAppKeymap = (i: UseAppKeymapInput): void => {
 				mergeModalActive: i.mergeModalActive,
 				commentThreadModalActive: i.commentThreadModalActive,
 				changedFilesModalActive: i.changedFilesModalActive,
-				filterModalActive: i.filterModalActive,
 				submitReviewModalActive: i.submitReviewModalActive,
 				labelModalActive: i.labelModalActive,
 				themeModalActive: i.themeModalActive,
-				openRepositoryModalActive: i.openRepositoryModalActive,
 				commentModalActive: i.commentModalActive,
 				deleteCommentModalActive: i.deleteCommentModalActive,
 				commandPaletteActive: i.commandPaletteActive,
@@ -200,7 +157,6 @@ export const useAppKeymap = (i: UseAppKeymapInput): void => {
 				textInputActive:
 					i.commentModalActive ||
 					i.commandPaletteActive ||
-					i.openRepositoryModalActive ||
 					i.changedFilesModalActive ||
 					i.submitReviewModalActive ||
 					i.labelModalActive ||
@@ -227,7 +183,6 @@ export const useAppKeymap = (i: UseAppKeymapInput): void => {
 				selectChangedFile: i.selectChangedFile,
 				moveChangedFileSelection: i.moveChangedFileSelection,
 			},
-			filterModal: { closeActiveModal: i.closeActiveModal, applySelected: i.applySelectedFilter, moveSelection: i.moveFilterSelection },
 			submitReviewModal: {
 				submitReviewModal: i.submitReviewModal,
 				closeActiveModal: i.closeActiveModal,
@@ -245,7 +200,6 @@ export const useAppKeymap = (i: UseAppKeymapInput): void => {
 				toggleThemeTone: i.toggleThemeTone,
 				moveThemeSelection: i.moveThemeSelection,
 			},
-			openRepositoryModal: { closeActiveModal: i.closeActiveModal, openRepositoryFromInput: i.openRepositoryFromInput },
 			commentModal: { closeActiveModal: i.closeActiveModal },
 			deleteCommentModal: { closeActiveModal: i.closeActiveModal, confirmDeleteComment: i.confirmDeleteComment },
 			commandPalette: {
@@ -278,7 +232,6 @@ export const useAppKeymap = (i: UseAppKeymapInput): void => {
 			runs: i.runsViewCtx,
 			detail: {
 				halfPage: i.halfPage,
-				activeSurface: i.activeWorkspaceSurface,
 				scrollDetailFullViewBy: i.scrollDetailFullViewBy,
 				scrollDetailFullViewTo: i.scrollDetailFullViewTo,
 				runCommandById: i.runCommandById,
@@ -296,30 +249,15 @@ export const useAppKeymap = (i: UseAppKeymapInput): void => {
 				runCommandById: i.runCommandById,
 			},
 			listNav: {
-				activeTab: i.activeTab,
 				halfPage: i.halfPage,
-				visibleCount: i.activeWorkspaceSurface === "repos" ? i.repositoryItemsLength : i.activeWorkspaceSurface === "pullRequests" ? i.visiblePullRequestsLength : i.issuesLength,
+				visibleCount: i.visiblePullRequestsLength,
 				hasFilter: i.filterQuery.length > 0,
-				activeSurface: i.activeWorkspaceSurface,
 				surfaces: i.workspaceTabSurfaces,
-				canGoUpWorkspace: i.selectedRepository !== null,
-				canScrollDetailPreview:
-					(i.activeWorkspaceSurface === "pullRequests" && i.selectedPullRequest !== null) ||
-					(i.activeWorkspaceSurface === "issues" && i.selectedIssue !== null) ||
-					(i.activeWorkspaceSurface === "repos" && !i.isWideLayout && i.selectedRepositoryItem !== null),
+				canScrollDetailPreview: i.selectedPullRequest !== null,
 				runCommandById: i.runCommandById,
 				openSelection: () => {
-					if (i.activeWorkspaceSurface === "repos") i.openSelectedRepository()
-					else if (i.activeWorkspaceSurface === "pullRequests" && i.loadMoreRowSelected) i.loadMorePullRequests()
-					else if (i.activeWorkspaceSurface === "issues" && i.loadMoreIssueRowSelected) i.loadMoreIssues()
+					if (i.loadMoreRowSelected) i.loadMorePullRequests()
 					else i.runCommandById("detail.open")
-				},
-				openRepositoryPicker: i.openRepositoryPicker,
-				toggleFavoriteRepository: i.toggleFavoriteRepository,
-				removeSelectedRepository: i.removeSelectedRepository,
-				openFilterModal: i.openFilterModal,
-				goUpWorkspace: () => {
-					i.goUpWorkspaceScope()
 				},
 				switchQueueMode: i.switchQueueMode,
 				switchWorkspaceSurface: i.switchWorkspaceSurface,
@@ -333,19 +271,13 @@ export const useAppKeymap = (i: UseAppKeymapInput): void => {
 				stepSelectedDownWithLoadMore: i.stepSelectedDownWithLoadMore,
 				moveSelectedToPreviousGroup: i.moveSelectedToPreviousGroup,
 				moveSelectedToNextGroup: i.moveSelectedToNextGroup,
-				setSelected: (index) =>
-					i.activeWorkspaceSurface === "repos"
-						? i.setSelectedRepositoryIndex(index)
-						: i.activeWorkspaceSurface === "issues"
-							? i.setSelectedIssueIndex(index)
-							: i.setSelectedIndex(index),
+				setSelected: (index) => i.setSelectedIndex(index),
 			},
 			openCommandPalette: () => i.runCommandById("command.open"),
 			handleQuitOrClose: i.handleQuitOrClose,
 		},
 		textInput: {
 			commandPaletteActive: i.commandPaletteActive,
-			openRepositoryModalActive: i.openRepositoryModalActive,
 			themeModalActive: i.themeModalActive,
 			commentModalActive: i.commentModalActive,
 			submitReviewModalActive: i.submitReviewModalActive,
@@ -355,10 +287,8 @@ export const useAppKeymap = (i: UseAppKeymapInput): void => {
 			themeModal: i.themeModal,
 			submitReviewModal: i.submitReviewModal,
 			workspaceTabSurfaces: i.workspaceTabSurfaces,
-
 			switchWorkspaceSurface: i.switchWorkspaceSurface,
 			setCommandPalette: i.setCommandPalette,
-			setOpenRepositoryModal: i.setOpenRepositoryModal,
 			setChangedFilesModal: i.setChangedFilesModal,
 			setLabelModal: i.setLabelModal,
 			setFilterDraft: i.setFilterDraft,

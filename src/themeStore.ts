@@ -46,9 +46,9 @@ const writeStoredConfig = async (config: StoredConfig) => {
 export const loadStoredThemeId: Effect.Effect<ThemeId> = Effect.catchCause(
 	Effect.tryPromise(async () => {
 		const config = await readStoredConfig()
-		return isThemeId(config.theme) ? config.theme : "ghui"
+		return isThemeId(config.theme) ? config.theme : "tokyo-night"
 	}),
-	() => Effect.succeed("ghui" satisfies ThemeId),
+	() => Effect.succeed("tokyo-night" satisfies ThemeId),
 )
 
 export const loadStoredThemeConfig: Effect.Effect<ThemeConfig> = Effect.catchCause(

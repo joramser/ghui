@@ -29,21 +29,10 @@ export interface BuildDeleteCommentModalCtxInput {
 	readonly confirmDeleteComment: () => void
 }
 
-export interface BuildFilterModalCtxInput {
-	readonly closeActiveModal: () => void
-	readonly applySelected: () => void
-	readonly moveSelection: (delta: -1 | 1) => void
-}
-
 export interface BuildLabelModalCtxInput {
 	readonly closeActiveModal: () => void
 	readonly toggleLabelAtIndex: () => void
 	readonly moveLabelSelection: (delta: -1 | 1) => void
-}
-
-export interface BuildOpenRepositoryModalCtxInput {
-	readonly closeActiveModal: () => void
-	readonly openRepositoryFromInput: () => void
 }
 
 export interface BuildAppCtxFlags {
@@ -52,11 +41,9 @@ export interface BuildAppCtxFlags {
 	readonly mergeModalActive: boolean
 	readonly commentThreadModalActive: boolean
 	readonly changedFilesModalActive: boolean
-	readonly filterModalActive: boolean
 	readonly submitReviewModalActive: boolean
 	readonly labelModalActive: boolean
 	readonly themeModalActive: boolean
-	readonly openRepositoryModalActive: boolean
 	readonly commentModalActive: boolean
 	readonly deleteCommentModalActive: boolean
 	readonly commandPaletteActive: boolean
@@ -75,11 +62,9 @@ export interface BuildAppCtxInput {
 	readonly mergeModal: BuildMergeModalCtxInput
 	readonly commentThreadModal: BuildCommentThreadModalCtxInput
 	readonly changedFilesModal: BuildChangedFilesModalCtxInput
-	readonly filterModal: BuildFilterModalCtxInput
 	readonly submitReviewModal: BuildSubmitReviewModalCtxInput
 	readonly labelModal: BuildLabelModalCtxInput
 	readonly themeModal: BuildThemeModalCtxInput
-	readonly openRepositoryModal: BuildOpenRepositoryModalCtxInput
 	readonly commentModal: BuildCommentModalCtxInput
 	readonly deleteCommentModal: BuildDeleteCommentModalCtxInput
 	readonly commandPalette: BuildCommandPaletteCtxInput
@@ -100,11 +85,6 @@ export const buildAppCtx = (input: BuildAppCtxInput): AppCtx => ({
 	mergeModal: buildMergeModalCtx(input.mergeModal),
 	commentThreadModal: buildCommentThreadModalCtx(input.commentThreadModal),
 	changedFilesModal: buildChangedFilesModalCtx(input.changedFilesModal),
-	filterModal: {
-		closeModal: input.filterModal.closeActiveModal,
-		applySelected: input.filterModal.applySelected,
-		moveSelection: input.filterModal.moveSelection,
-	},
 	submitReviewModal: buildSubmitReviewModalCtx(input.submitReviewModal),
 	labelModal: {
 		closeModal: input.labelModal.closeActiveModal,
@@ -112,7 +92,6 @@ export const buildAppCtx = (input: BuildAppCtxInput): AppCtx => ({
 		moveSelection: input.labelModal.moveLabelSelection,
 	},
 	themeModal: buildThemeModalCtx(input.themeModal),
-	openRepositoryModal: { closeModal: input.openRepositoryModal.closeActiveModal, openFromInput: input.openRepositoryModal.openRepositoryFromInput },
 	commentModal: buildCommentModalCtx(input.commentModal),
 	deleteCommentModal: { closeModal: input.deleteCommentModal.closeActiveModal, confirmDelete: input.deleteCommentModal.confirmDeleteComment },
 	commandPalette: buildCommandPaletteCtx(input.commandPalette),

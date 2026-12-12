@@ -1,6 +1,6 @@
 import type { DiffRenderable, ScrollBoxRenderable } from "@opentui/core"
 import type { ComponentProps, MutableRefObject, ReactNode } from "react"
-import type { DiffCommentSide, IssueItem, PullRequestComment, PullRequestItem, PullRequestReviewComment } from "../domain.js"
+import type { DiffCommentSide, PullRequestComment, PullRequestItem, PullRequestReviewComment } from "../domain.js"
 import {
 	stackedDiffFileIndexAtLine,
 	type DiffView,
@@ -76,7 +76,7 @@ export interface PullRequestSurfaceProps {
 	readonly commentsViewActive: boolean
 	readonly commentsViewSelection: number
 	readonly orderedComments: readonly OrderedComment[]
-	readonly commentSubject: IssueItem | PullRequestItem | null
+	readonly commentSubject: PullRequestItem | null
 	readonly diffFullView: boolean
 	readonly runsView: RunsViewModel
 	readonly displayedDiffState: PullRequestDiffState | undefined

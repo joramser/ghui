@@ -6,8 +6,6 @@ import { safeDiffFileIndex } from "../ui/diff.js"
 
 export interface UseDiffSelectionSyncInput {
 	readonly selectedIndex: number
-	readonly selectedIssueIndex: number
-	readonly selectedRepositoryIndex: number
 	readonly readyDiffFiles: readonly DiffFilePatch[]
 	readonly diffCommentAnchors: readonly StackedDiffCommentAnchor[]
 	readonly diffFullView: boolean
@@ -33,8 +31,6 @@ export interface UseDiffSelectionSyncInput {
  */
 export const useDiffSelectionSync = ({
 	selectedIndex,
-	selectedIssueIndex,
-	selectedRepositoryIndex,
 	readyDiffFiles,
 	diffCommentAnchors,
 	diffFullView,
@@ -55,11 +51,6 @@ export const useDiffSelectionSync = ({
 		detailPreviewScrollRef.current?.scrollTo({ x: 0, y: 0 })
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [selectedIndex])
-
-	useEffect(() => {
-		detailPreviewScrollRef.current?.scrollTo({ x: 0, y: 0 })
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [selectedIssueIndex, selectedRepositoryIndex])
 
 	useEffect(() => {
 		setDiffFileIndex((current) => safeDiffFileIndex(readyDiffFiles, current))

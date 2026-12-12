@@ -3,11 +3,8 @@ import { useRenderer, useTerminalDimensions } from "@opentui/react"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { useContext, useEffect, useRef, useState } from "react"
 import type { AppCommand } from "../commands.js"
-import { parseRepositoryInput } from "../pullRequestViews.js"
 
 import { colors } from "../ui/colors.js"
-import { workspaceSurfaceAtom } from "../workspace/atoms.js"
-import { useRepoSurface } from "../surfaces/repo/useRepoSurface.js"
 import { usePullRequestSurface } from "../surfaces/pullRequest/usePullRequestSurface.js"
 import { computeLayout, diffFilePanelWidthFor, isTerminalTooSmall } from "../workspace/layout.js"
 import { getDetailPlaceholderContent, reviewStatusAfterSubmit } from "../workspace/placeholders.js"
@@ -15,9 +12,7 @@ import { computeModalLayouts } from "../workspace/modalLayouts.js"
 import { computeWorkspaceDerivations } from "../workspace/derivations.js"
 import { computeFooterProps } from "../workspace/footerProps.js"
 import { computeHeaderDerivations, groupIndexAt } from "../workspace/headerDerivations.js"
-import { useWorkspacePreferencesPersistence } from "../workspace/useWorkspacePreferencesPersistence.js"
 import { commentsRowCountAtom, orderedCommentsAtom, pullRequestCommentsAtom, pullRequestCommentsLoadedAtom, selectedOrderedCommentAtom } from "../ui/comments/atoms.js"
-import { useIssueSurface } from "../surfaces/issue/useIssueSurface.js"
 import { filterDraftAtom, filterModeAtom, filterQueryAtom } from "../ui/filter/atoms.js"
 import { selectedIndexAtom } from "../ui/listSelection/atoms.js"
 import { noticeAtom } from "../ui/notice/atoms.js"
@@ -47,7 +42,6 @@ import { useWorkspaceNavigation } from "./useWorkspaceNavigation.js"
 import { useDiffSelectionSync } from "./useDiffSelectionSync.js"
 import { useDiffViewState } from "./useDiffViewState.js"
 import { useViewModeState } from "./useViewModeState.js"
-import { useFilterModal } from "../ui/filter/useFilterModal.js"
 import { DIFF_FILE_PANEL_AUTO_THRESHOLD, diffFilePanelOverrideAtom, selectedDiffKeyAtom, selectedDiffStateAtom } from "../ui/diff/atoms.js"
 import { diffCommentThreadMapKey } from "../ui/diff/comments.js"
 import { useDiffLineColors } from "../ui/diff/useDiffLineColors.js"
@@ -61,8 +55,7 @@ import { useCommandHandoffs } from "./useCommandHandoffs.js"
 import { useDiffCommentDerivations } from "./useDiffCommentDerivations.js"
 import { useDiffCommentNavigator } from "./useDiffCommentNavigator.js"
 import { useItemModalActions } from "../item/useItemModalActions.js"
-import { workspaceTabLabels, workspaceTabs, pullRequestTab, type WorkspaceTab } from "../workspaceSurfaces.js"
-import { detectedRepository, mockRepositoryCatalog, mockWorkspacePreferencesPath } from "../services/runtime.js"
+import { workspaceTabs, pullRequestTab, type WorkspaceTab } from "../workspaceSurfaces.js"
 
 export interface UseAppShellInput {
 	readonly systemThemeGeneration: number
@@ -76,9 +69,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 	const setQueueSelection = useAtomSet(queueSelectionAtom)
 	const [selectedIndex, setSelectedIndex] = useAtom(selectedIndexAtom)
 	const [notice, setNotice] = useAtom(noticeAtom)
-	// Every notice auto-expires, regardless of who set it — command-side writers
-	// (`Atom.set(noticeAtom, …)`) don't go through `useFlashNotice`'s timer, so
-	// without this they'd linger until the next overwrite. ~2.5s matches the hook.
 	useEffect(() => {
 		if (notice === null) return
 		const handle = globalThis.setTimeout(() => setNotice((current) => (current === notice ? null : current)), 2500)
@@ -127,11 +117,9 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		deleteCommentModalActive,
 		commentThreadModalActive,
 		changedFilesModalActive,
-		filterModalActive,
 		submitReviewModalActive,
 		themeModalActive,
 		commandPaletteActive,
-		openRepositoryModalActive,
 		labelModal,
 		closeModal,
 		pullRequestStateModal,
@@ -139,11 +127,9 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		commentModal,
 		deleteCommentModal,
 		changedFilesModal,
-		filterModal,
 		submitReviewModal,
 		themeModal,
 		commandPalette,
-		openRepositoryModal,
 		setLabelModal,
 		setPullRequestStateModal,
 		setMergeModal,
@@ -151,42 +137,20 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		setDeleteCommentModal,
 		setCommentThreadModal,
 		setChangedFilesModal,
-		setFilterModal,
 		setSubmitReviewModal,
 		setThemeModal,
 		setCommandPalette,
-		setOpenRepositoryModal,
 	} = useModalStack()
 	const [startupLoadComplete, setStartupLoadComplete] = useState(false)
-	const [homeCrumbHovered, setHomeCrumbHovered] = useState(false)
 	const usernameResult = useAtomValue(usernameAtom)
-	const {
-		addPullRequestLabel,
-		removePullRequestLabel,
-		addIssueLabel,
-		removeIssueLabel,
-		toggleDraftStatus,
-		listPullRequestComments,
-		listIssueComments,
-		readWorkspacePreferences,
-		writeWorkspacePreferences,
-		pruneCache,
-		closePullRequest,
-		closeIssue,
-		refreshIssues,
-		submitPullRequestReview,
-		openUrl,
-		readRepoRollup,
-	} = useGitHubActions()
+	const { addPullRequestLabel, removePullRequestLabel, toggleDraftStatus, listPullRequestComments, pruneCache, closePullRequest, submitPullRequestReview, openUrl } =
+		useGitHubActions()
 	const terminalWidth = width ?? 100
 	const terminalHeight = height ?? 24
 	const terminalTooSmall = isTerminalTooSmall(terminalWidth, terminalHeight)
 	const showWorkspaceTabs = viewMode === "list"
 	const diffFilePanelOverride = useAtomValue(diffFilePanelOverrideAtom)
 	const setDiffFilePanelOverride = useAtomSet(diffFilePanelOverrideAtom)
-	// Effective panel visibility: the override (true/false) wins if set, else
-	// auto-show whenever the terminal has room. Either way it only matters in
-	// diffFullView — the panel doesn't exist outside of the diff surface.
 	const diffFilePanelAutoVisible = terminalWidth >= DIFF_FILE_PANEL_AUTO_THRESHOLD
 	const diffFilePanelVisible = diffFullView && (diffFilePanelOverride ?? diffFilePanelAutoVisible)
 	const layout = computeLayout({
@@ -209,16 +173,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		diffPaneWidth,
 	} = layout
 	const refreshGenerationRef = useRef(0)
-	const {
-		detailScrollRef,
-		detailPreviewScrollRef,
-		diffScrollRef,
-		prListScrollRef,
-		issueListScrollRef,
-		prListScrollPersistedRef,
-		issueListScrollPersistedRef,
-		suppressNextDiffCommentScrollRef,
-	} = useScrollRefs()
+	const { detailScrollRef, detailPreviewScrollRef, diffScrollRef, prListScrollRef, prListScrollPersistedRef, suppressNextDiffCommentScrollRef } = useScrollRefs()
 
 	const flashNotice = useFlashNotice()
 
@@ -235,7 +190,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		[],
 	)
 
-	const [activeWorkspaceSurface, setActiveWorkspaceSurface] = useAtom(workspaceSurfaceAtom)
 	const visibleFilterText = filterMode ? filterDraft : filterQuery
 	const username = AsyncResult.isSuccess(usernameResult) ? usernameResult.value : null
 
@@ -247,7 +201,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		setSelectedIndex,
 		setQueueSelection,
 		visibleFilterText,
-		listVisible: showWorkspaceTabs && activeWorkspaceSurface === "pullRequests",
+		listVisible: showWorkspaceTabs,
 		flashNotice,
 		prListScrollRef,
 		prListScrollPersistedRef,
@@ -270,13 +224,10 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		visibleGroups,
 		groupStarts,
 		selectedPullRequest,
-		selectedRepository,
-		pullRequestActiveFilterLabel,
-		compactPullRequestRows,
 		pullRequestListRows,
 		setPullRequestOverrides,
 		setRecentlyCompletedPullRequests,
-		retryProgress: pullRequestRetryProgress,
+		retryProgress,
 		loadMorePullRequests,
 		isLoadingMorePullRequests,
 		resetLoadingMore,
@@ -288,69 +239,8 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 	} = prSurface
 	const isInitialLoading = !startupLoadComplete && pullRequestStatus === "loading" && pullRequests.length === 0
 
-	const issueSurface = useIssueSurface({
-		username,
-		activeWorkspaceSurface,
-		detailFullView,
-		diffFullView,
-		commentsViewActive,
-		refreshGenerationRef,
-		flashNotice,
-		issueListScrollRef,
-		issueListScrollPersistedRef,
-	})
-	const {
-		issues,
-		allIssues,
-		issuesStatus,
-		issuesError,
-		selectedIssue,
-		selectedIssueIndex,
-		setSelectedIssueIndex,
-		activeIssueView,
-		setActiveIssueView,
-		loadedIssueCount,
-		loadMoreIssueRowSelected,
-		issueLoadMoreSlotAvailable,
-		issueFetchInFlight,
-		retryProgress: issueRetryProgress,
-		issueActiveFilterLabel,
-		setIssueOverrides,
-		showIssueRepositoryGroups,
-		loadMoreIssues,
-		isLoadingMoreIssues,
-		resetLoadingMoreIssues,
-	} = issueSurface
-	const retryProgress = activeWorkspaceSurface === "issues" ? issueRetryProgress : pullRequestRetryProgress
-	const refreshIssuesIfIdle = () => {
-		if (!issueFetchInFlight && !isLoadingMoreIssues) refreshIssues()
-	}
-
 	const workspaceTabSurfaces: readonly WorkspaceTab[] = workspaceTabs
-	const currentPullRequestTab = pullRequestTab(activeView)
-	const activeTab: WorkspaceTab = activeWorkspaceSurface === "pullRequests" ? currentPullRequestTab : activeWorkspaceSurface
-	const repo = useRepoSurface({
-		pullRequests,
-		allIssues,
-		visibleFilterText,
-		activeWorkspaceSurface,
-		detectedRepository,
-		mockRepositoryCatalog,
-		flashNotice,
-	})
-	const {
-		repositoryItems,
-		selectedRepositoryItem,
-		selectedRepositoryDetails,
-		selectedRepositoryIndex,
-		setSelectedRepositoryIndex,
-		favoriteRepositories,
-		setFavoriteRepositories,
-		recentRepositories,
-		setRecentRepositories,
-		setRepoRollup,
-	} = repo
-	const { toggleFavoriteRepository, removeSelectedRepository } = repo.actions
+	const activeTab: WorkspaceTab = pullRequestTab(activeView)
 	const pullRequestComments = useAtomValue(pullRequestCommentsAtom)
 	const selectedDiffKey = useAtomValue(selectedDiffKeyAtom)
 	const selectedDiffState = useAtomValue(selectedDiffStateAtom)
@@ -389,9 +279,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		effectiveDiffRenderView,
 		diffWrapMode,
 		diffWhitespaceMode,
-		// When the docked file panel takes a slice, the diff renders at
-		// `diffPaneWidth` — pass that so the split-view's OLD/NEW columns are
-		// halved on the actual diff width, not the full terminal width.
 		diffPaneWidth: diffFilePanelVisible ? diffPaneWidth : contentWidth,
 		diffFullView,
 		diffCommentAnchorIndex,
@@ -400,25 +287,21 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		diffCommentThreads,
 	})
 	const getCurrentGroupIndex = (current: number) => groupIndexAt(groupStarts, current)
-	const { updatePullRequest, updateIssue, markPullRequestCompleted, restoreOptimisticPullRequest } = useItemMutations({
+	const { updatePullRequest, markPullRequestCompleted, restoreOptimisticPullRequest } = useItemMutations({
 		pullRequests,
-		issues,
 		setPullRequestOverrides,
-		setIssueOverrides,
 		setRecentlyCompletedPullRequests,
 	})
 
-	const { switchViewTo, switchQueueMode, switchWorkspaceSurface, cycleWorkspaceSurface, goUpWorkspaceScope } = useWorkspaceNavigation({
+	const { switchViewTo, switchQueueMode, switchWorkspaceSurface, cycleWorkspaceSurface } = useWorkspaceNavigation({
 		registry,
 		activeView,
 		activeViews,
 		currentQueueCacheKey,
 		selectedIndex,
 		setSelectedIndex,
-		setSelectedIssueIndex,
 		setQueueSelection,
 		setActiveView,
-		setActiveIssueView,
 		setViewMode,
 		setDiffCommentRangeStartIndex,
 		setFilterDraft,
@@ -428,83 +311,32 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		filterQuery,
 		filterMode,
 		setRecentlyCompletedPullRequests,
-		setActiveWorkspaceSurface,
-		activeWorkspaceSurface,
 		workspaceTabSurfaces,
-		selectedRepository,
 		refreshGenerationRef,
 		resetHydration,
 		resetLoadingMore,
 	})
-	const openSelectedRepository = () => {
-		if (!selectedRepositoryItem) return
-		switchViewTo({ _tag: "Repository", repository: selectedRepositoryItem.repository })
-	}
-	const { openFilterModal, moveFilterSelection, applySelectedFilter } = useFilterModal({
-		activeWorkspaceSurface,
-		activeView,
-		activeIssueView,
-		selectedRepository,
-		filterModal,
-		setFilterModal,
-		switchViewTo,
-		setActiveIssueView,
-		closeActiveModal,
-		setSelectedIssueIndex,
-		resetLoadingMoreIssues,
-		bumpRefreshGeneration: () => {
-			refreshGenerationRef.current += 1
-		},
-	})
-	const { loadPullRequestComments, loadIssueComments } = useCommentsLoader({
+	const { loadPullRequestComments } = useCommentsLoader({
 		readCommentsLoadState: () => registry.get(pullRequestCommentsLoadedAtom),
 		readComments: () => registry.get(pullRequestCommentsAtom),
 		setPullRequestComments,
 		setPullRequestCommentsLoaded,
 		listPullRequestComments,
-		listIssueComments,
 		flashNotice,
 	})
-	// View-change refetch is now driven by `pullRequestsAtom`'s reactive
-	// dependency on `activeViewAtom`. Display derivations read the in-memory
-	// cache first, so the user sees the previous list instantly while the new
-	// view's fetch lands.
 
 	useClampedIndex(visiblePullRequests.length + (loadMoreSlotAvailable ? 1 : 0), setSelectedIndex)
 
-	useWorkspacePreferencesPersistence({
-		username,
-		favoriteRepositories,
-		recentRepositories,
-		mockPath: mockWorkspacePreferencesPath,
-		readPreferences: readWorkspacePreferences,
-		writePreferences: writeWorkspacePreferences,
-		setFavoriteRepositories,
-		setRecentRepositories,
-	})
-
 	useStartupTasks({
-		username,
-		pullRequestLoad,
 		currentQueueCacheKey,
 		selectedIndex,
 		persistQueueSelection: !filterMode && filterQuery.length === 0,
-		readRepoRollup,
-		setRepoRollup,
 		pruneCache,
 		setQueueSelection,
-		activeWorkspaceSurface,
 	})
-
-	// Keep list scroll position when toggling between surfaces. Each list's
-	// scrollbox remounts on surface switch; without persistence it starts at
-	// scrollTop=0 and useScrollFollowSelected snaps it back to the selected
-	// row — reads as a jump.
 
 	useDiffSelectionSync({
 		selectedIndex,
-		selectedIssueIndex,
-		selectedRepositoryIndex,
 		readyDiffFiles,
 		diffCommentAnchors,
 		diffFullView,
@@ -540,9 +372,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		ensureDiffLineVisible: (line) => ensureDiffLineVisible(line),
 	})
 
-	// Scroll the selected line into view when the diff view is opened. Previously
-	// opentui's `focused` scrollbox did this auto-scroll on mount; with the keymap
-	// migration the scrollbox is `focusable={false}` so we have to scroll explicitly.
 	useEffect(() => {
 		if (!diffFullView) return
 		if (!selectedDiffCommentAnchor) return
@@ -556,11 +385,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		pullRequestResult,
 		pullRequestLoad,
 		pullRequestStatus,
-		issuesStatus,
 		isLoadingMorePullRequests,
-		issueFetchInFlight,
-		isLoadingMoreIssues,
-		activeWorkspaceSurface,
 		selectedCommentsStatus,
 		selectedDiffState,
 		labelModal,
@@ -575,7 +400,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 
 	const detailPlaceholderContent = getDetailPlaceholderContent({
 		status: pullRequestStatus,
-		retryProgress: pullRequestRetryProgress,
+		retryProgress,
 		loadingIndicator,
 		visibleCount: visiblePullRequests.length,
 		filterText: visibleFilterText,
@@ -594,10 +419,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		flashNotice,
 	})
 
-	// j/k navigates the *visual* (threaded) order, not the raw load order — so
-	// the comment under the cursor is the one immediately below the previously
-	// highlighted row, regardless of where it lives in the flat array. Derived
-	// in `ui/comments/atoms.ts` and read here as plain atom values.
 	const orderedComments = useAtomValue(orderedCommentsAtom)
 	const selectedOrderedComment = useAtomValue(selectedOrderedCommentAtom)
 	const commentsRowCount = useAtomValue(commentsRowCountAtom)
@@ -679,8 +500,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 			selectedOrderedComment,
 			selectedComments,
 			username,
-			activeWorkspaceSurface,
-			selectedIssue,
 			pullRequestComments,
 			diffCommentThreads,
 			commentModal,
@@ -692,15 +511,12 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 			setDiffCommentRangeStartIndex,
 			closeActiveModal,
 			flashNotice,
-			updateIssue,
 			diffCommentThreadMapKey,
 		})
 
 	const { openCommentsView, closeCommentsView, moveCommentsSelection, setCommentsSelection, confirmCommentSelection, openSelectedCommentInBrowser, refreshSelectedComments } =
 		useCommentsViewActions({
 			activeCommentKey: commentsViewActive ? selectedCommentKey : null,
-			activeWorkspaceSurface,
-			selectedIssue,
 			selectedPullRequest,
 			selectedComments,
 			orderedComments,
@@ -710,7 +526,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 			setViewMode,
 			setCommentsViewSelection,
 			loadPullRequestComments,
-			loadIssueComments,
 			openNewIssueCommentModal,
 			openReplyToSelectedComment,
 			openUrl,
@@ -728,36 +543,22 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		submitReviewOptions,
 		reviewStatusAfterSubmit,
 		pullRequests,
-		allIssues,
 		closeActiveModal,
 		flashNotice,
 		updatePullRequest,
-		updateIssue,
-		setIssueOverrides,
 		markPullRequestCompleted,
 		restoreOptimisticPullRequest,
 		refreshPullRequests,
-		refreshIssues: refreshIssuesIfIdle,
 		toggleDraftStatus,
 		closePullRequest,
-		closeIssue,
 		submitPullRequestReview,
 		addPullRequestLabel,
 		removePullRequestLabel,
-		addIssueLabel,
-		removeIssueLabel,
 	})
 
 	const { openInlineLink } = useLinkNavigation({
-		issues,
-		allIssues,
 		pullRequests,
-		setActiveWorkspaceSurface,
-		setSelectedIssueIndex,
 		setViewMode,
-		setFilterQuery,
-		setFilterDraft,
-		setFilterMode,
 		selectPullRequestByUrl,
 		openUrl,
 		flashNotice,
@@ -778,23 +579,9 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		refreshPullRequests,
 	})
 
-	const openRepositoryPicker = () => {
-		setOpenRepositoryModal({ query: selectedRepository ?? "", error: null })
-	}
-	const openRepositoryFromInput = () => {
-		const repository = parseRepositoryInput(openRepositoryModal.query)
-		if (!repository) {
-			setOpenRepositoryModal((current) => ({ ...current, error: "Enter a repository as owner/name or a GitHub URL." }))
-			return
-		}
-		closeActiveModal()
-		switchViewTo({ _tag: "Repository", repository })
-		flashNotice(`Opened ${repository}`)
-	}
 	usePasteRouter({
 		renderer,
 		commandPaletteActive,
-		openRepositoryModalActive,
 		themeModalActive,
 		themeModal,
 		commentModalActive,
@@ -803,7 +590,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		changedFilesModalActive,
 		filterMode,
 		setCommandPalette,
-		setOpenRepositoryModal,
 		editThemeQuery,
 		setSubmitReviewModal,
 		setLabelModal,
@@ -814,8 +600,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 	const { commandPaletteCommands, selectedCommandIndex, selectedCommand, runCommand, runCommandById } = useCommandRegistry({
 		commandPaletteActive,
 		commandPalette,
-		selectedRepository,
-		switchViewTo,
 		commentsViewActive,
 		diffFullView,
 		detailFullView,
@@ -837,9 +621,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 	useCommandHandoffs({
 		renderer,
 		selectedPullRequest,
-		selectedRepository,
 		refreshPullRequests,
-		refreshIssues: refreshIssuesIfIdle,
 		loadMorePullRequests,
 		loadPullRequestDiff,
 		flashNotice,
@@ -850,8 +632,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		openDiffView,
 		openChangedFilesModal,
 		toggleDiffFilePanel: () => {
-			// Flip whatever the user currently sees: if it's auto-on, set
-			// explicit-off (and vice versa). Sticky from there.
 			const currentlyVisible = diffFilePanelOverride ?? diffFilePanelAutoVisible
 			setDiffFilePanelOverride(!currentlyVisible)
 		},
@@ -865,7 +645,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		openDeleteSelectedComment,
 	})
 
-	// === Helpers used by the keymap layers ===
 	const { scrollCommentThread, moveLabelSelection, moveChangedFileSelection, moveSubmitReviewActionSelection, moveCommandPaletteSelection, selectCommandPaletteIndex } =
 		useModalSelectionMovers({
 			labelModal,
@@ -883,17 +662,11 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 	}
 	const { stepSelected, stepSelectedDown, stepSelectedUp, stepSelectedDownWithLoadMore, stepSelectedUpWrap, moveSelectedToPreviousGroup, moveSelectedToNextGroup } =
 		useListSelectionStepping({
-			activeWorkspaceSurface,
 			visiblePullRequests,
-			issues,
-			repositoryItems,
 			loadMoreSlotAvailable,
-			issueLoadMoreSlotAvailable,
 			groupStarts,
 			getCurrentGroupIndex,
 			setSelectedIndex,
-			setSelectedIssueIndex,
-			setSelectedRepositoryIndex,
 		})
 	const handleQuitOrClose = () => {
 		if (themeModalActive) {
@@ -914,11 +687,9 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		mergeModalActive,
 		commentThreadModalActive,
 		changedFilesModalActive,
-		filterModalActive,
 		submitReviewModalActive,
 		labelModalActive,
 		themeModalActive,
-		openRepositoryModalActive,
 		commentModalActive,
 		deleteCommentModalActive,
 		commandPaletteActive,
@@ -933,7 +704,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		mergeModal,
 		commandPaletteSelectedCommand: selectedCommand,
 		activeTab,
-		activeWorkspaceSurface,
 		workspaceTabSurfaces,
 		closeActiveModal,
 		confirmCloseModal,
@@ -948,8 +718,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		changedFileResultsLength: changedFileResults.length,
 		selectChangedFile,
 		moveChangedFileSelection,
-		applySelectedFilter,
-		moveFilterSelection,
 		setSubmitReviewModal,
 		confirmSubmitReview,
 		editSubmitReview,
@@ -961,7 +729,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		toggleThemeMode,
 		toggleThemeTone,
 		moveThemeSelection,
-		openRepositoryFromInput,
 		confirmDeleteComment,
 		runCommandPaletteCommand,
 		moveCommandPaletteSelection,
@@ -991,23 +758,9 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		refreshSelectedComments,
 		confirmCommentSelection,
 		visiblePullRequestsLength: visiblePullRequests.length,
-		issuesLength: issues.length,
-		repositoryItemsLength: repositoryItems.length,
-		selectedRepository,
 		selectedPullRequest,
-		selectedIssue,
-		selectedRepositoryItem,
-		isWideLayout,
 		loadMoreRowSelected,
-		loadMoreIssueRowSelected,
 		loadMorePullRequests,
-		loadMoreIssues,
-		openSelectedRepository,
-		openRepositoryPicker,
-		toggleFavoriteRepository,
-		removeSelectedRepository,
-		openFilterModal,
-		goUpWorkspaceScope,
 		switchQueueMode,
 		switchWorkspaceSurface,
 		cycleWorkspaceSurface,
@@ -1021,11 +774,8 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		moveSelectedToPreviousGroup,
 		moveSelectedToNextGroup,
 		setSelectedIndex,
-		setSelectedIssueIndex,
-		setSelectedRepositoryIndex,
 		handleQuitOrClose,
 		setCommandPalette,
-		setOpenRepositoryModal,
 		setChangedFilesModal,
 		setLabelModal,
 		editThemeQuery,
@@ -1044,49 +794,26 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		diffFullView,
 		runsFullView,
 		commentsViewActive,
-		activeWorkspaceSurface,
 		workspaceTabCounts,
 		workspaceTabSurfaces,
 		selectedPullRequest,
-		selectedIssue,
-		selectedRepository,
 		selectedComments,
 		selectedCommentsStatus,
 		isSelectedPullRequestDetailLoading,
 		pullRequestStatus,
 		pullRequestError,
-		pullRequestActiveFilterLabel,
-		compactPullRequestRows,
-		showInlinePullRequestAuthor: currentPullRequestTab === "assigned",
-		issueActiveFilterLabel,
+		showInlinePullRequestAuthor: activeTab === "assigned",
 		pullRequestListRows,
 		visibleGroups,
-		issues,
-		showIssueRepositoryGroups,
-		issuesStatus,
-		issuesError,
-		repositoryItems,
-		selectedIssueIndex,
-		selectedRepositoryIndex,
 		pullRequestLoadMoreSlotAvailable: loadMoreSlotAvailable,
 		isLoadingMorePullRequests,
 		loadedPullRequestCount,
 		loadingIndicator,
-		filterMode,
 		visibleFilterText,
 		selectPullRequestByUrl,
-		setSelectedIssueIndex,
-		setSelectedRepositoryIndex,
 		loadMoreSelected: loadMoreRowSelected,
 		onSelectLoadMore: () => {
 			if (loadMorePullRequests()) setSelectedIndex(visiblePullRequests.length)
-		},
-		issueLoadMoreSlotAvailable,
-		isLoadingMoreIssues,
-		loadedIssueCount,
-		loadMoreIssueRowSelected,
-		onSelectLoadMoreIssues: () => {
-			if (loadMoreIssues()) setSelectedIssueIndex(issues.length)
 		},
 		diffFilePanelDividerColumn: diffFilePanelVisible ? diffFilePanelEffectiveWidth : null,
 	})
@@ -1111,7 +838,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		width: headerFooterWidth,
 		filterMode,
 		filterQuery,
-		showWorkspaceBack: selectedRepository !== null || !workspaceTabSurfaces.includes(activeTab),
 		detailFullView,
 		diffFullView,
 		diffCommentRangeActive,
@@ -1122,13 +848,8 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		selectedOrderedComment,
 		username,
 		selectedCommentsLength: selectedComments.length,
-		selectedCommentSubject,
-		activeWorkspaceSurface,
-		selectedRepositoryItem,
-		selectedRepository,
 		selectedPullRequest,
 		pullRequestStatus,
-		issuesStatus,
 	})
 	if (isInitialLoading) {
 		return {
@@ -1143,7 +864,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		}
 	}
 
-	const { headerRight, headerLeftWidth, homeCrumb, breadcrumbSeparatorText, headerRepoWidth } = computeHeaderDerivations({
+	const { headerRight, headerLeftWidth, homeCrumb } = computeHeaderDerivations({
 		username,
 		notice,
 		filterMode,
@@ -1152,8 +873,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		retryProgress,
 		loadingIndicator: isActiveSurfaceLoading || closeModal.running || pullRequestStateModal.running || mergeModal.running || submitReviewModal.running ? loadingIndicator : null,
 		headerFooterWidth,
-		selectedRepository,
-		title: workspaceTabSurfaces.includes(activeTab) ? "HOME" : workspaceTabLabels[activeTab],
+		title: "HOME",
 	})
 	return {
 		isInitialLoading: false as const,
@@ -1167,7 +887,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		activeTab,
 		workspaceTabSurfaces,
 		workspaceTabCounts,
-		activeWorkspaceSurface,
 		switchWorkspaceSurface,
 		workspaceTopDividerJunctions,
 		workspaceBottomDividerJunctions,
@@ -1177,29 +896,17 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		layout,
 		derivations,
 		headerProps: {
-			selectedRepository,
 			homeCrumb,
-			breadcrumbSeparatorText,
 			headerLeftWidth,
-			headerRepoWidth,
-			homeCrumbHovered,
-			setHomeCrumbHovered,
-			goUpWorkspaceScope,
 		},
 		contentProps: {
 			showScrollbars,
-			activeWorkspaceSurface,
 			commentsViewActive,
 			diffFullView,
 			runsView,
 			detailFullView,
 			layout,
 			derivations,
-			issueActiveFilterLabel,
-			pullRequestActiveFilterLabel,
-			selectedRepositoryItem,
-			selectedRepositoryDetails,
-			selectedIssue,
 			selectedPullRequest,
 			selectedComments,
 			selectedCommentsStatus,
@@ -1225,7 +932,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 			loadingIndicator,
 			themeId,
 			systemThemeGeneration,
-			scrollRefs: { prListScrollRef, detailScrollRef, detailPreviewScrollRef, diffScrollRef, issueListScrollRef },
+			scrollRefs: { prListScrollRef, detailScrollRef, detailPreviewScrollRef, diffScrollRef },
 			openInlineLink,
 			diffFilePanel: {
 				visible: diffFilePanelVisible,
@@ -1256,8 +963,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 			onCommentChange: setCommentEditorValue,
 			onCommentSubmit: submitCommentModal,
 			layouts: modalLayouts,
-			// Picker takes over the docked panel when visible; suppressing the
-			// modal here keeps both presentations from rendering at once.
 			suppressChangedFilesModal: diffFilePanelVisible,
 		},
 	}
