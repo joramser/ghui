@@ -44,13 +44,13 @@ export const MergeModal = ({
 	const footerItems = inConfirmMode
 		? [
 				{ key: "enter", label: "confirm" },
-				{ key: "esc", label: "back" },
+				{ key: "b", label: "back" },
 			]
 		: [
 				{ key: "↑↓", label: "move", disabled: kinds.length === 0 },
 				...(showStrip ? [{ key: "←→", label: "method" }] : []),
 				{ key: "enter", label: "confirm", disabled: !canConfirm },
-				{ key: "esc", label: "close" },
+				{ key: "b", label: "close" },
 				{ key: `${selectedIndex + 1}/${kinds.length}`, label: "", when: kinds.length > optionRows, keyFg: colors.muted },
 			]
 

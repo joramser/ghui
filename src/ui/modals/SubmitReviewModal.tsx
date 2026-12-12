@@ -115,7 +115,7 @@ export const SubmitReviewModal = ({
 							: [
 									{ key: "↑↓", label: "action" },
 									{ key: "enter", label: "summary" },
-									{ key: "esc", label: "cancel" },
+									{ key: "b", label: "cancel" },
 								]
 					}
 				/>

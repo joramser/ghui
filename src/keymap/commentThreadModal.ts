@@ -1,4 +1,5 @@
 import { context } from "@ghui/keymap"
+import { backKeys } from "./helpers.js"
 
 export interface CommentThreadModalCtx {
 	readonly halfPage: number
@@ -10,7 +11,7 @@ export interface CommentThreadModalCtx {
 const Thread = context<CommentThreadModalCtx>()
 
 export const commentThreadModalKeymap = Thread(
-	{ id: "comment-thread.close", title: "Close", keys: ["escape"], run: (s) => s.closeModal() },
+	{ id: "comment-thread.close", title: "Close", keys: [...backKeys], run: (s) => s.closeModal() },
 	{ id: "comment-thread.reply", title: "Reply", keys: ["return"], run: (s) => s.openInlineComment() },
 	{ id: "comment-thread.up", title: "Up", keys: ["k", "up"], run: (s) => s.scrollBy(-1) },
 	{ id: "comment-thread.down", title: "Down", keys: ["j", "down"], run: (s) => s.scrollBy(1) },

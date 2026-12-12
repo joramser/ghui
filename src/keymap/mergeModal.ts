@@ -1,4 +1,5 @@
 import { context } from "@ghui/keymap"
+import { backKeys } from "./helpers.js"
 
 export interface MergeModalCtx {
 	readonly availableActionCount: number
@@ -13,7 +14,7 @@ export interface MergeModalCtx {
 const Merge = context<MergeModalCtx>()
 
 export const mergeModalKeymap = Merge(
-	{ id: "merge-modal.cancel", title: "Cancel", keys: ["escape"], run: (s) => s.closeOrBackOut() },
+	{ id: "merge-modal.cancel", title: "Cancel", keys: [...backKeys], run: (s) => s.closeOrBackOut() },
 	{
 		id: "merge-modal.confirm",
 		title: "Merge pull request",

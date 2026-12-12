@@ -45,7 +45,7 @@ export const CommentThreadModal = ({
 					items={[
 						{ key: "↑↓", label: "scroll" },
 						{ key: "enter", label: "comment" },
-						{ key: "esc", label: "close" },
+						{ key: "b", label: "close" },
 					]}
 				/>
 			}

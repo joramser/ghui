@@ -11,6 +11,7 @@ const OpenRepo = context<OpenRepositoryModalCtx>()
 export const openRepositoryModalKeymap = OpenRepo(
 	...confirmModalBindings<OpenRepositoryModalCtx>({
 		id: "open-repo",
+		cancelKeys: ["escape"],
 		close: (s) => s.closeModal(),
 		confirm: { title: "Open repository", run: (s) => s.openFromInput() },
 	}),

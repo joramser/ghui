@@ -368,7 +368,11 @@ const checkIcon = (check: CheckItem) => CHECK_DISPLAY[checkKind(check)].icon
 
 const checkColor = (check: CheckItem) => CHECK_DISPLAY[checkKind(check)].color
 
-const ChecksSection = ({ checks, contentWidth }: { checks: readonly CheckItem[]; contentWidth: number }) => {
+const CHECK_COLUMNS = 2
+const PREVIEW_CHECK_LIMIT = 8
+const checksRowCount = (checkCount: number) => Math.max(1, Math.ceil(checkCount / CHECK_COLUMNS))
+
+export const ChecksSection = ({ checks, contentWidth, totalChecks }: { checks: readonly CheckItem[]; contentWidth: number; totalChecks?: number }) => {
 	const unique = deduplicateChecks(checks)
 	if (unique.length === 0) {
 		return (
@@ -385,23 +389,22 @@ const ChecksSection = ({ checks, contentWidth }: { checks: readonly CheckItem[];
 		)
 	}
 
-	const columns = 2
-	const colWidth = Math.floor((contentWidth - 1) / columns)
+	const colWidth = Math.floor((contentWidth - 1) / CHECK_COLUMNS)
 	const nameCol = Math.max(4, colWidth - 2)
-	const rows = Math.ceil(unique.length / columns)
+	const heading = totalChecks !== undefined && unique.length < totalChecks ? `Checks (${unique.length} of ${totalChecks})` : "Checks"
 
 	return (
 		<box flexDirection="column">
 			<TextLine>
 				<span fg={colors.count} attributes={TextAttributes.BOLD}>
-					Checks
+					{heading}
 				</span>
 			</TextLine>
-			{Array.from({ length: rows }, (_, rowIndex) => {
+			{Array.from({ length: checksRowCount(unique.length) }, (_, rowIndex) => {
 				return (
 					<TextLine key={rowIndex}>
-						{Array.from({ length: columns }, (_, columnIndex) => {
-							const check = unique[rowIndex * columns + columnIndex]
+						{Array.from({ length: CHECK_COLUMNS }, (_, columnIndex) => {
+							const check = unique[rowIndex * CHECK_COLUMNS + columnIndex]
 							return (
 								<Fragment key={columnIndex}>
 									{columnIndex > 0 ? <span fg={colors.muted}> </span> : null}
@@ -423,12 +426,40 @@ const ChecksSection = ({ checks, contentWidth }: { checks: readonly CheckItem[];
 	)
 }
 
+export const getDetailChecksHeight = (pullRequest: PullRequestItem | null) => {
+	if (!pullRequest) return 0
+	const checkCount = deduplicateChecks(pullRequest.checks).length
+	return checkCount > 0 || pullRequest.detailLoaded ? 1 + checksRowCount(checkCount) : 0
+}
+
+export const getPreviewChecks = (pullRequest: PullRequestItem | null, availableRows: number) => {
+	if (!pullRequest?.detailLoaded || availableRows < 3) return null
+	const showDivider = availableRows >= 5
+	const descriptionRows = availableRows === 3 ? 1 : 2
+	const chromeRows = showDivider ? 2 : 1
+	const limit = Math.min(PREVIEW_CHECK_LIMIT, (availableRows - descriptionRows - chromeRows) * CHECK_COLUMNS)
+	const checks = deduplicateChecks(pullRequest.checks)
+	const totalChecks = checks.length
+	checks.sort((left, right) => Number(checkKind(right) === "failing") - Number(checkKind(left) === "failing"))
+	const visibleChecks = checks.slice(0, limit)
+	return { checks: visibleChecks, totalChecks, height: chromeRows + checksRowCount(visibleChecks.length), showDivider }
+}
+
+const assignmentLines = (pr: PullRequestItem, width: number) => {
+	if (!pr.inbox) return []
+	const { assignees, reviewers } = pr.inbox
+	const names = (people: readonly string[]) => people.map((name) => "@" + name).join(", ")
+	if (!assignees.length && !reviewers.length) return ["Unassigned"]
+	return [
+		...(assignees.length ? wrapText("Assigned to " + names(assignees), width) : []),
+		...(reviewers.length ? wrapText("Review requested from " + names(reviewers), width) : []),
+	]
+}
+
 interface DetailHeaderLayout {
+	readonly assignments: readonly string[]
 	readonly titleLines: number
-	readonly uniqueChecks: readonly CheckItem[]
 	readonly labelRows: readonly (readonly PullRequestLabel[])[]
-	readonly hasChecks: boolean
-	readonly checkRowsCount: number
 	readonly checksHeight: number
 	readonly bottomDividerHeight: number
 	readonly headerDividerRow: number
@@ -439,20 +470,16 @@ interface DetailHeaderLayout {
 const computeDetailHeaderLayout = (pullRequest: PullRequestItem, paneWidth: number, showChecks: boolean): DetailHeaderLayout => {
 	const titleLines = wrapText(pullRequest.title, Math.max(1, paneWidth - 2)).length
 	const labelRows = pullRequest.detailLoaded ? labelChipRows(pullRequest.labels, Math.max(1, paneWidth - 2)) : []
-	const uniqueChecks = deduplicateChecks(pullRequest.checks)
-	const hasChecks = showChecks && (uniqueChecks.length > 0 || pullRequest.detailLoaded)
-	const checkRowsCount = uniqueChecks.length > 0 ? Math.ceil(uniqueChecks.length / 2) : 1
-	const checksHeight = hasChecks ? checkRowsCount + 1 : 0
-	const bottomDividerHeight = hasChecks ? 1 : 0
-	const headerDividerRow = titleLines + 2 + labelRows.length
+	const checksHeight = showChecks ? getDetailChecksHeight(pullRequest) : 0
+	const bottomDividerHeight = checksHeight > 0 ? 1 : 0
+	const assignments = assignmentLines(pullRequest, paneWidth - 2)
+	const headerDividerRow = titleLines + assignments.length + 2 + labelRows.length
 	const bottomDividerRow = bottomDividerHeight === 1 ? headerDividerRow + checksHeight + 1 : -1
-	const headerHeight = titleLines + 3 + labelRows.length + checksHeight + bottomDividerHeight
+	const headerHeight = headerDividerRow + 1 + checksHeight + bottomDividerHeight
 	return {
+		assignments,
 		titleLines,
-		uniqueChecks,
 		labelRows,
-		hasChecks,
-		checkRowsCount,
 		checksHeight,
 		bottomDividerHeight,
 		headerDividerRow,
@@ -540,7 +567,7 @@ export const DetailHeader = ({
 }) => {
 	const wrappedTitle = wrapText(pullRequest.title, Math.max(1, paneWidth - 2))
 	const layout = computeDetailHeaderLayout(pullRequest, paneWidth, showChecks)
-	const { hasChecks, checkRowsCount, bottomDividerHeight, labelRows } = layout
+	const { checksHeight, bottomDividerHeight, labelRows } = layout
 	const statsText = diffStatText(pullRequest, loadingIndicator)
 	const commentsText = commentsStatus === "ready" && comments.length > 0 ? commentCountText(comments.length) : null
 	const opened = formatRelativeDate(pullRequest.createdAt)
@@ -556,6 +583,11 @@ export const DetailHeader = ({
 					<PlainLine key={index} text={line} bold />
 				))}
 			</box>
+			{layout.assignments.map((line, index) => (
+				<PaddedRow key={index}>
+					<PlainLine text={line} fg={colors.count} />
+				</PaddedRow>
+			))}
 			<PaddedRow>
 				<TextLine>
 					<SubjectMetaLine number={pullRequest.number} author={pullRequest.author} dateText={opened} commentsText={commentsText} contentWidth={contentWidth} />
@@ -576,8 +608,8 @@ export const DetailHeader = ({
 				</PaddedRow>
 			))}
 			<Divider width={paneWidth} />
-			{hasChecks ? (
-				<box height={checkRowsCount + 1} paddingLeft={1} paddingRight={1}>
+			{checksHeight > 0 ? (
+				<box height={checksHeight} paddingLeft={1} paddingRight={1}>
 					<ChecksSection checks={pullRequest.checks} contentWidth={contentWidth} />
 				</box>
 			) : null}

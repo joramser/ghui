@@ -63,7 +63,7 @@ import { useCommandHandoffs } from "./useCommandHandoffs.js"
 import { useDiffCommentDerivations } from "./useDiffCommentDerivations.js"
 import { useDiffCommentNavigator } from "./useDiffCommentNavigator.js"
 import { useItemModalActions } from "../item/useItemModalActions.js"
-import { repositoryWorkspaceSurfaces, userWorkspaceSurfaces, type WorkspaceSurface } from "../workspaceSurfaces.js"
+import { workspaceTabLabels, workspaceTabs, pullRequestTab, type WorkspaceTab } from "../workspaceSurfaces.js"
 import { detectedRepository, mockRepositoryCatalog, mockWorkspacePreferencesPath } from "../services/runtime.js"
 
 export interface UseAppShellInput {
@@ -209,7 +209,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 	const {
 		contentWidth,
 		isWideLayout,
-		leftPaneWidth,
 		rightPaneWidth,
 		rightContentWidth,
 		dividerJunctionAt,
@@ -258,10 +257,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		setSelectedIndex,
 		setQueueSelection,
 		visibleFilterText,
-		activeWorkspaceSurface,
-		detailFullView,
-		diffFullView,
-		commentsViewActive,
+		listVisible: showWorkspaceTabs && activeWorkspaceSurface === "pullRequests",
 		flashNotice,
 		prListScrollRef,
 		prListScrollPersistedRef,
@@ -275,8 +271,8 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		activeViews,
 		currentQueueCacheKey,
 		pullRequestLoad,
-		hasMorePullRequests,
 		loadedPullRequestCount,
+		workspaceTabCounts,
 		loadMoreRowSelected,
 		loadMoreSlotAvailable,
 		pullRequests,
@@ -324,7 +320,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		setSelectedIssueIndex,
 		activeIssueView,
 		setActiveIssueView,
-		hasMoreIssues,
 		loadedIssueCount,
 		loadMoreIssueRowSelected,
 		issueLoadMoreSlotAvailable,
@@ -342,7 +337,9 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		if (!issueFetchInFlight && !isLoadingMoreIssues) refreshIssues()
 	}
 
-	const workspaceTabSurfaces: readonly WorkspaceSurface[] = selectedRepository ? repositoryWorkspaceSurfaces : userWorkspaceSurfaces
+	const workspaceTabSurfaces = workspaceTabs
+	const currentPullRequestTab = pullRequestTab(activeView)
+	const activeTab: WorkspaceTab = activeWorkspaceSurface === "pullRequests" ? currentPullRequestTab : activeWorkspaceSurface
 	const repo = useRepoSurface({
 		pullRequests,
 		allIssues,
@@ -414,12 +411,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		diffCommentThreads,
 	})
 	const getCurrentGroupIndex = (current: number) => groupIndexAt(groupStarts, current)
-	const { headerRight, headerLeftWidth, footerNotice, homeCrumb, breadcrumbSeparatorText, headerRepoWidth } = computeHeaderDerivations({
-		username,
-		notice,
-		headerFooterWidth,
-		selectedRepository,
-	})
 	const { updatePullRequest, updateIssue, markPullRequestCompleted, restoreOptimisticPullRequest } = useItemMutations({
 		pullRequests,
 		issues,
@@ -599,7 +590,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		isInitialLoading,
 		startupLoadComplete,
 		setStartupLoadComplete,
-		selectedPullRequest,
+		selectedPullRequest: activeWorkspaceSurface === "pullRequests" ? selectedPullRequest : null,
 		loadPullRequestComments,
 	})
 
@@ -973,6 +964,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		submitReviewModal,
 		mergeModal,
 		commandPaletteSelectedCommand: selectedCommand,
+		activeTab,
 		activeWorkspaceSurface,
 		workspaceTabSurfaces,
 		closeActiveModal,
@@ -1071,14 +1063,9 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		editThemeQuery,
 	})
 
-	if (isInitialLoading) {
-		return { isInitialLoading: true as const, terminalTooSmall, terminalWidth, terminalHeight, contentWidth, detailPlaceholderContent, loadingFrame }
-	}
-
 	const derivations = computeWorkspaceDerivations({
 		contentWidth,
 		isWideLayout,
-		leftPaneWidth,
 		rightPaneWidth,
 		rightContentWidth,
 		fullscreenContentWidth,
@@ -1090,6 +1077,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		runsFullView,
 		commentsViewActive,
 		activeWorkspaceSurface,
+		workspaceTabCounts,
 		workspaceTabSurfaces,
 		selectedPullRequest,
 		selectedIssue,
@@ -1101,10 +1089,10 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		pullRequestError,
 		pullRequestActiveFilterLabel,
 		compactPullRequestRows,
+		showInlinePullRequestAuthor: currentPullRequestTab === "assigned",
 		issueActiveFilterLabel,
 		pullRequestListRows,
 		visibleGroups,
-		visiblePullRequests,
 		issues,
 		showIssueRepositoryGroups,
 		issuesStatus,
@@ -1112,7 +1100,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		repositoryItems,
 		selectedIssueIndex,
 		selectedRepositoryIndex,
-		hasMorePullRequests,
 		pullRequestLoadMoreSlotAvailable: loadMoreSlotAvailable,
 		isLoadingMorePullRequests,
 		loadedPullRequestCount,
@@ -1126,7 +1113,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		onSelectLoadMore: () => {
 			if (loadMorePullRequests()) setSelectedIndex(visiblePullRequests.length)
 		},
-		hasMoreIssues,
 		issueLoadMoreSlotAvailable,
 		isLoadingMoreIssues,
 		loadedIssueCount,
@@ -1136,7 +1122,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		},
 		diffFilePanelDividerColumn: diffFilePanelVisible ? diffFilePanelEffectiveWidth : null,
 	})
-	const { showPaneSplit, workspaceTabCounts, filterPlaceholder, workspaceTopDividerJunctions, workspaceBottomDividerJunctions, preFooterDividerJunctions } = derivations
+	const { showPaneSplit, filterPlaceholder, workspaceTopDividerJunctions, workspaceBottomDividerJunctions, preFooterDividerJunctions } = derivations
 
 	const modalLayouts = computeModalLayouts({
 		contentWidth,
@@ -1154,11 +1140,10 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		return selectedDiffCommentAnchor && selectedDiffCommentLabel ? `${selectedDiffCommentAnchor.path} ${selectedDiffCommentLabel}` : "No diff line selected"
 	})()
 	const footerProps = computeFooterProps({
-		footerNotice,
+		width: headerFooterWidth,
 		filterMode,
-		visibleFilterText,
-		filterPlaceholder,
 		filterQuery,
+		showWorkspaceBack: selectedRepository !== null || !workspaceTabSurfaces.includes(activeTab),
 		detailFullView,
 		diffFullView,
 		diffCommentRangeActive,
@@ -1176,13 +1161,31 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		selectedPullRequest,
 		pullRequestStatus,
 		issuesStatus,
-		isActiveSurfaceLoading,
-		closeModal,
-		pullRequestStateModal,
-		mergeModal,
-		submitReviewModal,
-		loadingIndicator,
+	})
+	if (isInitialLoading) {
+		return {
+			isInitialLoading: true as const,
+			terminalTooSmall,
+			terminalWidth,
+			terminalHeight,
+			contentWidth,
+			detailPlaceholderContent,
+			loadingFrame,
+			footerProps,
+		}
+	}
+
+	const { headerRight, headerLeftWidth, homeCrumb, breadcrumbSeparatorText, headerRepoWidth } = computeHeaderDerivations({
+		username,
+		notice,
+		filterMode,
+		visibleFilterText,
+		filterPlaceholder,
 		retryProgress,
+		loadingIndicator: isActiveSurfaceLoading || closeModal.running || pullRequestStateModal.running || mergeModal.running || submitReviewModal.running ? loadingIndicator : null,
+		headerFooterWidth,
+		selectedRepository,
+		title: workspaceTabs.includes(activeTab) ? "HOME" : workspaceTabLabels[activeTab],
 	})
 	return {
 		isInitialLoading: false as const,
@@ -1193,6 +1196,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		headerFooterWidth,
 		headerRight,
 		showWorkspaceTabs,
+		activeTab,
 		workspaceTabSurfaces,
 		workspaceTabCounts,
 		activeWorkspaceSurface,
@@ -1204,7 +1208,16 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		dividerJunctionAt,
 		layout,
 		derivations,
-		headerProps: { selectedRepository, homeCrumb, breadcrumbSeparatorText, headerLeftWidth, headerRepoWidth, homeCrumbHovered, setHomeCrumbHovered, goUpWorkspaceScope },
+		headerProps: {
+			selectedRepository,
+			homeCrumb,
+			breadcrumbSeparatorText,
+			headerLeftWidth,
+			headerRepoWidth,
+			homeCrumbHovered,
+			setHomeCrumbHovered,
+			goUpWorkspaceScope,
+		},
 		contentProps: {
 			showScrollbars,
 			activeWorkspaceSurface,

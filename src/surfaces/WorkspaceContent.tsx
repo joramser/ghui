@@ -146,6 +146,7 @@ export const WorkspaceContent = (props: WorkspaceContentProps) => {
 			wideBodyHeight={layout.wideBodyHeight}
 			wideDetailHeaderHeight={derivations.wideDetailHeaderHeight}
 			wideDetailBodyScrollable={derivations.wideDetailBodyScrollable}
+			widePreviewChecks={derivations.widePreviewChecks}
 			wideDetailLines={layout.wideDetailLines}
 			fullscreenDetailHeaderHeight={derivations.fullscreenDetailHeaderHeight}
 			fullscreenDetailBodyScrollable={derivations.fullscreenDetailBodyScrollable}
@@ -157,7 +158,7 @@ export const WorkspaceContent = (props: WorkspaceContentProps) => {
 			narrowPullRequestListNeedsScroll={derivations.narrowPullRequestListNeedsScroll}
 			narrowDetailsPaneHeight={derivations.narrowDetailsPaneHeight}
 			narrowPreviewBodyHeight={derivations.narrowPreviewBodyHeight}
-			narrowPreviewBodyScrollable={derivations.narrowPreviewBodyScrollable}
+			narrowPreviewScrollable={derivations.narrowPreviewScrollable}
 			activeFilterLabel={props.pullRequestActiveFilterLabel}
 			detailJunctions={derivations.detailJunctions}
 			prListProps={derivations.prListProps}

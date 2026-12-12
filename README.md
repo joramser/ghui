@@ -150,9 +150,19 @@ scoped to the PR's head commit:
 
 - The runs list shows each workflow run with status, conclusion, duration, and age.
 - `enter` drills into a run to see its jobs and steps; failing steps are easy to spot.
-- `n` / `p` jump between failures, `enter` expands a step, `o` opens the run in your browser, `r` refreshes, and `esc` walks back out.
+- `n` / `p` jump between failures, `enter` expands a step, `o` opens the run in your browser, `r` refreshes, and `b` walks back out.
 
 Requires the GitHub CLI (`gh`) the same as the rest of ghui; nothing extra to configure.
+
+## Pull request inbox
+
+ghui opens on **My PRs**. Use `←` / `→` or `h` / `l` to switch tabs. Use `1` for My PRs or `2` for Assigned. Select **Assigned** to see requests for you. Direct assignments and personal review requests come first, followed by requests for your teams. Repository headings appear only in groups with multiple repositories. Use `[` and `]` to jump between groups.
+
+An ✉ beside a PR means another person left a conversation comment, a written review, or an inline comment. Your own comments and GitHub bots are excluded. A ? means the latest 100 comments or 100 reviews were inconclusive.
+
+In the PR list, press `g m` for your own PRs and `g i` to return to Assigned. Your PRs are grouped by local opening date, then by repository. **This week** covers two through seven days ago.
+
+Press `?` or `Ctrl+P` to search commands. Choose **Show REPOS** to browse repositories or **Open repository** to enter a name. The palette also contains the Review requested and Mentioned queues, theme settings, reviews, labels, draft status, merge options and closing a PR. Press `b` to leave a secondary view.
 
 ## Keybindings
 
@@ -160,15 +170,15 @@ Requires the GitHub CLI (`gh`) the same as the rest of ghui; nothing extra to co
 - `k` / `j`: move selection
 - `gg` / `G`: jump to first or last pull request
 - `ctrl-u` / `ctrl-d`: page up or down
-- `tab` / `shift-tab`: switch PR queue
+- `left` / `right` or `h` / `l`: cycle through tabs in list view
 - `ctrl-p` / `cmd-k`: open the command palette
 - `/`: filter
-- `enter`: expand details; normal PR actions still work while details are expanded
-- `esc`: return from expanded details, leave diff/comment mode, or close modal
+- `enter`: expand PR details or return to the split preview
+- `b`: go back from a view or menu, or clear an applied filter
+- `esc`: cancel or go back while entering text
 - `r`: refresh
 - `d`: view stacked diff for all changed files
 - `a`: view this PR's GitHub Actions runs (jobs, steps, and failing logs)
-- `shift-r`: review or approve the selected pull request
 - `up` / `down` / `pageup` / `pagedown`: move comment target while viewing a diff
 - `enter`: open a commented diff line, or start a comment on an uncommented line
 - `v`: start or clear a multi-line diff comment range
@@ -176,24 +186,15 @@ Requires the GitHub CLI (`gh`) the same as the rest of ghui; nothing extra to co
 - `f`: open the changed-files navigator while viewing a diff
 - `left` / `right`: choose the deleted or added side while in split diff comment mode
 - `[` / `]`: switch files while viewing or commenting on a diff
-- `s`: toggle draft or ready-for-review state
-- `m`: merge
-- `x`: close with confirmation
-- `t`: choose a fixed theme, including `System` to match your terminal colors; press `m` in the theme picker to follow the OS light/dark appearance with separate theme choices
-- `l`: manage labels
 - `o`: open PR in browser
 - `e`: open PR in your editor (configurable; see `editorCommand` / `repoPaths`)
 - `y`: copy PR metadata
 - `q`: quit
 
-Authored-only pull request views render compact one-line rows because the
-author identity is implied by the active view. Mixed-author views continue to
-show the author and branch metadata row.
-
 Review submission:
 
-- Press `shift-r` to open the review modal.
+- Press `Ctrl+P` and choose **Review pull request**.
 - Use `j` / `k` or `up` / `down` to choose Comment, Approve, or Request changes.
 - Press `enter` to move to the optional summary area.
 - Press `enter` again to submit, or `shift-enter` to insert a newline.
-- Press `esc` from the summary to return to action selection; press `esc` from action selection to cancel.
+- Press `esc` from the summary to return to action selection. Press `b` from action selection to cancel.

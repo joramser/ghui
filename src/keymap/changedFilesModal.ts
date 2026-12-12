@@ -14,6 +14,7 @@ export const changedFilesModalKeymap = ChangedFiles(
 	...selectionModalBindings<ChangedFilesModalCtx>({
 		id: "changed-files",
 		cancelTitle: "Close",
+		cancelKeys: ["escape"],
 		close: (s) => s.closeModal(),
 		confirm: {
 			title: "Jump to file",

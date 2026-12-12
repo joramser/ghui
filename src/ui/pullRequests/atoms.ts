@@ -15,11 +15,12 @@ import { activePullRequestViews, initialPullRequestView, type PullRequestView, v
 import { CacheService } from "../../services/CacheService.js"
 import { GitHubService } from "../../services/GitHubService.js"
 import { githubRuntime, pullRequestPageSize } from "../../services/runtime.js"
+import { pullRequestTab, workspaceTabs } from "../../workspaceSurfaces.js"
 import { effectiveFilterQueryAtom } from "../filter/atoms.js"
 import { filterByScore, pullRequestFilterScore } from "../filter/scoring.js"
 import { initialRetryProgress, RetryProgress } from "../FooterHints.js"
 import { selectedIndexAtom } from "../listSelection/atoms.js"
-import { groupBy } from "../pullRequests.js"
+import { groupBy, groupAuthored, groupAssignments } from "../pullRequests.js"
 
 const MAX_REPOSITORY_CACHE_ENTRIES = 8
 
@@ -57,34 +58,51 @@ export const queueSelectionAtom = Atom.make<Partial<Record<string, number>>>({})
 // === Data-fetching atoms ===
 //
 
+const loadPullRequestQueue = Effect.fnUntraced(function* (view: PullRequestView, foreground: boolean) {
+	const github = yield* GitHubService
+	const cacheService = yield* CacheService
+	const cacheKey = viewCacheKey(view)
+	devLog("pullRequestsAtom:start", { view, cacheKey })
+	const load = yield* loadItemQueue(view, queueLoadCacheAtom, {
+		keyOfView: viewCacheKey,
+		getAuthenticatedUser: github.getAuthenticatedUser(),
+		readCached: (viewer, queueView) => cacheService.readQueue(viewer, queueView),
+		writeCached: (viewer, queueLoad) => cacheService.writeQueue(viewer, queueLoad),
+		fetchFirstPage: (queueView) =>
+			Effect.gen(function* () {
+				const listInput = viewToListInput(queueView, null, Math.min(pullRequestPageSize, config.prFetchLimit))
+				devLog("pullRequestsAtom:fetch", { cacheKey, listInput, query: searchQualifier(listInput) })
+				const fetch = github.listPullRequestPage(listInput)
+				return yield* foreground ? retryItemQueueFirstPage(fetch, retryProgressAtom) : fetch
+			}),
+		freshLoad: (queueView, page, existing) => freshPullRequestLoad(queueView, page, existing, config.prFetchLimit),
+		trimCache: trimQueueLoadCache,
+	})
+	devLog("pullRequestsAtom:done", {
+		cacheKey,
+		loadView: load.view,
+		dataLen: load.data.length,
+		sampleAuthors: load.data.slice(0, 8).map((pr) => pr.author),
+	})
+	return load
+})
+
 export const pullRequestsAtom = githubRuntime.atom(
 	Effect.fnUntraced(function* (get) {
-		const view = get(activeViewAtom)
-		const github = yield* GitHubService
-		const cacheService = yield* CacheService
-		const cacheKey = viewCacheKey(view)
-		devLog("pullRequestsAtom:start", { view, cacheKey })
-		const load = yield* loadItemQueue(view, queueLoadCacheAtom, {
-			keyOfView: viewCacheKey,
-			getAuthenticatedUser: github.getAuthenticatedUser(),
-			readCached: (viewer, queueView) => cacheService.readQueue(viewer, queueView),
-			writeCached: (viewer, queueLoad) => cacheService.writeQueue(viewer, queueLoad),
-			fetchFirstPage: (queueView) =>
-				Effect.gen(function* () {
-					const listInput = viewToListInput(queueView, null, Math.min(pullRequestPageSize, config.prFetchLimit))
-					devLog("pullRequestsAtom:fetch", { cacheKey, listInput, query: searchQualifier(listInput) })
-					return yield* retryItemQueueFirstPage(github.listPullRequestPage(listInput), retryProgressAtom)
-				}),
-			freshLoad: (queueView, page, existing) => freshPullRequestLoad(queueView, page, existing, config.prFetchLimit),
-			trimCache: trimQueueLoadCache,
-		})
-		devLog("pullRequestsAtom:done", {
-			cacheKey,
-			loadView: load.view,
-			dataLen: load.data.length,
-			sampleAuthors: load.data.slice(0, 8).map((pr) => pr.author),
-		})
-		return load
+		return yield* loadPullRequestQueue(get(activeViewAtom), true)
+	}),
+)
+
+export const prefetchPullRequestTabsAtom = githubRuntime.atom(
+	Effect.fnUntraced(function* (get) {
+		const activeView = get(activeViewAtom)
+		const cache = yield* Atom.get(queueLoadCacheAtom)
+		const activeKey = viewCacheKey(activeView)
+		for (const view of activePullRequestViews(activeView)) {
+			const key = viewCacheKey(view)
+			if (key === activeKey || cache[key] || !workspaceTabs.includes(pullRequestTab(view))) continue
+			yield* loadPullRequestQueue(view, false).pipe(Effect.catch(() => Effect.void))
+		}
 	}),
 )
 
@@ -336,7 +354,15 @@ export const visibleRepoOrderAtom = Atom.make((get) => {
 		.map(([repo]) => repo)
 })
 
-export const visibleGroupsAtom = Atom.make((get) => groupBy(get(filteredPullRequestsAtom), (pullRequest) => pullRequest.repository, get(visibleRepoOrderAtom)))
+export const visibleGroupsAtom = Atom.make((get) => {
+	const view = get(activeViewAtom)
+	const items = get(filteredPullRequestsAtom)
+	if (view._tag === "Queue") {
+		if (view.mode === "authored") return groupAuthored(items)
+		if (view.mode === "assigned" || view.mode === "review") return groupAssignments(items)
+	}
+	return groupBy(items, (pr) => pr.repository, get(visibleRepoOrderAtom))
+})
 
 export const visiblePullRequestsAtom = Atom.make((get) => get(visibleGroupsAtom).flatMap(([, pullRequests]) => pullRequests))
 

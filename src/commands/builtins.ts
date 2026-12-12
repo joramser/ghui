@@ -84,7 +84,7 @@ const queueModeHandoffKey = (mode: PullRequestUserQueueMode) =>
 const queueViewCommands = pullRequestQueueModes.map((mode): CommandDefinition =>
 	defineCommand({
 		id: `view.${mode}`,
-		title: queueViewTitleFor(mode),
+		title: mode === "authored" ? "Show My PRs" : queueViewTitleFor(mode),
 		scope: "View",
 		subtitle: queueViewSubtitleAtom(mode),
 		keywords: [mode, "queue", "view"],
@@ -93,7 +93,7 @@ const queueViewCommands = pullRequestQueueModes.map((mode): CommandDefinition =>
 	}),
 )
 
-const workspaceSurfaceCommands = workspaceSurfaces.map((surface, index): CommandDefinition => {
+const workspaceSurfaceCommands = workspaceSurfaces.map((surface): CommandDefinition => {
 	const subtitleAtom = workspaceSurfaceSubtitleAtom(surface)
 	const disabledAtom = workspaceSurfaceAlreadyActiveReasonAtom(surface)
 	return defineCommand({
@@ -101,7 +101,7 @@ const workspaceSurfaceCommands = workspaceSurfaces.map((surface, index): Command
 		title: `Show ${workspaceSurfaceLabels[surface]}`,
 		scope: "View",
 		subtitle: subtitleAtom,
-		shortcut: `${index + 1}`,
+		when: Atom.make((get) => get(workspaceTabSurfacesAtom).includes(surface)),
 		keywords: [workspaceSurfaceLabels[surface], "workspace", "surface", "tab"],
 		disabledReason: disabledAtom,
 		run: switchWorkspaceSurfaceEffect(surface),
@@ -115,6 +115,7 @@ function switchWorkspaceSurfaceEffect(surface: WorkspaceSurface) {
 		const current = yield* Atom.get(workspaceSurfaceAtom)
 		if (current === surface) return
 		yield* Atom.set(workspaceSurfaceAtom, surface)
+		yield* Atom.set(runsFullViewAtom, false)
 		yield* Atom.set(detailFullViewAtom, false)
 		yield* Atom.set(diffFullViewAtom, false)
 		yield* Atom.set(commentsViewActiveAtom, false)
@@ -159,7 +160,7 @@ export const globalCommands: readonly CommandDefinition[] = [
 		title: "Clear filter",
 		scope: "Global",
 		subtitle: "Show every item in the current surface",
-		shortcut: "esc",
+		shortcut: "b",
 		disabledReason: filterClearDisabledReasonAtom,
 		run: Effect.gen(function* () {
 			yield* Atom.set(filterQueryAtom, "")
@@ -189,7 +190,7 @@ export const globalCommands: readonly CommandDefinition[] = [
 		title: "Close details view",
 		scope: "Pull request",
 		subtitle: "Return to the queue",
-		shortcut: "esc",
+		shortcut: "b",
 		disabledReason: detailCloseDisabledReasonAtom,
 		run: Effect.gen(function* () {
 			yield* Atom.set(detailFullViewAtom, false)
@@ -246,7 +247,7 @@ export const globalCommands: readonly CommandDefinition[] = [
 		title: "Close diff view",
 		scope: "Diff",
 		subtitle: "Return to the queue or detail view",
-		shortcut: "esc",
+		shortcut: "b",
 		disabledReason: diffCloseDisabledReasonAtom,
 		run: Effect.gen(function* () {
 			yield* Atom.set(diffFullViewAtom, false)
@@ -280,7 +281,7 @@ export const globalCommands: readonly CommandDefinition[] = [
 		title: "Close workflow runs",
 		scope: "Runs",
 		subtitle: "Return to the pull request",
-		shortcut: "esc",
+		shortcut: "b",
 		disabledReason: runsCloseDisabledReasonAtom,
 		run: Effect.gen(function* () {
 			yield* Atom.set(runsFullViewAtom, false)
@@ -317,7 +318,6 @@ export const globalCommands: readonly CommandDefinition[] = [
 		title: "Close pull request",
 		scope: "Pull request",
 		subtitle: selectedPullRequestLabelAtom,
-		shortcut: "x",
 		disabledReason: noOpenPullRequestReasonAtom,
 		run: Effect.gen(function* () {
 			const pr = yield* Atom.get(selectedPullRequestAtom)
@@ -368,7 +368,6 @@ export const globalCommands: readonly CommandDefinition[] = [
 		title: Atom.make((get) => (get(selectedPullRequestAtom)?.reviewStatus === "draft" ? "Mark ready for review" : "Convert to draft")),
 		scope: "Pull request",
 		subtitle: selectedPullRequestLabelAtom,
-		shortcut: "s",
 		disabledReason: noOpenPullRequestReasonAtom,
 		keywords: ["state", "ready"],
 		run: Effect.gen(function* () {
@@ -395,7 +394,6 @@ export const globalCommands: readonly CommandDefinition[] = [
 		title: "Review pull request",
 		scope: "Pull request",
 		subtitle: selectedPullRequestLabelAtom,
-		shortcut: "shift-r",
 		disabledReason: noOpenPullRequestReasonAtom,
 		keywords: ["review", "approve", "request changes", "comment"],
 		run: Effect.gen(function* () {
@@ -447,7 +445,6 @@ export const globalCommands: readonly CommandDefinition[] = [
 		title: "Manage labels",
 		scope: "Labels",
 		subtitle: selectedItemLabelAtom,
-		shortcut: "l",
 		disabledReason: noSelectedItemReasonAtom,
 		run: Effect.gen(function* () {
 			const subject = yield* Atom.get(selectedCommentSubjectAtom)
@@ -599,7 +596,6 @@ export const globalCommands: readonly CommandDefinition[] = [
 		title: "Merge pull request",
 		scope: "Pull request",
 		subtitle: selectedPullRequestLabelAtom,
-		shortcut: "m",
 		disabledReason: noPullRequestReasonAtom,
 		keywords: ["auto merge", "squash"],
 		run: Effect.sync(() => invokeHandoff("openMergeModal")),
@@ -611,7 +607,6 @@ export const globalCommands: readonly CommandDefinition[] = [
 		title: "Choose theme",
 		scope: "Global",
 		subtitle: "Preview and persist a terminal color theme",
-		shortcut: "t",
 		keywords: ["colors", "appearance"],
 		run: Effect.sync(() => invokeHandoff("openThemeModal")),
 	}),

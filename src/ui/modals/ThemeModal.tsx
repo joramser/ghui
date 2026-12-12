@@ -63,7 +63,7 @@ export const ThemeModal = ({
 						{ key: "m", label: state.mode === "fixed" ? "follow system" : "fixed" },
 						{ key: "tab", label: `${nextToneLabel} mode` },
 						{ key: "enter", label: "save" },
-						{ key: "esc", label: "cancel" },
+						{ key: state.filterMode ? "esc" : "b", label: "cancel" },
 					]}
 				/>
 			}

@@ -1,4 +1,4 @@
-import { RegistryContext, useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
+import { RegistryContext, useAtom, useAtomMount, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import type { ScrollBoxRenderable } from "@opentui/core"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { Cause } from "effect"
@@ -24,6 +24,7 @@ import {
 	hasMorePullRequestsAtom,
 	loadMoreRowSelectedAtom,
 	loadedPullRequestCountAtom,
+	prefetchPullRequestTabsAtom,
 	pullRequestOverridesAtom,
 	pullRequestLoadMoreSlotAvailableAtom,
 	pullRequestsAtom,
@@ -38,9 +39,10 @@ import {
 import { buildPullRequestListRows, pullRequestListRowIndex, type PullRequestGroups, type PullRequestListRow } from "../../ui/PullRequestList.js"
 import { useScrollFollowSelected } from "../../ui/useScrollFollowSelected.js"
 import { useScrollPersistence } from "../../ui/useScrollPersistence.js"
+import type { WorkspaceTabCounts } from "../../ui/WorkspaceTabs.js"
+import { pullRequestTab, workspaceTabs } from "../../workspaceSurfaces.js"
 import { AUTO_REFRESH_JITTER_MS, FOCUS_RETURN_REFRESH_MIN_MS, FOCUSED_IDLE_REFRESH_MS } from "../../workspace/placeholders.js"
 import { selectedRepositoryAtom } from "../../workspace/atoms.js"
-import type { WorkspaceSurface } from "../../workspaceSurfaces.js"
 
 type SetState<T> = (next: T | ((prev: T) => T)) => void
 
@@ -60,10 +62,7 @@ export interface UsePullRequestSurfaceInput {
 	readonly setSelectedIndex: SetState<number>
 	readonly setQueueSelection: SetState<Partial<Record<string, number>>>
 	readonly visibleFilterText: string
-	readonly activeWorkspaceSurface: WorkspaceSurface
-	readonly detailFullView: boolean
-	readonly diffFullView: boolean
-	readonly commentsViewActive: boolean
+	readonly listVisible: boolean
 	readonly flashNotice: (message: string) => void
 	readonly prListScrollRef: MutableRefObject<ScrollBoxRenderable | null>
 	readonly prListScrollPersistedRef: MutableRefObject<number>
@@ -84,8 +83,8 @@ export interface PullRequestSurfaceShell {
 	readonly currentQueueCacheKey: string
 	readonly pullRequestLoad: PullRequestLoad | null
 	readonly setQueueLoadCache: SetState<Partial<Record<string, PullRequestLoad>>>
-	readonly hasMorePullRequests: boolean
 	readonly loadedPullRequestCount: number
+	readonly workspaceTabCounts: WorkspaceTabCounts
 	readonly loadMoreRowSelected: boolean
 	readonly loadMoreSlotAvailable: boolean
 	// PR list + selection
@@ -144,10 +143,7 @@ export const usePullRequestSurface = (input: UsePullRequestSurfaceInput): PullRe
 		setSelectedIndex,
 		setQueueSelection,
 		visibleFilterText,
-		activeWorkspaceSurface,
-		detailFullView,
-		diffFullView,
-		commentsViewActive,
+		listVisible,
 		flashNotice,
 		prListScrollRef,
 		prListScrollPersistedRef,
@@ -165,6 +161,7 @@ export const usePullRequestSurface = (input: UsePullRequestSurfaceInput): PullRe
 	// request and start the new query while keyed queue data remains cached.
 	const [activeView, setActiveView] = useAtom(activeViewAtom)
 	const pullRequestResult = useAtomValue(pullRequestsAtom)
+	useAtomMount(prefetchPullRequestTabsAtom)
 	const refreshCurrentPullRequestsAtom = useAtomRefresh(pullRequestsAtom)
 	const refreshPullRequestsAtom = useCallback(() => {
 		if (registry.get(pullRequestsAtom).waiting) return
@@ -187,7 +184,7 @@ export const usePullRequestSurface = (input: UsePullRequestSurfaceInput): PullRe
 	const selectedRepository = useAtomValue(selectedRepositoryAtom)
 	const pullRequestAuthorFilterActive = selectedRepository !== null && activeView._tag === "Queue" && activeView.mode === "authored"
 	const pullRequestActiveFilterLabel = pullRequestAuthorFilterActive ? "author:@me" : null
-	const compactPullRequestRows = activeView._tag === "Queue" && activeView.mode === "authored"
+	const compactPullRequestRows = activeView._tag === "Queue" && activeView.mode !== "mentioned"
 	const pullRequestError = AsyncResult.isFailure(pullRequestResult) ? errorMessage(Cause.squash(pullRequestResult.cause)) : null
 
 	const visibleGroups = useAtomValue(visibleGroupsAtom)
@@ -198,6 +195,20 @@ export const usePullRequestSurface = (input: UsePullRequestSurfaceInput): PullRe
 	const currentQueueCacheKey = viewCacheKey(activeView)
 	const loadedPullRequestCount = useAtomValue(loadedPullRequestCountAtom)
 	const hasMorePullRequests = useAtomValue(hasMorePullRequestsAtom)
+	const workspaceTabCounts: WorkspaceTabCounts = {}
+	for (const view of activeViews) {
+		const tab = pullRequestTab(view)
+		if (!workspaceTabs.includes(tab)) continue
+		const key = viewCacheKey(view)
+		const active = key === currentQueueCacheKey
+		const load = active ? pullRequestLoad : queueLoadCache[key]
+		if (!load) {
+			workspaceTabCounts[tab] = "–"
+			continue
+		}
+		const count = active ? visiblePullRequests.length : load.data.length
+		workspaceTabCounts[tab] = load.hasNextPage ? `${count}+` : count
+	}
 	const loadMoreRowSelected = useAtomValue(loadMoreRowSelectedAtom)
 	const loadMoreSlotAvailable = useAtomValue(pullRequestLoadMoreSlotAvailableAtom)
 	const groupStarts = useAtomValue(groupStartsAtom)
@@ -239,6 +250,8 @@ export const usePullRequestSurface = (input: UsePullRequestSurfaceInput): PullRe
 		() =>
 			buildPullRequestListRows({
 				groups: visibleGroups,
+				showTitle: false,
+				showRepositoryGroups: selectedRepository === null || compactPullRequestRows,
 				status: pullRequestStatus,
 				error: pullRequestError,
 				filterText: visibleFilterText,
@@ -247,7 +260,17 @@ export const usePullRequestSurface = (input: UsePullRequestSurfaceInput): PullRe
 				isLoadingMore: isLoadingMorePullRequests,
 				compact: compactPullRequestRows,
 			}),
-		[visibleGroups, pullRequestStatus, pullRequestError, visibleFilterText, loadedPullRequestCount, loadMoreSlotAvailable, isLoadingMorePullRequests, compactPullRequestRows],
+		[
+			selectedRepository,
+			visibleGroups,
+			pullRequestStatus,
+			pullRequestError,
+			visibleFilterText,
+			loadedPullRequestCount,
+			loadMoreSlotAvailable,
+			isLoadingMorePullRequests,
+			compactPullRequestRows,
+		],
 	)
 	const selectedPullRequestRowIndex = pullRequestListRowIndex(pullRequestListRows, selectedPullRequest?.url ?? null, loadMoreRowSelected)
 
@@ -310,8 +333,9 @@ export const usePullRequestSurface = (input: UsePullRequestSurfaceInput): PullRe
 		refreshPullRequestsAtom,
 	})
 
-	useScrollFollowSelected(prListScrollRef, selectedPullRequestRowIndex)
-	useScrollPersistence(prListScrollRef, prListScrollPersistedRef, activeWorkspaceSurface === "pullRequests" && !detailFullView && !diffFullView && !commentsViewActive)
+	useScrollPersistence(prListScrollRef, prListScrollPersistedRef, listVisible)
+	// Follow the selection again after a full-screen view unmounts the list.
+	useScrollFollowSelected(prListScrollRef, listVisible ? selectedPullRequestRowIndex : null)
 
 	const selectPullRequestByUrl = (url: string) => {
 		const index = visiblePullRequests.findIndex((pullRequest) => pullRequest.url === url)
@@ -341,8 +365,8 @@ export const usePullRequestSurface = (input: UsePullRequestSurfaceInput): PullRe
 		currentQueueCacheKey,
 		pullRequestLoad,
 		setQueueLoadCache,
-		hasMorePullRequests,
 		loadedPullRequestCount,
+		workspaceTabCounts,
 		loadMoreRowSelected,
 		loadMoreSlotAvailable,
 		pullRequests,

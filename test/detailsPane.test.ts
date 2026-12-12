@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import type { PullRequestComment, PullRequestItem } from "../src/domain.ts"
-import { bodyPreview, getDetailHeaderHeight, getDetailJunctionRows, getScrollableDetailBodyHeight, truncateConversationPath } from "../src/ui/DetailsPane.tsx"
+import type { CheckItem, PullRequestComment, PullRequestItem } from "../src/domain.ts"
+import { bodyPreview, getDetailHeaderHeight, getDetailJunctionRows, getPreviewChecks, getScrollableDetailBodyHeight, truncateConversationPath } from "../src/ui/DetailsPane.tsx"
 import { diffStatText } from "../src/ui/diff.ts"
 
 const pullRequest = (body: string): PullRequestItem => ({
@@ -123,4 +123,16 @@ describe("detail pane junction rows", () => {
 		expect(getDetailHeaderHeight(pr, 60, true, comments, "ready")).toBe(baseHeaderHeight)
 		expect(getScrollableDetailBodyHeight(pr, 58)).toBe(baseBodyHeight)
 	})
+})
+
+test("preview checks prioritize failures before applying the cap and available height", () => {
+	const passing: CheckItem[] = Array.from({ length: 10 }, (_, index) => ({ name: `pass-${index}`, status: "completed", conclusion: "success" }))
+	const failing: CheckItem[] = ["failed-a", "failed-b", "failed-c"].map((name) => ({ name, status: "completed", conclusion: "failure" }))
+	const pr = { ...pullRequest("Description"), checks: [...passing, ...failing] }
+	const tall = getPreviewChecks(pr, 20)
+	expect(tall?.checks.map((check) => check.name)).toEqual(["failed-a", "failed-b", "failed-c", "pass-0", "pass-1", "pass-2", "pass-3", "pass-4"])
+	expect(tall?.totalChecks).toBe(13)
+	const short = getPreviewChecks(pr, 3)
+	expect(short?.checks.map((check) => check.name)).toEqual(["failed-a", "failed-b"])
+	expect(short?.height).toBe(2)
 })

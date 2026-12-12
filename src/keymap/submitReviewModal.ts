@@ -1,4 +1,5 @@
 import { context } from "@ghui/keymap"
+import { backKeys } from "./helpers.js"
 
 export interface SubmitReviewModalCtx {
 	readonly summaryFocused: boolean
@@ -26,7 +27,8 @@ export interface SubmitReviewModalCtx {
 const SubmitReview = context<SubmitReviewModalCtx>()
 
 export const submitReviewModalKeymap = SubmitReview(
-	{ id: "submit-review.escape", title: "Back / cancel", keys: ["escape"], run: (s) => s.handleEscape() },
+	{ id: "submit-review.cancel", title: "Cancel", keys: [...backKeys], when: (s) => !s.summaryFocused, run: (s) => s.handleEscape() },
+	{ id: "submit-review.back-to-actions", title: "Back to actions", keys: ["escape"], when: (s) => s.summaryFocused, run: (s) => s.handleEscape() },
 	{ id: "submit-review.focus-summary", title: "Edit summary", keys: ["return"], when: (s) => !s.summaryFocused, run: (s) => s.focusSummary() },
 	{ id: "submit-review.submit", title: "Submit", keys: ["return"], when: (s) => s.summaryFocused, run: (s) => s.submit() },
 	{ id: "submit-review.newline", title: "Insert newline", keys: ["shift+return"], when: (s) => s.summaryFocused, run: (s) => s.insertNewline() },

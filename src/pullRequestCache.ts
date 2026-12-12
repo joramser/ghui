@@ -1,6 +1,6 @@
 import type { PullRequestItem } from "./domain.js"
 import type { ItemPage } from "./item.js"
-import { freshItemLoad, nextItemLoadAfterPage } from "./item/load.js"
+import { appendItemPage, freshItemLoad, nextItemLoadAfterPage } from "./item/load.js"
 import type { PullRequestLoad } from "./pullRequestLoad.js"
 import type { PullRequestView } from "./pullRequestViews.js"
 
@@ -41,7 +41,21 @@ export const freshPullRequestLoad = (
 	prFetchLimit: number,
 	fetchedAt: Date = new Date(),
 ): PullRequestLoad => {
-	return freshItemLoad(view, page, (items) => mergeCachedDetails(items, existing?.data), prFetchLimit, fetchedAt)
+	// Direct and team searches can overlap on the very first page. Keep the
+	// first (direct) result using the same URL identity as subsequent pages.
+	return freshItemLoad(
+		view,
+		page,
+		(items) =>
+			appendItemPage<PullRequestItem>(
+				[],
+				items,
+				(pr) => pr.url,
+				(incoming) => mergeCachedDetails(incoming, existing?.data),
+			),
+		prFetchLimit,
+		fetchedAt,
+	)
 }
 
 export const nextLoadAfterPage = (current: PullRequestLoad, page: ItemPage<PullRequestItem>, prFetchLimit: number, fetchedAt: Date = new Date()): PullRequestLoad => {

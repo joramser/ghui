@@ -81,13 +81,9 @@ const setupApp = async (cols = 100, rows = 20) => {
 	return setup
 }
 
-const detailPaneNumber = (frame: string) => {
-	for (const line of frame.split("\n")) {
-		const trimmed = line.trim()
-		const match = trimmed.match(/[│├┤]\s+#(\d{4,})\b/) ?? trimmed.match(/^#(\d{4,})\b/)
-		if (match) return Number.parseInt(match[1]!, 10)
-	}
-	return null
+const selectedNumber = (frame: string) => {
+	const match = frame.match(/^\s*▸[^#\n]*#(\d+)/m)
+	return match ? Number(match[1]) : null
 }
 
 const leftPaneNumbers = (frame: string) => {
@@ -124,47 +120,214 @@ const press = async (
 	for (let i = 0; i < settleFrames; i++) await stepFrame(renderOnce)
 }
 
-// Mock allocates PRs as `index` ranging 0..N-1 where:
-//   repository = `mock-org/repo-${index % repoCount}`
-//   number     = 1000 + index
-// The UI groups by repo then flattens. So flat-visible index `i` (0..N-1) maps to:
-//   group       = Math.floor(i / prsPerRepo)
-//   localOffset = i % prsPerRepo
-//   underlying mock-index = group + localOffset * repoCount
-//   number      = 1000 + (group + localOffset * repoCount)
-const PRS_PER_REPO = 20
-const REPO_COUNT = 4
-const numberFromIndex = (flatIndex: number) => {
-	const group = Math.floor(flatIndex / PRS_PER_REPO)
-	const local = flatIndex % PRS_PER_REPO
-	return 1000 + group + local * REPO_COUNT
-}
+// Mock PRs rotate through four repositories. Days 8–79 give 18 per repository.
+const firstWeek = [1000, 1001, 1002, 1006, 1003, 1007, 1004, 1005]
+const numberFromIndex = (index: number) => firstWeek[index] ?? 1008 + Math.floor((index - 8) / 18) + ((index - 8) % 18) * 4
 
 describe("PR list scrolling", () => {
-	test("workspace tabs switch between pull requests and issues", async () => {
-		const { mockInput, renderOnce, captureCharFrame, renderer } = await setupApp(100, 20)
-
-		// Home now lists "issues authored by me" instead of returning empty when no repo is selected.
-		expect(captureCharFrame()).toContain("REPOS 4 │ PULL REQUESTS 80 │ ISSUES")
-		expect(captureCharFrame()).not.toContain("PULL REQUESTS    ISSUES")
-		await press(mockInput, renderOnce, { kind: "key", name: "3" }, 2)
-		expect(captureCharFrame()).toContain("ISSUES")
-		expect(captureCharFrame()).not.toContain("1/2 surface")
-		expect(captureCharFrame()).not.toContain("tab surface")
-
-		await press(mockInput, renderOnce, { kind: "key", name: "2" }, 2)
-		expect(captureCharFrame()).toContain("REPOS 4 │ PULL REQUESTS 80")
+	test("opens on my PRs with human feedback and no Issues tab", async () => {
+		const { captureCharFrame, renderer, renderOnce } = await setupApp(100, 20)
+		const tabsWithCounts = "MY PRs 80 │ ASSIGNED 80 │"
+		expect(await settle(renderOnce, () => captureCharFrame().includes(tabsWithCounts)), captureCharFrame()).toBe(true)
+		const frame = captureCharFrame()
+		expect(frame).not.toContain("ISSUES")
+		const list = frame
+			.split("\n")
+			.slice(4)
+			.map((line) => line.split("│")[0]!)
+		expect(list[0]).toContain("Today")
+		expect(list[1]).toContain("#1000")
+		expect(list[1]).not.toContain("repo-0")
+		expect(list[2]).toContain("Yesterday")
+		expect(frame).toContain("✉")
+		expect(frame).toContain("Assigned to @")
+		expect(frame).not.toContain("REPOS")
 		renderer.destroy()
 	})
 
-	test("initial selection points at first PR", async () => {
-		const { captureCharFrame, renderer } = await setupApp(100, 20)
-		expect(detailPaneNumber(captureCharFrame())).toBe(numberFromIndex(0))
+	test("number keys, arrows, and h/l switch between My PRs and Assigned", async () => {
+		const { captureCharFrame, renderer, mockInput, renderOnce } = await setupApp(100, 20)
+		const { mockUsername } = await import("../src/services/runtime.js")
+		for (const [name, assigned] of [
+			["2", true],
+			["1", false],
+			["right", true],
+			["left", false],
+			["l", true],
+			["h", false],
+		] as const) {
+			await press(mockInput, renderOnce, name === "left" || name === "right" ? { kind: "arrow", dir: name } : { kind: "key", name })
+			expect(await settle(renderOnce, () => captureCharFrame().includes(assigned ? "◆ Direct" : "Yesterday")), captureCharFrame()).toBe(true)
+			const frame = captureCharFrame()
+			expect(frame).toContain("MY PRs 80 │ ASSIGNED 80 │")
+			const prRow = leftPaneRowOf(frame, 1000)
+			expect(prRow, frame).not.toBeNull()
+			const titleRow = frame.split("\n")[prRow!]!.split("│")[0]!
+			expect(titleRow.includes(` @${mockUsername} `), frame).toBe(assigned)
+			if (assigned) expect(leftPaneRowOf(frame, 1004), frame).toBe(prRow! + 1)
+		}
+		await act(async () => {
+			mockInput.pressTab()
+		})
+		await stepFrame(renderOnce)
+		expect(captureCharFrame()).toContain("Yesterday")
+		renderer.destroy()
+	})
+	test("switching tabs repeatedly never leaves rows from the other queue", async () => {
+		const { captureCharFrame, renderer, mockInput, renderOnce } = await setupApp(120, 32)
+		for (let cycle = 0; cycle < 10; cycle++) {
+			for (const assigned of [true, false]) {
+				await press(mockInput, renderOnce, { kind: "arrow", dir: assigned ? "right" : "left" })
+				expect(await settle(renderOnce, () => captureCharFrame().includes(assigned ? "◆ Direct" : "Yesterday")), captureCharFrame()).toBe(true)
+				const frame = captureCharFrame()
+				const numbers = leftPaneNumbers(frame)
+				expect(numbers, frame).toEqual([...new Set(numbers)])
+				expect(numbers[0], frame).toBe(1000)
+			}
+		}
+		renderer.destroy()
+	})
+	test("comments open with the latest discussion first and keep replies together", async () => {
+		const { captureCharFrame, renderer, mockInput, renderOnce } = await setupApp(120, 32)
+		await press(mockInput, renderOnce, { kind: "key", name: "c" })
+		expect(await settle(renderOnce, () => captureCharFrame().includes("Top-level discussion"))).toBe(true)
+		const frame = captureCharFrame()
+		expect(frame.indexOf("Inline review comment"), frame).toBeGreaterThan(-1)
+		expect(frame.indexOf("Threaded reply"), frame).toBeGreaterThan(frame.indexOf("Inline review comment"))
+		expect(frame.indexOf("Top-level discussion"), frame).toBeGreaterThan(frame.indexOf("Threaded reply"))
+		renderer.destroy()
+	})
+	test("g m opens authored days and g i returns to assignments", async () => {
+		const { captureCharFrame, renderer, mockInput, renderOnce } = await setupApp(100, 20)
+		for (const name of ["g", "m"]) await press(mockInput, renderOnce, { kind: "key", name })
+		expect(await settle(renderOnce, () => captureCharFrame().includes("Yesterday")), captureCharFrame()).toBe(true)
+		expect(captureCharFrame()).toContain("Today")
+		expect(captureCharFrame()).toContain("This week")
+		for (const name of ["g", "i"]) await press(mockInput, renderOnce, { kind: "key", name })
+		expect(await settle(renderOnce, () => captureCharFrame().includes("Direct")), captureCharFrame()).toBe(true)
+		renderer.destroy()
+	})
+
+	test("home header stays clear of repository names when selection changes", async () => {
+		const { captureCharFrame, renderer, mockInput, renderOnce } = await setupApp(100, 20)
+		const header = () => captureCharFrame().split("\n")[0]
+		expect(header()).not.toContain("mock-org/")
+		await press(mockInput, renderOnce, { kind: "key", name: "j" })
+		expect(header()).not.toContain("mock-org/")
+		await press(mockInput, renderOnce, { kind: "key", name: "3" })
+		expect(header()).not.toContain("mock-org/")
+		await press(mockInput, renderOnce, { kind: "key", name: "1" })
+		expect(header()).not.toContain("mock-org/")
+		renderer.destroy()
+	})
+	test("secondary views are palette-only and b returns to the inbox", async () => {
+		const { captureCharFrame, renderer, mockInput, renderOnce } = await setupApp(110, 24)
+		for (const name of ["m", "s", "t", "x", "3"]) await press(mockInput, renderOnce, { kind: "key", name })
+		expect(selectedNumber(captureCharFrame()), captureCharFrame()).toBe(1000)
+		for (const [query, title] of [
+			["show repos", "REPOS"],
+			["show mentioned", "MENTIONED"],
+			["show review requested", "REVIEW REQUESTED"],
+			["choose theme", "Themes"],
+			["merge pull request", "Merge"],
+		] as const) {
+			await act(async () => {
+				mockInput.pressKey("p", { ctrl: true })
+			})
+			expect(await settle(renderOnce, () => captureCharFrame().includes("Commands")), query + captureCharFrame()).toBe(true)
+			for (const name of query) await press(mockInput, renderOnce, { kind: "key", name }, 1)
+			await press(mockInput, renderOnce, { kind: "enter" }, 4)
+			expect(await settle(renderOnce, () => captureCharFrame().includes(title)), captureCharFrame()).toBe(true)
+			await press(mockInput, renderOnce, { kind: "key", name: "b" }, 4)
+			expect(
+				await settle(renderOnce, () => !captureCharFrame().includes(title) && captureCharFrame().includes("MY PRs 80") && selectedNumber(captureCharFrame()) === 1000),
+				captureCharFrame(),
+			).toBe(true)
+		}
+		renderer.destroy()
+	})
+	test("narrow list returns to the selected PR after opening details, comments and checks", async () => {
+		const { captureCharFrame, renderer, mockInput, renderOnce } = await setupApp(72, 20)
+		await press(mockInput, renderOnce, { kind: "key", name: "G", shift: true }, 4)
+		const selected = selectedNumber(captureCharFrame())
+		expect(selected).toBe(numberFromIndex(79))
+		for (const [name, title] of [
+			["enter", "Review requested from"],
+			["c", "Top-level discussion"],
+			["a", "runs for"],
+		] as const) {
+			await press(mockInput, renderOnce, name === "enter" ? { kind: "enter" } : { kind: "key", name })
+			expect(await settle(renderOnce, () => captureCharFrame().includes(title)), captureCharFrame()).toBe(true)
+			await press(mockInput, renderOnce, { kind: "key", name: "b" }, 4)
+			expect(await settle(renderOnce, () => selectedNumber(captureCharFrame()) === selected), captureCharFrame()).toBe(true)
+		}
+		renderer.destroy()
+	})
+	test("shortcuts stay on the last row while filtering and refreshing a stacked preview", async () => {
+		const { captureCharFrame, renderer, mockInput, renderOnce } = await setupApp(60, 16)
+		const footer = () => captureCharFrame().split("\n")[15]!
+		expect(footer(), captureCharFrame()).toContain("? help")
+		expect(captureCharFrame(), captureCharFrame()).toContain("Assigned to @")
+		await press(mockInput, renderOnce, { kind: "key", name: "/" })
+		expect(captureCharFrame().split("\n")[0]).toContain("filter pull requests")
+		expect(captureCharFrame().split("\n")[14]).toBe("─".repeat(60))
+		expect(footer()).toContain("enter apply filter")
+		expect(footer()).toContain("esc cancel")
+		for (const name of ["b", "h", "l"]) await press(mockInput, renderOnce, { kind: "key", name })
+		expect(captureCharFrame().split("\n")[0]).toContain("bhl")
+		await press(mockInput, renderOnce, { kind: "escape" })
+		expect(await settle(renderOnce, () => footer().includes("enter view")), captureCharFrame()).toBe(true)
+		await press(mockInput, renderOnce, { kind: "key", name: "r" })
+		expect(footer()).toContain("enter view")
+		expect(footer()).toContain("? help")
+		renderer.destroy()
+	})
+
+	test("the side preview keeps the footer divider connected while filtering", async () => {
+		const { captureCharFrame, renderer, mockInput, renderOnce } = await setupApp(100, 16)
+		await press(mockInput, renderOnce, { kind: "key", name: "/" })
+		const lines = captureCharFrame().split("\n")
+		expect(lines[14], captureCharFrame()).toContain("─┴─")
+		expect(lines[15], captureCharFrame()).toContain("enter apply filter  esc cancel")
+		renderer.destroy()
+	})
+	test("the side preview follows the selected PR", async () => {
+		const { captureCharFrame, renderer, mockInput, renderOnce } = await setupApp(100, 20)
+		const preview = () =>
+			captureCharFrame()
+				.split("\n")
+				.map((line) => line.split("│")[1])
+				.join("\n")
+		expect(selectedNumber(captureCharFrame())).toBe(numberFromIndex(0))
+		expect(preview(), captureCharFrame()).toContain("#1000")
+		await press(mockInput, renderOnce, { kind: "key", name: "j" })
+		expect(preview(), captureCharFrame()).toContain("#1001")
+		renderer.destroy()
+	})
+
+	test("the side preview keeps checks pinned while scrolling the description", async () => {
+		const { captureCharFrame, renderer, mockInput, renderOnce } = await setupApp(100, 20)
+		const preview = () =>
+			captureCharFrame()
+				.split("\n")
+				.map((line) => line.split("│")[1] ?? "")
+				.join("\n")
+		expect(await settle(renderOnce, () => preview().includes("Align Anthropic") && preview().includes("Checks")), captureCharFrame()).toBe(true)
+		const beforeScroll = preview().split("\n")
+		const checksRow = beforeScroll.findIndex((line) => line.trimStart().startsWith("Checks"))
+		expect(beforeScroll[checksRow + 1], captureCharFrame()).toContain("✗ check-7")
+		expect(beforeScroll[17], captureCharFrame()).toContain("check-6")
+		await press(mockInput, renderOnce, { kind: "key", name: "END" })
+		const afterScroll = preview().split("\n")
+		expect(afterScroll.slice(checksRow)).toEqual(beforeScroll.slice(checksRow))
+		expect(afterScroll.slice(0, checksRow)).not.toEqual(beforeScroll.slice(0, checksRow))
 		renderer.destroy()
 	})
 
 	test("details show comments summary in header without inlining comment bodies", async () => {
-		const { captureCharFrame, renderOnce, renderer } = await setupApp(120, 24)
+		const { captureCharFrame, renderOnce, renderer, mockInput } = await setupApp(120, 24)
+		await press(mockInput, renderOnce, { kind: "enter" })
+		expect(captureCharFrame()).toContain("Assigned to @")
 		const loaded = await settle(renderOnce, () => captureCharFrame().includes("provider-supported") && captureCharFrame().includes("comments"))
 		expect(loaded).toBe(true)
 		const frame = captureCharFrame()
@@ -174,12 +337,40 @@ describe("PR list scrolling", () => {
 		renderer.destroy()
 	})
 
+	test("Comments and Checks keep the expanded PR header", async () => {
+		const { captureCharFrame, renderOnce, renderer, mockInput } = await setupApp(120, 26)
+		const prHeader = () => {
+			const rows = captureCharFrame().split("\n").slice(2)
+			return rows.slice(0, rows.findIndex((row) => row.startsWith("────")) + 1)
+		}
+
+		await press(mockInput, renderOnce, { kind: "enter" })
+		expect(await settle(renderOnce, () => prHeader().some((row) => row.includes("3 comments")) && captureCharFrame().includes("provider-supported"))).toBe(true)
+		const detailsHeader = prHeader()
+		expect(detailsHeader.join("\n")).toContain("Assigned to @")
+
+		await press(mockInput, renderOnce, { kind: "key", name: "c" })
+		expect(await settle(renderOnce, () => captureCharFrame().includes("Top-level discussion"))).toBe(true)
+		expect(prHeader()).toEqual(detailsHeader)
+
+		await press(mockInput, renderOnce, { kind: "key", name: "b" })
+		await press(mockInput, renderOnce, { kind: "key", name: "a" })
+		expect(await settle(renderOnce, () => captureCharFrame().includes("Workflow runs for"))).toBe(true)
+		expect(prHeader()).toEqual(detailsHeader)
+
+		expect(await settle(renderOnce, () => captureCharFrame().includes("CI "))).toBe(true)
+		await press(mockInput, renderOnce, { kind: "enter" })
+		expect(await settle(renderOnce, () => /pull_request →|push →/.test(captureCharFrame()))).toBe(true)
+		expect(prHeader()).toEqual(detailsHeader)
+		renderer.destroy()
+	})
+
 	test("diff arrows preserve left/right side preference across minimized context rows", async () => {
 		const { captureCharFrame, mockInput, renderOnce, renderer } = await setupApp(120, 24)
 		await press(mockInput, renderOnce, { kind: "key", name: "d" }, 4)
 		const loaded = await settle(renderOnce, () => captureCharFrame().includes("src/mockDiff.ts"))
 		expect(loaded).toBe(true)
-		expect(captureCharFrame()).not.toContain("PULL REQUESTS")
+		expect(captureCharFrame()).not.toContain("MY PRs")
 		expect(captureCharFrame()).not.toContain("ISSUES")
 		expect(captureCharFrame()).not.toContain("1/2 surface")
 
@@ -193,6 +384,8 @@ describe("PR list scrolling", () => {
 
 		await press(mockInput, renderOnce, { kind: "arrow", dir: "right" })
 		expect(captureCharFrame()).toContain("→ +4")
+		await press(mockInput, renderOnce, { kind: "key", name: "B", shift: true })
+		expect(captureCharFrame()).toContain("MY PRs")
 		renderer.destroy()
 	})
 
@@ -201,24 +394,24 @@ describe("PR list scrolling", () => {
 		const trail: number[] = []
 		for (let i = 0; i < 6; i++) {
 			await press(mockInput, renderOnce, { kind: "arrow", dir: "down" })
-			trail.push(detailPaneNumber(captureCharFrame())!)
+			trail.push(selectedNumber(captureCharFrame())!)
 		}
 		expect(trail).toEqual([numberFromIndex(1), numberFromIndex(2), numberFromIndex(3), numberFromIndex(4), numberFromIndex(5), numberFromIndex(6)])
 		for (let i = 0; i < 3; i++) {
 			await press(mockInput, renderOnce, { kind: "arrow", dir: "up" })
 		}
-		expect(detailPaneNumber(captureCharFrame())).toBe(numberFromIndex(3))
+		expect(selectedNumber(captureCharFrame())).toBe(numberFromIndex(3))
 		renderer.destroy()
 	})
 
 	test("each j/k moves selection by exactly one", async () => {
 		const { mockInput, renderOnce, captureCharFrame, renderer } = await setupApp(100, 20)
 		await press(mockInput, renderOnce, { kind: "key", name: "j" })
-		expect(detailPaneNumber(captureCharFrame())).toBe(numberFromIndex(1))
+		expect(selectedNumber(captureCharFrame())).toBe(numberFromIndex(1))
 		await press(mockInput, renderOnce, { kind: "key", name: "j" })
-		expect(detailPaneNumber(captureCharFrame())).toBe(numberFromIndex(2))
+		expect(selectedNumber(captureCharFrame())).toBe(numberFromIndex(2))
 		await press(mockInput, renderOnce, { kind: "key", name: "k" })
-		expect(detailPaneNumber(captureCharFrame())).toBe(numberFromIndex(1))
+		expect(selectedNumber(captureCharFrame())).toBe(numberFromIndex(1))
 		renderer.destroy()
 	})
 
@@ -227,7 +420,7 @@ describe("PR list scrolling", () => {
 		for (let i = 0; i < 30; i++) {
 			await press(mockInput, renderOnce, { kind: "arrow", dir: "down" }, 1)
 		}
-		expect(detailPaneNumber(captureCharFrame())).toBe(numberFromIndex(30))
+		expect(selectedNumber(captureCharFrame())).toBe(numberFromIndex(30))
 		expect(leftPaneNumbers(captureCharFrame())).toContain(numberFromIndex(30))
 		renderer.destroy()
 	})
@@ -247,7 +440,7 @@ describe("PR list scrolling", () => {
 			await press(mockInput, renderOnce, { kind: "arrow", dir: "down" }, 1)
 		}
 		const frame = captureCharFrame()
-		const selected = detailPaneNumber(frame)
+		const selected = selectedNumber(frame)
 		expect(selected).toBe(numberFromIndex(18))
 		const row = leftPaneRowOf(frame, selected!)
 		expect(row).not.toBeNull()
@@ -261,7 +454,7 @@ describe("PR list scrolling", () => {
 		const { mockInput, renderOnce, captureCharFrame, renderer } = await setupApp(100, 20)
 		await press(mockInput, renderOnce, { kind: "key", name: "G", shift: true }, 4)
 		const frame = captureCharFrame()
-		expect(detailPaneNumber(frame)).toBe(numberFromIndex(79))
+		expect(selectedNumber(frame)).toBe(numberFromIndex(79))
 		expect(leftPaneNumbers(frame)).toContain(numberFromIndex(79))
 		renderer.destroy()
 	})
@@ -270,12 +463,12 @@ describe("PR list scrolling", () => {
 		const { mockInput, renderOnce, captureCharFrame, renderer } = await setupApp(100, 20)
 		// First go to bottom.
 		await press(mockInput, renderOnce, { kind: "key", name: "G", shift: true }, 4)
-		expect(detailPaneNumber(captureCharFrame())).toBe(numberFromIndex(79))
+		expect(selectedNumber(captureCharFrame())).toBe(numberFromIndex(79))
 		// Then gg back to top.
 		await press(mockInput, renderOnce, { kind: "key", name: "g" }, 1)
 		await press(mockInput, renderOnce, { kind: "key", name: "g" }, 4)
 		const frame = captureCharFrame()
-		expect(detailPaneNumber(frame)).toBe(numberFromIndex(0))
+		expect(selectedNumber(frame)).toBe(numberFromIndex(0))
 		expect(leftPaneNumbers(frame)).toContain(numberFromIndex(0))
 		renderer.destroy()
 	})
@@ -288,7 +481,7 @@ describe("PR list scrolling", () => {
 		})
 		// Now flush — selectedIndex should be exactly 20 (one step per press).
 		for (let i = 0; i < 6; i++) await stepFrame(renderOnce)
-		expect(detailPaneNumber(captureCharFrame())).toBe(numberFromIndex(20))
+		expect(selectedNumber(captureCharFrame())).toBe(numberFromIndex(20))
 		expect(leftPaneNumbers(captureCharFrame())).toContain(numberFromIndex(20))
 		renderer.destroy()
 	})
@@ -298,36 +491,36 @@ describe("PR list scrolling", () => {
 
 		// Walk down a bit so selection is mid-list.
 		for (let i = 0; i < 12; i++) await press(mockInput, renderOnce, { kind: "arrow", dir: "down" }, 1)
-		const beforeRefresh = detailPaneNumber(captureCharFrame())
+		const beforeRefresh = selectedNumber(captureCharFrame())
 		expect(beforeRefresh).toBe(numberFromIndex(12))
 
 		// Refresh.
 		await press(mockInput, renderOnce, { kind: "key", name: "r" }, 6)
-		expect(detailPaneNumber(captureCharFrame())).toBe(beforeRefresh)
+		expect(selectedNumber(captureCharFrame())).toBe(beforeRefresh)
 
 		// Single down should advance by one.
 		await press(mockInput, renderOnce, { kind: "arrow", dir: "down" }, 2)
-		expect(detailPaneNumber(captureCharFrame())).toBe(numberFromIndex(13))
+		expect(selectedNumber(captureCharFrame())).toBe(numberFromIndex(13))
 		// And up returns to where we were.
 		await press(mockInput, renderOnce, { kind: "arrow", dir: "up" }, 2)
-		expect(detailPaneNumber(captureCharFrame())).toBe(numberFromIndex(12))
+		expect(selectedNumber(captureCharFrame())).toBe(numberFromIndex(12))
 		renderer.destroy()
 	})
 
 	test("clearing a temporary filter restores the selected pull request by identity", async () => {
 		const { mockInput, renderOnce, captureCharFrame, renderer } = await setupApp(100, 20)
 		for (let i = 0; i < 5; i++) await press(mockInput, renderOnce, { kind: "key", name: "j" })
-		const selectedBeforeFilter = detailPaneNumber(captureCharFrame())
+		const selectedBeforeFilter = selectedNumber(captureCharFrame())
 		expect(selectedBeforeFilter).toBe(numberFromIndex(5))
 
 		await press(mockInput, renderOnce, { kind: "key", name: "/" })
 		for (const key of "1000") await press(mockInput, renderOnce, { kind: "key", name: key })
 		await press(mockInput, renderOnce, { kind: "enter" }, 3)
-		const filteredSelectionReady = await settle(renderOnce, () => detailPaneNumber(captureCharFrame()) === 1000)
+		const filteredSelectionReady = await settle(renderOnce, () => selectedNumber(captureCharFrame()) === 1000)
 		expect(filteredSelectionReady, captureCharFrame()).toBe(true)
 
-		await press(mockInput, renderOnce, { kind: "escape" }, 3)
-		const restoredSelectionReady = await settle(renderOnce, () => detailPaneNumber(captureCharFrame()) === selectedBeforeFilter)
+		await press(mockInput, renderOnce, { kind: "key", name: "b" }, 3)
+		const restoredSelectionReady = await settle(renderOnce, () => selectedNumber(captureCharFrame()) === selectedBeforeFilter)
 		expect(restoredSelectionReady, captureCharFrame()).toBe(true)
 		renderer.destroy()
 	})
@@ -341,7 +534,7 @@ describe("PR list scrolling", () => {
 			}
 		})
 		for (let i = 0; i < 6; i++) await stepFrame(renderOnce)
-		expect(detailPaneNumber(captureCharFrame())).toBe(numberFromIndex(0))
+		expect(selectedNumber(captureCharFrame())).toBe(numberFromIndex(0))
 		renderer.destroy()
 	})
 
@@ -353,36 +546,49 @@ describe("PR list scrolling", () => {
 
 		// Walk down 25 rows so the list is mid-scroll.
 		for (let i = 0; i < 25; i++) await press(mockInput, renderOnce, { kind: "arrow", dir: "down" }, 1)
-		expect(detailPaneNumber(captureCharFrame())).toBe(numberFromIndex(25))
+		expect(selectedNumber(captureCharFrame())).toBe(numberFromIndex(25))
 
 		// One more press → exactly one PR step in the detail pane.
 		await press(mockInput, renderOnce, { kind: "arrow", dir: "down" }, 2)
-		expect(detailPaneNumber(captureCharFrame())).toBe(numberFromIndex(26))
+		expect(selectedNumber(captureCharFrame())).toBe(numberFromIndex(26))
 
-		// Authored-only queues use compact rows; the preceding PR should be one
+		// Cross a repository header, then check the preceding PR is one
 		// visible line above the newly selected PR (no skip).
+		await press(mockInput, renderOnce, { kind: "arrow", dir: "down" }, 2)
 		const frame = captureCharFrame()
-		const selectedRow = leftPaneRowOf(frame, numberFromIndex(26))
+		const selectedRow = leftPaneRowOf(frame, numberFromIndex(27))
 		expect(selectedRow).not.toBeNull()
 		const lines = frame.split("\n")
 		if (selectedRow! > 5) {
 			const above = lines[selectedRow! - 1]!
-			expect(above.split("│")[0] ?? above).toMatch(new RegExp(`#${numberFromIndex(25)}\\s+`))
+			expect(above.split("│")[0] ?? above).toMatch(new RegExp(`#${numberFromIndex(26)}\\s+`))
 		}
 		renderer.destroy()
 	})
 
 	test("] jumps to next group, [ to previous", async () => {
 		const { mockInput, renderOnce, captureCharFrame, renderer } = await setupApp(100, 20)
-		// 80 PRs / 4 repos = 20 PRs per group; group starts at flat indices 0, 20, 40, 60.
+		await press(mockInput, renderOnce, { kind: "key", name: "2" })
+		expect(await settle(renderOnce, () => captureCharFrame().includes("Direct"))).toBe(true)
+		const list = () =>
+			captureCharFrame()
+				.split("\n")
+				.map((line) => line.split("│")[0]!)
+		const direct = list().findIndex((line) => line.includes("Direct"))
+		expect(list()[direct + 1]).toContain("mock-org/repo-0")
+		expect(list()[direct + 2]).toContain("#1000")
+		expect(list()[direct + 2]).not.toContain("repo-0")
+		await press(mockInput, renderOnce, { kind: "key", name: "j" })
+		expect(selectedNumber(captureCharFrame())).toBe(1004)
 		await press(mockInput, renderOnce, { kind: "key", name: "]" }, 3)
-		expect(detailPaneNumber(captureCharFrame())).toBe(numberFromIndex(20))
-
-		await press(mockInput, renderOnce, { kind: "key", name: "]" }, 3)
-		expect(detailPaneNumber(captureCharFrame())).toBe(numberFromIndex(40))
-
+		expect(selectedNumber(captureCharFrame())).toBe(1001)
+		const team = list().findIndex((line) => line.includes("Team requests"))
+		expect(team).toBeGreaterThanOrEqual(0)
+		expect(list()[team + 1]).toContain("mock-org/repo-1")
+		expect(list()[team + 2]).toContain("#1001")
+		expect(list()[team + 2]).not.toContain("repo-1")
 		await press(mockInput, renderOnce, { kind: "key", name: "[" }, 3)
-		expect(detailPaneNumber(captureCharFrame())).toBe(numberFromIndex(20))
+		expect(selectedNumber(captureCharFrame())).toBe(numberFromIndex(0))
 		renderer.destroy()
 	})
 })

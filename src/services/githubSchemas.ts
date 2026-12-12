@@ -63,7 +63,29 @@ const RawStatusCheckRollupSchema = Schema.Struct({
 	contexts: Schema.Struct({ nodes: Schema.Array(RawCheckContextSchema) }),
 })
 
+const feedbackFields = {
+	viewerDidAuthor: Schema.Boolean,
+	author: Schema.NullOr(Schema.Struct({ __typename: Schema.String, login: Schema.String })),
+}
+const connection = <T extends Schema.Top>(node: T) => Schema.Struct({ nodes: Schema.Array(Schema.NullOr(node)) })
+const feedbackConnection = <T extends Schema.Top>(node: T) => Schema.Struct({ totalCount: Schema.Number, nodes: Schema.Array(Schema.NullOr(node)) })
 const RawPullRequestSummaryFields = {
+	assignees: Schema.optionalKey(connection(Schema.Struct({ login: Schema.String, isViewer: Schema.Boolean }))),
+	reviewRequests: Schema.optionalKey(
+		connection(
+			Schema.Struct({
+				requestedReviewer: Schema.NullOr(
+					Schema.Struct({
+						login: Schema.optionalKey(Schema.String),
+						isViewer: Schema.optionalKey(Schema.Boolean),
+						combinedSlug: Schema.optionalKey(Schema.String),
+					}),
+				),
+			}),
+		),
+	),
+	comments: Schema.optionalKey(feedbackConnection(Schema.Struct(feedbackFields))),
+	reviews: Schema.optionalKey(feedbackConnection(Schema.Struct({ ...feedbackFields, bodyText: Schema.String, comments: Schema.Struct({ totalCount: Schema.Number }) }))),
 	...RawItemSearchCommonFields,
 	updatedAt: Schema.String,
 	isDraft: Schema.Boolean,
@@ -325,6 +347,16 @@ const SUMMARY_FIELDS_FRAGMENT = `
         number
         title
         isDraft
+        assignees(first: 100) { nodes { login isViewer } }
+        reviewRequests(first: 100) { nodes { requestedReviewer {
+          ... on User { login isViewer }
+          ... on Team { combinedSlug }
+          ... on Bot { login }
+        } } }
+        comments(last: 100) { totalCount nodes { viewerDidAuthor author { __typename login } } }
+        reviews(last: 100) { totalCount nodes {
+          viewerDidAuthor author { __typename login } bodyText comments { totalCount }
+        } }
         reviewDecision
         autoMergeRequest { enabledAt }
         state
@@ -358,7 +390,7 @@ query PullRequest($owner: String!, $name: String!, $number: Int!) {
 
 export const pullRequestSummarySearchQuery = `
 query PullRequests($searchQuery: String!, $first: Int!, $after: String) {
-  search(query: $searchQuery, type: ISSUE, first: $first, after: $after) {
+  search(query: $searchQuery, type: ISSUE_ADVANCED, first: $first, after: $after) {
     nodes {
       ... on PullRequest {${SUMMARY_FIELDS_FRAGMENT}
       }

@@ -65,7 +65,7 @@ const load = (data: readonly PullRequestItem[]): PullRequestLoad => ({
 const runCache = async <A, E>(filename: string, effect: Effect.Effect<A, E, CacheService>) => Effect.runPromise(effect.pipe(Effect.provide(CacheService.layerSqliteFile(filename))))
 
 describe("CacheService", () => {
-	test("persists queue order and revives dates", async () => {
+	test("restores unique PRs in queue order and revives dates", async () => {
 		const filename = await tempCachePath()
 		const first = pullRequest(1)
 		const second = pullRequest(2, { title: "Second" })
@@ -74,7 +74,7 @@ describe("CacheService", () => {
 			filename,
 			Effect.gen(function* () {
 				const cache = yield* CacheService
-				yield* cache.writeQueue("alice", load([second, first]))
+				yield* cache.writeQueue("alice", load([second, first, second]))
 			}),
 		)
 

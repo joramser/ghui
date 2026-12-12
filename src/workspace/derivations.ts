@@ -2,19 +2,18 @@ import type { ComponentProps } from "react"
 import type { IssueItem, LoadStatus, PullRequestComment, PullRequestItem } from "../domain.js"
 import { ACTIVE_FILTER_BAR_HEIGHT } from "../ui/ActiveFilterBar.js"
 import type { DetailCommentsStatus } from "../ui/DetailsPane.js"
-import { getDetailHeaderHeight, getDetailJunctionRows, getScrollableDetailBodyHeight } from "../ui/DetailsPane.js"
+import { getDetailHeaderHeight, getDetailJunctionRows, getPreviewChecks, getScrollableDetailBodyHeight } from "../ui/DetailsPane.js"
 import { getIssueDetailJunctionRows, issueListVisualLineCount } from "../ui/IssueList.js"
 import type { IssueList } from "../ui/IssueList.js"
 import { type PullRequestGroups, type PullRequestListRow, pullRequestListVisualLineCount } from "../ui/PullRequestList.js"
 import type { PullRequestList } from "../ui/PullRequestList.js"
 import type { RepoList, RepositoryListItem } from "../ui/RepoList.js"
-import { workspaceTabSeparatorColumns } from "../ui/WorkspaceTabs.js"
-import type { WorkspaceSurface } from "../workspaceSurfaces.js"
+import { workspaceTabSeparatorColumns, type WorkspaceTabCounts } from "../ui/WorkspaceTabs.js"
+import type { WorkspaceSurface, WorkspaceTab } from "../workspaceSurfaces.js"
 
 export interface WorkspaceDerivationsInput {
 	readonly contentWidth: number
 	readonly isWideLayout: boolean
-	readonly leftPaneWidth: number
 	readonly rightPaneWidth: number
 	readonly rightContentWidth: number
 	readonly fullscreenContentWidth: number
@@ -26,7 +25,8 @@ export interface WorkspaceDerivationsInput {
 	readonly runsFullView: boolean
 	readonly commentsViewActive: boolean
 	readonly activeWorkspaceSurface: WorkspaceSurface
-	readonly workspaceTabSurfaces: readonly WorkspaceSurface[]
+	readonly workspaceTabCounts: WorkspaceTabCounts
+	readonly workspaceTabSurfaces: readonly WorkspaceTab[]
 	readonly selectedPullRequest: PullRequestItem | null
 	readonly selectedIssue: IssueItem | null
 	readonly selectedRepository: string | null
@@ -37,10 +37,10 @@ export interface WorkspaceDerivationsInput {
 	readonly pullRequestError: string | null
 	readonly pullRequestActiveFilterLabel: string | null
 	readonly compactPullRequestRows: boolean
+	readonly showInlinePullRequestAuthor: boolean
 	readonly issueActiveFilterLabel: string | null
 	readonly pullRequestListRows: readonly PullRequestListRow[]
 	readonly visibleGroups: PullRequestGroups
-	readonly visiblePullRequests: readonly PullRequestItem[]
 	readonly issues: readonly IssueItem[]
 	readonly showIssueRepositoryGroups: boolean
 	readonly issuesStatus: LoadStatus
@@ -48,7 +48,6 @@ export interface WorkspaceDerivationsInput {
 	readonly repositoryItems: readonly RepositoryListItem[]
 	readonly selectedIssueIndex: number
 	readonly selectedRepositoryIndex: number
-	readonly hasMorePullRequests: boolean
 	readonly pullRequestLoadMoreSlotAvailable: boolean
 	readonly isLoadingMorePullRequests: boolean
 	readonly loadedPullRequestCount: number
@@ -60,7 +59,6 @@ export interface WorkspaceDerivationsInput {
 	readonly setSelectedRepositoryIndex: (index: number) => void
 	readonly loadMoreSelected: boolean
 	readonly onSelectLoadMore: () => void
-	readonly hasMoreIssues: boolean
 	readonly issueLoadMoreSlotAvailable: boolean
 	readonly isLoadingMoreIssues: boolean
 	readonly loadedIssueCount: number
@@ -78,6 +76,7 @@ export interface WorkspaceDerivations {
 	readonly fullscreenDetailBodyScrollable: boolean
 	readonly wideDetailHeaderHeight: number
 	readonly wideDetailBodyScrollable: boolean
+	readonly widePreviewChecks: ReturnType<typeof getPreviewChecks>
 	readonly narrowPullRequestListHeight: number
 	readonly narrowDetailsPaneHeight: number
 	readonly narrowRepoListHeight: number
@@ -85,7 +84,7 @@ export interface WorkspaceDerivations {
 	readonly narrowIssueListHeight: number
 	readonly narrowIssueDetailHeight: number
 	readonly narrowPreviewBodyHeight: number
-	readonly narrowPreviewBodyScrollable: boolean
+	readonly narrowPreviewScrollable: boolean
 	readonly widePullRequestListHeight: number
 	readonly narrowPullRequestRowsHeight: number
 	readonly widePullRequestListNeedsScroll: boolean
@@ -103,7 +102,6 @@ export interface WorkspaceDerivations {
 	readonly narrowIssueListNeedsScroll: boolean
 	readonly repoListNeedsScroll: boolean
 	readonly narrowRepoListNeedsScroll: boolean
-	readonly workspaceTabCounts: { readonly repos: number; readonly pullRequests: number | string; readonly issues: number | string }
 	readonly filterPlaceholder: string
 	readonly workspaceTabJunctions: readonly number[]
 	readonly workspaceTopDividerJunctions: readonly { readonly at: number; readonly char: string }[]
@@ -116,7 +114,6 @@ export const computeWorkspaceDerivations = (input: WorkspaceDerivationsInput): W
 	const {
 		contentWidth,
 		isWideLayout,
-		leftPaneWidth: _leftPaneWidth,
 		rightPaneWidth,
 		rightContentWidth,
 		fullscreenContentWidth,
@@ -128,6 +125,7 @@ export const computeWorkspaceDerivations = (input: WorkspaceDerivationsInput): W
 		runsFullView,
 		commentsViewActive,
 		activeWorkspaceSurface,
+		workspaceTabCounts,
 		workspaceTabSurfaces,
 		selectedPullRequest,
 		selectedIssue,
@@ -139,10 +137,10 @@ export const computeWorkspaceDerivations = (input: WorkspaceDerivationsInput): W
 		pullRequestError,
 		pullRequestActiveFilterLabel,
 		compactPullRequestRows,
+		showInlinePullRequestAuthor,
 		issueActiveFilterLabel,
 		pullRequestListRows,
 		visibleGroups,
-		visiblePullRequests,
 		issues,
 		showIssueRepositoryGroups,
 		issuesStatus,
@@ -150,7 +148,6 @@ export const computeWorkspaceDerivations = (input: WorkspaceDerivationsInput): W
 		repositoryItems,
 		selectedIssueIndex,
 		selectedRepositoryIndex,
-		hasMorePullRequests,
 		pullRequestLoadMoreSlotAvailable,
 		isLoadingMorePullRequests,
 		loadedPullRequestCount,
@@ -162,7 +159,6 @@ export const computeWorkspaceDerivations = (input: WorkspaceDerivationsInput): W
 		setSelectedRepositoryIndex,
 		loadMoreSelected,
 		onSelectLoadMore,
-		hasMoreIssues,
 		issueLoadMoreSlotAvailable,
 		isLoadingMoreIssues,
 		loadedIssueCount,
@@ -170,14 +166,14 @@ export const computeWorkspaceDerivations = (input: WorkspaceDerivationsInput): W
 		onSelectLoadMoreIssues,
 		diffFilePanelDividerColumn,
 	} = input
-	void _leftPaneWidth
 
-	const fullscreenDetailHeaderHeight = getDetailHeaderHeight(selectedPullRequest, contentWidth, isWideLayout, selectedComments, selectedCommentsStatus)
+	const fullscreenDetailHeaderHeight = getDetailHeaderHeight(detailFullView ? selectedPullRequest : null, contentWidth, isWideLayout, selectedComments, selectedCommentsStatus)
 	const fullscreenDetailBodyViewportHeight = Math.max(1, wideBodyHeight - fullscreenDetailHeaderHeight)
-	const fullscreenDetailBodyHeight = getScrollableDetailBodyHeight(selectedPullRequest, fullscreenContentWidth)
+	const fullscreenDetailBodyHeight = getScrollableDetailBodyHeight(detailFullView ? selectedPullRequest : null, fullscreenContentWidth)
 	const fullscreenDetailBodyScrollable = fullscreenDetailBodyHeight > fullscreenDetailBodyViewportHeight
-	const wideDetailHeaderHeight = getDetailHeaderHeight(selectedPullRequest, rightPaneWidth, true, selectedComments, selectedCommentsStatus)
-	const wideDetailBodyViewportHeight = Math.max(1, wideBodyHeight - wideDetailHeaderHeight)
+	const wideDetailHeaderHeight = getDetailHeaderHeight(selectedPullRequest, rightPaneWidth)
+	const widePreviewChecks = getPreviewChecks(selectedPullRequest, wideBodyHeight - wideDetailHeaderHeight)
+	const wideDetailBodyViewportHeight = Math.max(1, wideBodyHeight - wideDetailHeaderHeight - (widePreviewChecks?.height ?? 0))
 	const wideDetailBodyHeight = getScrollableDetailBodyHeight(selectedPullRequest, rightContentWidth)
 	const wideDetailBodyScrollable = wideDetailBodyHeight > wideDetailBodyViewportHeight
 	const narrowPullRequestListHeight = Math.max(1, Math.ceil((wideBodyHeight - 1) / 2))
@@ -188,7 +184,7 @@ export const computeWorkspaceDerivations = (input: WorkspaceDerivationsInput): W
 	const narrowIssueDetailHeight = narrowDetailsPaneHeight
 	const narrowPreviewHeaderHeight = getDetailHeaderHeight(selectedPullRequest, contentWidth, false, selectedComments, selectedCommentsStatus)
 	const narrowPreviewBodyHeight = Math.max(1, narrowDetailsPaneHeight - narrowPreviewHeaderHeight)
-	const narrowPreviewBodyScrollable = getScrollableDetailBodyHeight(selectedPullRequest, fullscreenContentWidth) > narrowPreviewBodyHeight
+	const narrowPreviewScrollable = narrowPreviewHeaderHeight + getScrollableDetailBodyHeight(selectedPullRequest, fullscreenContentWidth) > narrowDetailsPaneHeight
 	const pullRequestFilterBarHeight = pullRequestActiveFilterLabel ? ACTIVE_FILTER_BAR_HEIGHT : 0
 	const widePullRequestListHeight = Math.max(1, wideBodyHeight - pullRequestFilterBarHeight)
 	const narrowPullRequestRowsHeight = Math.max(1, narrowPullRequestListHeight - pullRequestFilterBarHeight)
@@ -197,13 +193,15 @@ export const computeWorkspaceDerivations = (input: WorkspaceDerivationsInput): W
 	const narrowPullRequestListNeedsScroll = pullRequestStatus === "ready" && pullRequestVisualLineCount > narrowPullRequestRowsHeight
 	const detailJunctions = isSelectedPullRequestDetailLoading
 		? []
-		: getDetailJunctionRows({
-				pullRequest: selectedPullRequest,
-				paneWidth: rightPaneWidth,
-				showChecks: true,
-				comments: selectedComments,
-				commentsStatus: selectedCommentsStatus,
-			})
+		: [
+				...getDetailJunctionRows({
+					pullRequest: selectedPullRequest,
+					paneWidth: rightPaneWidth,
+					comments: selectedComments,
+					commentsStatus: selectedCommentsStatus,
+				}),
+				...(widePreviewChecks?.showDivider ? [wideBodyHeight - widePreviewChecks.height] : []),
+			]
 
 	const prListProps = {
 		groups: visibleGroups,
@@ -219,8 +217,9 @@ export const computeWorkspaceDerivations = (input: WorkspaceDerivationsInput): W
 		onSelectPullRequest: selectPullRequestByUrl,
 		onSelectLoadMore,
 		showTitle: false,
-		showRepositoryGroups: selectedRepository === null,
+		showRepositoryGroups: selectedRepository === null || compactPullRequestRows,
 		compact: compactPullRequestRows,
+		showInlineAuthor: showInlinePullRequestAuthor,
 	} as const
 	const issueListProps = {
 		issues,
@@ -260,11 +259,6 @@ export const computeWorkspaceDerivations = (input: WorkspaceDerivationsInput): W
 	const narrowIssueListNeedsScroll = issuesStatus === "ready" && issueVisualLineCount > narrowIssueRowsHeight
 	const repoListNeedsScroll = repositoryItems.length > wideBodyHeight
 	const narrowRepoListNeedsScroll = repositoryItems.length > narrowRepoListHeight
-	const workspaceTabCounts = {
-		repos: repositoryItems.length,
-		pullRequests: hasMorePullRequests ? `${visiblePullRequests.length}+` : visiblePullRequests.length,
-		issues: hasMoreIssues ? `${issues.length}+` : issues.length,
-	}
 	const filterPlaceholder = activeWorkspaceSurface === "pullRequests" ? "filter pull requests" : activeWorkspaceSurface === "issues" ? "filter issues" : "filter repositories"
 	const workspaceTabJunctions = workspaceTabSeparatorColumns(workspaceTabCounts, workspaceTabSurfaces)
 	// Three horizontal dividers, three junction sets. The diff file panel
@@ -289,6 +283,7 @@ export const computeWorkspaceDerivations = (input: WorkspaceDerivationsInput): W
 		fullscreenDetailBodyScrollable,
 		wideDetailHeaderHeight,
 		wideDetailBodyScrollable,
+		widePreviewChecks,
 		narrowPullRequestListHeight,
 		narrowDetailsPaneHeight,
 		narrowRepoListHeight,
@@ -296,7 +291,7 @@ export const computeWorkspaceDerivations = (input: WorkspaceDerivationsInput): W
 		narrowIssueListHeight,
 		narrowIssueDetailHeight,
 		narrowPreviewBodyHeight,
-		narrowPreviewBodyScrollable,
+		narrowPreviewScrollable,
 		widePullRequestListHeight,
 		narrowPullRequestRowsHeight,
 		widePullRequestListNeedsScroll,
@@ -314,7 +309,6 @@ export const computeWorkspaceDerivations = (input: WorkspaceDerivationsInput): W
 		narrowIssueListNeedsScroll,
 		repoListNeedsScroll,
 		narrowRepoListNeedsScroll,
-		workspaceTabCounts,
 		filterPlaceholder,
 		workspaceTabJunctions,
 		workspaceTopDividerJunctions,

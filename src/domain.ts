@@ -5,7 +5,7 @@ export type LoadStatus = "loading" | "ready" | "error"
 export const pullRequestStates = ["open", "closed", "merged"] as const
 export type PullRequestState = (typeof pullRequestStates)[number]
 
-export const pullRequestQueueModes = ["authored", "review", "assigned", "mentioned"] as const
+export const pullRequestQueueModes = ["authored", "assigned", "review", "mentioned"] as const
 export type PullRequestUserQueueMode = (typeof pullRequestQueueModes)[number]
 export type PullRequestQueueMode = "repository" | PullRequestUserQueueMode
 
@@ -134,6 +134,12 @@ export const isReviewComment = (comment: PullRequestComment): comment is PullReq
 export const isIssueComment = (comment: PullRequestComment): comment is PullRequestComment & { readonly _tag: "comment" } => comment._tag === "comment"
 
 export interface PullRequestItem {
+	readonly inbox?: {
+		readonly assignees: readonly string[]
+		readonly reviewers: readonly string[]
+		readonly direct: boolean
+		readonly feedback: "yes" | "none" | "unknown"
+	}
 	readonly repository: string
 	readonly author: string
 	readonly headRefOid: string

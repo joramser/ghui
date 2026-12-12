@@ -2,17 +2,17 @@ import { TextAttributes } from "@opentui/core"
 import { useState } from "react"
 import { colors, mixHex, rowHoverBackground } from "./colors.js"
 import { fitCell, TextLine } from "./primitives.js"
-import { workspaceSurfaceLabels, workspaceSurfaces, type WorkspaceSurface } from "../workspaceSurfaces.js"
+import { workspaceTabLabels, workspaceTabs, type WorkspaceTab } from "../workspaceSurfaces.js"
 
-export type WorkspaceSurfaceCounts = Partial<Record<WorkspaceSurface, number | string>>
+export type WorkspaceTabCounts = Partial<Record<WorkspaceTab, number | string>>
 
-const tabText = (surface: WorkspaceSurface, counts: WorkspaceSurfaceCounts) => {
-	const label = workspaceSurfaceLabels[surface]
+const tabText = (surface: WorkspaceTab, counts: WorkspaceTabCounts) => {
+	const label = workspaceTabLabels[surface]
 	const count = counts[surface]
 	return count === undefined ? ` ${label} ` : ` ${label} ${count} `
 }
 
-export const workspaceTabSeparatorColumns = (counts: WorkspaceSurfaceCounts, surfaces: readonly WorkspaceSurface[] = workspaceSurfaces) => {
+export const workspaceTabSeparatorColumns = (counts: WorkspaceTabCounts, surfaces: readonly WorkspaceTab[] = workspaceTabs) => {
 	const columns: number[] = []
 	let column = 0
 	for (const surface of surfaces) {
@@ -26,21 +26,21 @@ export const workspaceTabSeparatorColumns = (counts: WorkspaceSurfaceCounts, sur
 export const WorkspaceTabs = ({
 	activeSurface,
 	width,
-	surfaces = workspaceSurfaces,
+	surfaces = workspaceTabs,
 	counts = {},
 	onSelect,
 }: {
-	activeSurface: WorkspaceSurface
+	activeSurface: WorkspaceTab
 	width: number
-	surfaces?: readonly WorkspaceSurface[]
-	counts?: WorkspaceSurfaceCounts
-	onSelect: (surface: WorkspaceSurface) => void
+	surfaces?: readonly WorkspaceTab[]
+	counts?: WorkspaceTabCounts
+	onSelect: (surface: WorkspaceTab) => void
 }) => {
-	const [hoveredSurface, setHoveredSurface] = useState<WorkspaceSurface | null>(null)
+	const [hoveredSurface, setHoveredSurface] = useState<WorkspaceTab | null>(null)
 	const activeCountColor = mixHex(colors.separator, colors.accent, 0.45)
 	const rendered = surfaces.map((surface) => {
 		const active = surface === activeSurface
-		const label = workspaceSurfaceLabels[surface]
+		const label = workspaceTabLabels[surface]
 		const count = counts[surface]
 		const text = tabText(surface, counts)
 		return { surface, active, label, count, text }
@@ -80,7 +80,7 @@ export const WorkspaceTabs = ({
 						{tab.count === undefined ? null : (
 							<>
 								<span {...(hoveredSurface === tab.surface ? { bg: rowHoverBackground() } : {})}> </span>
-								<span fg={tab.active ? activeCountColor : colors.separator} {...(hoveredSurface === tab.surface ? { bg: rowHoverBackground() } : {})}>
+								<span fg={tab.active ? activeCountColor : colors.muted} {...(hoveredSurface === tab.surface ? { bg: rowHoverBackground() } : {})}>
 									{tab.count}
 								</span>
 							</>

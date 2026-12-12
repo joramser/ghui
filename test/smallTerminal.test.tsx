@@ -67,7 +67,7 @@ describe("small terminal fallback", () => {
 		expect(frame).toContain("Terminal too small")
 		expect(frame).toContain("Need 60x16; current 59x16")
 		expect(frame).toContain("Resize to continue")
-		expect(frame).not.toContain("PULL REQUESTS")
+		expect(frame).not.toContain("MY PRs")
 		expect(setup.captureSpans()).toMatchObject({ cols: 59, rows: 16 })
 		cleanup(setup)
 	})
@@ -80,13 +80,13 @@ describe("small terminal fallback", () => {
 
 	test("freezes modal input and restores mounted state after an async resize round trip", async () => {
 		const setup = await setupApp(100, 20)
-		const loaded = await settle(setup.renderOnce, () => setup.captureCharFrame().includes("PULL REQUESTS"))
+		const loaded = await settle(setup.renderOnce, () => setup.captureCharFrame().includes("MY PRs"))
 		expect(loaded, setup.captureCharFrame()).toBe(true)
 
 		act(() => setup.mockInput.pressKey("p", { ctrl: true }))
 		const modalOpen = await settle(setup.renderOnce, () => setup.captureCharFrame().includes("Commands"))
 		expect(modalOpen, setup.captureCharFrame()).toBe(true)
-		expect(setup.captureCharFrame()).toContain("24 commands")
+		expect(setup.captureCharFrame()).toContain("23 commands")
 
 		act(() => setup.resize(59, 15))
 		const fallbackVisible = await settle(setup.renderOnce, () => setup.captureCharFrame().includes("Terminal too small"))
@@ -101,7 +101,7 @@ describe("small terminal fallback", () => {
 		act(() => setup.resize(100, 20))
 		const modalRestored = await settle(setup.renderOnce, () => setup.captureCharFrame().includes("Commands"))
 		expect(modalRestored, setup.captureCharFrame()).toBe(true)
-		expect(setup.captureCharFrame()).toContain("24 commands")
+		expect(setup.captureCharFrame()).toContain("23 commands")
 		cleanup(setup)
 	})
 })

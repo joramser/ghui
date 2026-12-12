@@ -1,5 +1,5 @@
 import type { DiffRenderable, ScrollBoxRenderable } from "@opentui/core"
-import type { ComponentProps, MutableRefObject } from "react"
+import type { ComponentProps, MutableRefObject, ReactNode } from "react"
 import type { DiffCommentSide, IssueItem, PullRequestComment, PullRequestItem, PullRequestReviewComment } from "../domain.js"
 import {
 	stackedDiffFileIndexAtLine,
@@ -15,7 +15,18 @@ import { colors } from "../ui/colors.js"
 import { ActiveFilterBar, ACTIVE_FILTER_BAR_HEIGHT } from "../ui/ActiveFilterBar.js"
 import { CommentsPane, type OrderedComment } from "../ui/CommentsPane.js"
 import type { CommentLoadState } from "../ui/comments/loadState.js"
-import { DETAIL_BODY_SCROLL_LIMIT, DetailBody, DetailHeader, DetailPlaceholder, DetailsPane, type DetailCommentsStatus, type DetailPlaceholderContent } from "../ui/DetailsPane.js"
+import {
+	DETAIL_BODY_SCROLL_LIMIT,
+	ChecksSection,
+	DetailBody,
+	DetailHeader,
+	DetailPlaceholder,
+	DetailsPane,
+	getDetailHeaderHeight,
+	type getPreviewChecks,
+	type DetailCommentsStatus,
+	type DetailPlaceholderContent,
+} from "../ui/DetailsPane.js"
 import { DiffFilePanel, diffFilePanelDividerRows } from "../ui/diff/DiffFilePanel.js"
 import { SplitPane } from "../ui/paneLayout.js"
 import { Divider, Filler, PlainLine, SeparatorColumn } from "../ui/primitives.js"
@@ -38,6 +49,7 @@ export interface PullRequestSurfaceProps {
 	readonly wideBodyHeight: number
 	readonly wideDetailHeaderHeight: number
 	readonly wideDetailBodyScrollable: boolean
+	readonly widePreviewChecks: ReturnType<typeof getPreviewChecks>
 	readonly wideDetailLines: number
 	readonly fullscreenDetailHeaderHeight: number
 	readonly fullscreenDetailBodyScrollable: boolean
@@ -49,7 +61,7 @@ export interface PullRequestSurfaceProps {
 	readonly narrowPullRequestListNeedsScroll: boolean
 	readonly narrowDetailsPaneHeight: number
 	readonly narrowPreviewBodyHeight: number
-	readonly narrowPreviewBodyScrollable: boolean
+	readonly narrowPreviewScrollable: boolean
 	readonly activeFilterLabel: string | null
 	readonly detailJunctions: readonly number[]
 	readonly prListProps: Omit<ComponentProps<typeof PullRequestList>, "contentWidth">
@@ -104,6 +116,7 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 		wideBodyHeight,
 		wideDetailHeaderHeight,
 		wideDetailBodyScrollable,
+		widePreviewChecks,
 		wideDetailLines,
 		fullscreenDetailHeaderHeight,
 		fullscreenDetailBodyScrollable,
@@ -115,7 +128,7 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 		narrowPullRequestListNeedsScroll,
 		narrowDetailsPaneHeight,
 		narrowPreviewBodyHeight,
-		narrowPreviewBodyScrollable,
+		narrowPreviewScrollable,
 		activeFilterLabel,
 		detailJunctions,
 		prListProps,
@@ -155,8 +168,35 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 		onLinkOpen,
 	} = props
 
-	if (commentsViewActive && commentSubject) {
+	const fullscreenHeaderProps = (pullRequest: PullRequestItem): ComponentProps<typeof DetailHeader> => ({
+		pullRequest,
+		contentWidth: fullscreenContentWidth,
+		paneWidth: contentWidth,
+		loadingIndicator,
+		comments: selectedComments,
+		commentsStatus: selectedCommentsStatus,
+	})
+
+	const withDetailHeader = (pullRequest: PullRequestItem, renderBody: (height: number) => ReactNode) => {
+		const fullHeaderHeight = getDetailHeaderHeight(pullRequest, contentWidth)
+		const headerHeight = Math.min(fullHeaderHeight, wideBodyHeight - 5)
+		const header = <DetailHeader {...fullscreenHeaderProps(pullRequest)} />
 		return (
+			<box height={wideBodyHeight} flexDirection="column">
+				{headerHeight < fullHeaderHeight ? (
+					<scrollbox height={headerHeight} flexShrink={0} focusable={false} verticalScrollbarOptions={{ visible: showScrollbars }}>
+						{header}
+					</scrollbox>
+				) : (
+					header
+				)}
+				{renderBody(wideBodyHeight - headerHeight)}
+			</box>
+		)
+	}
+
+	if (commentsViewActive && commentSubject) {
+		const renderComments = (height: number, showSubjectHeader: boolean) => (
 			<CommentsPane
 				item={commentSubject}
 				comments={selectedComments}
@@ -165,16 +205,18 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 				selectedIndex={commentsViewSelection}
 				contentWidth={fullscreenContentWidth}
 				paneWidth={contentWidth}
-				height={wideBodyHeight}
+				height={height}
 				loadingIndicator={loadingIndicator}
 				themeGeneration={systemThemeGeneration}
 				showScrollbar={showScrollbars}
+				showSubjectHeader={showSubjectHeader}
 			/>
 		)
+		return "headRefOid" in commentSubject ? withDetailHeader(commentSubject, (height) => renderComments(height, false)) : renderComments(wideBodyHeight, true)
 	}
 
 	if (runsView.runsFullView && selectedPullRequest) {
-		return (
+		return withDetailHeader(selectedPullRequest, (height) => (
 			<PullRequestRunsPane
 				pullRequest={selectedPullRequest}
 				inDetail={runsView.inDetail}
@@ -186,11 +228,11 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 				onSelectRow={runsView.selectRow}
 				onActivateRow={runsView.activateRow}
 				contentWidth={fullscreenContentWidth}
-				height={wideBodyHeight}
+				height={height}
 				loadingIndicator={loadingIndicator}
 				showScrollbar={showScrollbars}
 			/>
-		)
+		))
 	}
 
 	if (diffFullView) {
@@ -289,15 +331,7 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 	if (detailFullView && isSelectedPullRequestDetailError && selectedPullRequest) {
 		return (
 			<box flexGrow={1} flexDirection="column">
-				<DetailHeader
-					pullRequest={selectedPullRequest}
-					contentWidth={fullscreenContentWidth}
-					paneWidth={contentWidth}
-					loadingIndicator={loadingIndicator}
-					showChecks={false}
-					comments={selectedComments}
-					commentsStatus={selectedCommentsStatus}
-				/>
+				<DetailHeader {...fullscreenHeaderProps(selectedPullRequest)} />
 				<PlainLine text="- Could not load pull request details." fg={colors.error} />
 				<PlainLine text={`- ${selectedPullRequestDetailError ?? ""}`} fg={colors.muted} />
 				<Filler rows={Math.max(0, wideBodyHeight - fullscreenDetailHeaderHeight - 2)} prefix="detail-error-full" />
@@ -308,15 +342,7 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 	if (detailFullView && isSelectedPullRequestDetailLoading && selectedPullRequest) {
 		return (
 			<box flexGrow={1} flexDirection="column">
-				<DetailHeader
-					pullRequest={selectedPullRequest}
-					contentWidth={fullscreenContentWidth}
-					paneWidth={contentWidth}
-					loadingIndicator={loadingIndicator}
-					showChecks={isWideLayout}
-					comments={selectedComments}
-					commentsStatus={selectedCommentsStatus}
-				/>
+				<DetailHeader {...fullscreenHeaderProps(selectedPullRequest)} showChecks={isWideLayout} />
 				<DetailBody
 					pullRequest={selectedPullRequest}
 					contentWidth={fullscreenContentWidth}
@@ -329,20 +355,12 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 		)
 	}
 
-	if (isWideLayout && detailFullView) {
+	if (detailFullView) {
 		return (
 			<box flexGrow={1} flexDirection="column">
 				{selectedPullRequest ? (
 					<>
-						<DetailHeader
-							pullRequest={selectedPullRequest}
-							contentWidth={fullscreenContentWidth}
-							paneWidth={contentWidth}
-							loadingIndicator={loadingIndicator}
-							showChecks
-							comments={selectedComments}
-							commentsStatus={selectedCommentsStatus}
-						/>
+						<DetailHeader {...fullscreenHeaderProps(selectedPullRequest)} showChecks={isWideLayout} />
 						<scrollbox ref={detailScrollRef} focusable={false} flexGrow={1} verticalScrollbarOptions={{ visible: showScrollbars && fullscreenDetailBodyScrollable }}>
 							<DetailBody
 								pullRequest={selectedPullRequest}
@@ -443,7 +461,6 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 								contentWidth={rightContentWidth}
 								paneWidth={rightPaneWidth}
 								loadingIndicator={loadingIndicator}
-								showChecks
 								comments={selectedComments}
 								commentsStatus={selectedCommentsStatus}
 							/>
@@ -463,7 +480,6 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 								contentWidth={rightContentWidth}
 								paneWidth={rightPaneWidth}
 								loadingIndicator={loadingIndicator}
-								showChecks
 								comments={selectedComments}
 								commentsStatus={selectedCommentsStatus}
 							/>
@@ -479,69 +495,20 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 									{...(onLinkOpen ? { onLinkOpen } : {})}
 								/>
 							</scrollbox>
+							{widePreviewChecks ? (
+								<box height={widePreviewChecks.height} flexShrink={0} flexDirection="column">
+									{widePreviewChecks.showDivider ? <Divider width={rightPaneWidth} /> : null}
+									<box paddingLeft={1} paddingRight={1}>
+										<ChecksSection checks={widePreviewChecks.checks} contentWidth={rightContentWidth} totalChecks={widePreviewChecks.totalChecks} />
+									</box>
+								</box>
+							) : null}
 						</>
 					) : (
 						<DetailPlaceholder content={detailPlaceholderContent} paneWidth={rightPaneWidth} />
 					)
 				}
 			/>
-		)
-	}
-
-	if (detailFullView) {
-		return (
-			<box flexGrow={1} flexDirection="column">
-				{isSelectedPullRequestDetailError && selectedPullRequest ? (
-					<>
-						<DetailHeader
-							pullRequest={selectedPullRequest}
-							contentWidth={fullscreenContentWidth}
-							paneWidth={contentWidth}
-							loadingIndicator={loadingIndicator}
-							showChecks={false}
-							comments={selectedComments}
-							commentsStatus={selectedCommentsStatus}
-						/>
-						<PlainLine text="- Could not load pull request details." fg={colors.error} />
-						<PlainLine text={`- ${selectedPullRequestDetailError ?? ""}`} fg={colors.muted} />
-						<Filler rows={Math.max(0, wideBodyHeight - fullscreenDetailHeaderHeight - 2)} prefix="detail-error-full-narrow" />
-					</>
-				) : selectedPullRequest ? (
-					<>
-						<DetailHeader
-							pullRequest={selectedPullRequest}
-							contentWidth={fullscreenContentWidth}
-							paneWidth={contentWidth}
-							loadingIndicator={loadingIndicator}
-							comments={selectedComments}
-							commentsStatus={selectedCommentsStatus}
-						/>
-						<scrollbox ref={detailScrollRef} focusable={false} flexGrow={1} verticalScrollbarOptions={{ visible: showScrollbars && fullscreenDetailBodyScrollable }}>
-							<DetailBody
-								pullRequest={selectedPullRequest}
-								contentWidth={fullscreenContentWidth}
-								bodyLines={fullscreenBodyLines}
-								bodyLineLimit={DETAIL_BODY_SCROLL_LIMIT}
-								loadingIndicator={loadingIndicator}
-								themeId={themeId}
-								themeGeneration={systemThemeGeneration}
-								{...(onLinkOpen ? { onLinkOpen } : {})}
-							/>
-						</scrollbox>
-					</>
-				) : (
-					<DetailsPane
-						pullRequest={null}
-						contentWidth={fullscreenContentWidth}
-						paneWidth={contentWidth}
-						placeholderContent={detailPlaceholderContent}
-						loadingIndicator={loadingIndicator}
-						themeId={themeId}
-						themeGeneration={systemThemeGeneration}
-						{...(onLinkOpen ? { onLinkOpen } : {})}
-					/>
-				)}
-			</box>
 		)
 	}
 
@@ -560,7 +527,13 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 				)}
 			</box>
 			<Divider width={contentWidth} />
-			<box height={narrowDetailsPaneHeight} flexDirection="column">
+			<scrollbox
+				ref={detailPreviewScrollRef}
+				focusable={false}
+				height={narrowDetailsPaneHeight}
+				flexGrow={0}
+				verticalScrollbarOptions={{ visible: showScrollbars && narrowPreviewScrollable }}
+			>
 				{isSelectedPullRequestDetailError && selectedPullRequest ? (
 					<box flexDirection="column">
 						<DetailHeader
@@ -585,24 +558,16 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 							comments={selectedComments}
 							commentsStatus={selectedCommentsStatus}
 						/>
-						<scrollbox
-							ref={detailPreviewScrollRef}
-							focusable={false}
-							height={narrowPreviewBodyHeight}
-							flexGrow={0}
-							verticalScrollbarOptions={{ visible: showScrollbars && narrowPreviewBodyScrollable }}
-						>
-							<DetailBody
-								pullRequest={selectedPullRequest}
-								contentWidth={fullscreenContentWidth}
-								bodyLines={narrowPreviewBodyHeight}
-								bodyLineLimit={DETAIL_BODY_SCROLL_LIMIT}
-								loadingIndicator={loadingIndicator}
-								themeId={themeId}
-								themeGeneration={systemThemeGeneration}
-								{...(onLinkOpen ? { onLinkOpen } : {})}
-							/>
-						</scrollbox>
+						<DetailBody
+							pullRequest={selectedPullRequest}
+							contentWidth={fullscreenContentWidth}
+							bodyLines={narrowPreviewBodyHeight}
+							bodyLineLimit={DETAIL_BODY_SCROLL_LIMIT}
+							loadingIndicator={loadingIndicator}
+							themeId={themeId}
+							themeGeneration={systemThemeGeneration}
+							{...(onLinkOpen ? { onLinkOpen } : {})}
+						/>
 					</>
 				) : (
 					<DetailsPane
@@ -616,7 +581,7 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 						{...(onLinkOpen ? { onLinkOpen } : {})}
 					/>
 				)}
-			</box>
+			</scrollbox>
 		</box>
 	)
 }

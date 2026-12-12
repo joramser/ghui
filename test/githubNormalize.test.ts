@@ -7,6 +7,7 @@ import {
 	getCheckInfoFromContexts,
 	getPullRequestState,
 	getReviewStatus,
+	inboxMetadata,
 	itemPage,
 	normalizeMergeable,
 	parseIssueComment,
@@ -471,5 +472,34 @@ describe("comment fallbacks", () => {
 		expect(edit._tag).toBe("review-comment")
 		expect(edit.id).toBe("9999")
 		expect(edit.body).toBe("new body")
+	})
+})
+
+describe("PR inbox metadata", () => {
+	const other = { author: { __typename: "User", login: "alex" }, viewerDidAuthor: false }
+	const own = { ...other, viewerDidAuthor: true }
+	const bot = { author: { __typename: "Bot", login: "ci" }, viewerDidAuthor: false }
+	test("ignores my comments, bots, deleted users and bodyless approvals", () => {
+		const comments = { nodes: [own, bot, null, { ...other, author: null }], totalCount: 4 }
+		const reviews = { nodes: [{ ...other, bodyText: " ", comments: { totalCount: 0 } }], totalCount: 1 }
+		expect(inboxMetadata({ comments, reviews }).feedback).toBe("none")
+		expect(inboxMetadata({ comments: { ...comments, totalCount: 120 }, reviews }).feedback).toBe("unknown")
+	})
+	test("includes discussion, review text and inline feedback", () => {
+		expect(inboxMetadata({ comments: { nodes: [other], totalCount: 1 } }).feedback).toBe("yes")
+		for (const [bodyText, totalCount] of [
+			["please check", 0],
+			["", 1],
+		] as const) {
+			const reviews = { nodes: [{ ...other, bodyText, comments: { totalCount } }], totalCount: 1 }
+			expect(inboxMetadata({ reviews }).feedback).toBe("yes")
+		}
+	})
+	test("direct review or assignment wins over team membership", () => {
+		const team = { requestedReviewer: { combinedSlug: "org/team" } }
+		const me = { login: "me", isViewer: true }
+		expect(inboxMetadata({ reviewRequests: { nodes: [team] } }).direct).toBe(false)
+		expect(inboxMetadata({ reviewRequests: { nodes: [team, { requestedReviewer: me }] } })).toMatchObject({ direct: true, reviewers: ["org/team", "me"] })
+		expect(inboxMetadata({ reviewRequests: { nodes: [team] }, assignees: { nodes: [me] } })).toMatchObject({ direct: true, assignees: ["me"] })
 	})
 })

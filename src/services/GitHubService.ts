@@ -137,7 +137,7 @@ export class GitHubService extends Context.Service<
 			// the raw schema, and the parser.
 			const searchItemPage = <RawSchema extends Schema.Top, Item>(label: string, graphqlQuery: string, schema: RawSchema, parse: (node: RawSchema["Type"]) => Item) => {
 				const responseSchema = SearchResponseSchema(schema)
-				return <K extends "pullRequest" | "issue">(input: ItemListInput<K>) =>
+				return <K extends "pullRequest" | "issue">(input: ItemListInput<K>, assignmentPhase?: "direct" | "team") =>
 					Effect.gen(function* () {
 						const args = [
 							"api",
@@ -145,7 +145,7 @@ export class GitHubService extends Context.Service<
 							"-f",
 							`query=${graphqlQuery}`,
 							"-F",
-							`searchQuery=${searchQualifier(input)}`,
+							`searchQuery=${searchQualifier(input, assignmentPhase)}`,
 							"-F",
 							`first=${input.pageSize}`,
 							...(input.cursor ? ["-F", `after=${input.cursor}`] : []),
@@ -199,7 +199,19 @@ export class GitHubService extends Context.Service<
 				if (input.mode === "all" && input.repository !== null) {
 					return yield* listRepositoryPullRequestPage({ repository: input.repository, cursor: input.cursor, pageSize })
 				}
-				return yield* listPullRequestSearchPage({ ...input, pageSize })
+				if (input.mode !== "assigned") return yield* listPullRequestSearchPage({ ...input, pageSize })
+				// Finish direct assignments before spending any of the page budget on teams.
+				const teamPrefix = "team:"
+				const teamOnly = input.cursor?.startsWith(teamPrefix)
+				const direct = teamOnly ? null : yield* listPullRequestSearchPage({ ...input, pageSize }, "direct")
+				if (direct?.hasNextPage) return direct
+				const items = direct?.items ?? []
+				if (items.length === pageSize) return { items, hasNextPage: true, endCursor: teamPrefix }
+				const team = yield* listPullRequestSearchPage(
+					{ ...input, pageSize: pageSize - items.length, cursor: teamOnly ? input.cursor?.slice(teamPrefix.length) || null : null },
+					"team",
+				)
+				return { ...team, items: [...items, ...team.items], endCursor: team.endCursor ? teamPrefix + team.endCursor : null }
 			})
 
 			const listIssuePage = Effect.fn("GitHubService.listIssuePage")(function* (input: ItemListInput<"issue">) {

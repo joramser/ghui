@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { PullRequestItem, ReviewStatus } from "../src/domain.js"
 import { colors } from "../src/ui/colors.js"
-import { failingCheckNames, pullRequestMetadataText, pullRequestRowDisplay, reviewIcon, reviewLabel } from "../src/ui/pullRequests.js"
+import { groupAuthored, groupAssignments, failingCheckNames, pullRequestMetadataText, pullRequestRowDisplay, reviewIcon, reviewLabel } from "../src/ui/pullRequests.js"
 
 const open: PullRequestItem = {
 	repository: "owner/repo",
@@ -159,5 +159,25 @@ describe("failingCheckNames", () => {
 				],
 			}),
 		).toEqual(["fail", "cancelled", "timeout"])
+	})
+})
+
+describe("personal queues", () => {
+	test("uses local creation dates even when older PRs have recent activity", () => {
+		const now = new Date(2026, 0, 8, 0, 1)
+		const items = [8, 7, 2, 1, 0].map((days) => ({ ...open, createdAt: new Date(2026, 0, 8 - days, days ? 23 : 0), updatedAt: now, number: days }))
+		expect(groupAuthored(items, now).map(([label, group]) => [label, group.map((pr) => pr.number)])).toEqual([
+			["Today", [0]],
+			["Yesterday", [1]],
+			["This week", [7, 2]],
+			["More than 7 days", [8]],
+		])
+	})
+	test("direct comes before a more recently updated team request", () => {
+		const items = [false, true].map((direct) => ({ ...open, inbox: { direct, assignees: [], reviewers: ["owner/team"], feedback: "none" as const } }))
+		expect(groupAssignments(items).map(([label, group]) => [label, group[0]?.inbox?.direct])).toEqual([
+			["Direct", true],
+			["Team requests", false],
+		])
 	})
 })

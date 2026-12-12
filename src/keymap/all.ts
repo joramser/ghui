@@ -87,7 +87,8 @@ const modalActive = (a: AppCtx): boolean =>
 	a.deleteCommentModalActive ||
 	a.commandPaletteActive
 
-const inListMode = (a: AppCtx): boolean => !modalActive(a) && !a.filterMode && !a.diffFullView && !a.runsFullView && !a.detailFullView && !a.commentsViewActive
+const viewKeysActive = (a: AppCtx): boolean => !modalActive(a) && !a.filterMode
+export const inListMode = (a: AppCtx): boolean => viewKeysActive(a) && !a.diffFullView && !a.runsFullView && !a.detailFullView && !a.commentsViewActive
 
 export const appKeymap = App(
 	// Always-on: command palette opener
@@ -125,11 +126,11 @@ export const appKeymap = App(
 	commandPaletteKeymap.scope((a) => a.commandPaletteActive && a.commandPalette),
 	filterModeKeymap.scope((a) => a.filterMode && a.filterModeCtx),
 
-	// Full-view layers (only when no modal is on top)
-	diffViewKeymap.scope((a) => a.diffFullView && !modalActive(a) && a.diff),
-	runsViewKeymap.scope((a) => a.runsFullView && !modalActive(a) && a.runs),
-	detailViewKeymap.scope((a) => a.detailFullView && !modalActive(a) && a.detail),
-	commentsViewKeymap.scope((a) => a.commentsViewActive && !modalActive(a) && a.commentsView),
+	// Full-view layers
+	diffViewKeymap.scope((a) => a.diffFullView && viewKeysActive(a) && a.diff),
+	runsViewKeymap.scope((a) => a.runsFullView && viewKeysActive(a) && a.runs),
+	detailViewKeymap.scope((a) => a.detailFullView && viewKeysActive(a) && a.detail),
+	commentsViewKeymap.scope((a) => a.commentsViewActive && viewKeysActive(a) && a.commentsView),
 
 	// PR list nav
 	listNavKeymap.scope((a) => inListMode(a) && a.listNav),

@@ -70,12 +70,17 @@ const modeQualifier = (mode: ItemListMode): string | null => {
 // recently updated. Throws `IllegalQueryError` for `mode: "all"` with no
 // repository — that combination means "every PR/issue on GitHub" and is never
 // intentional.
-export const searchQualifier = (input: ItemListInput): string => {
+export const searchQualifier = (input: ItemListInput, assignmentPhase?: "direct" | "team"): string => {
 	if (input.mode === "all" && input.repository === null) {
 		throw new IllegalQueryError(`mode "all" requires a repository; got null for kind=${input.kind}`)
 	}
 	const parts: string[] = [kindQualifier(input.kind)]
-	const peopleQualifier = modeQualifier(input.mode)
+	const peopleQualifier =
+		assignmentPhase === "direct"
+			? "(assignee:@me OR user-review-requested:@me)"
+			: assignmentPhase === "team"
+				? "review-requested:@me -user-review-requested:@me -assignee:@me"
+				: modeQualifier(input.mode)
 	if (peopleQualifier !== null) parts.push(peopleQualifier)
 	if (input.repository !== null) parts.push(`repo:${input.repository}`)
 	parts.push("is:open", "archived:false", "sort:updated-desc")

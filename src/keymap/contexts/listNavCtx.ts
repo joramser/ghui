@@ -1,12 +1,13 @@
-import type { WorkspaceSurface } from "../../workspaceSurfaces.ts"
+import type { WorkspaceSurface, WorkspaceTab } from "../../workspaceSurfaces.ts"
 import type { ListNavCtx } from "../listNav.ts"
 
 export interface BuildListNavCtxInput {
 	readonly halfPage: number
 	readonly visibleCount: number
 	readonly hasFilter: boolean
+	readonly activeTab: WorkspaceTab
 	readonly activeSurface: WorkspaceSurface
-	readonly surfaces: readonly WorkspaceSurface[]
+	readonly surfaces: readonly WorkspaceTab[]
 	readonly canGoUpWorkspace: boolean
 	readonly canScrollDetailPreview: boolean
 	readonly runCommandById: (id: string) => void
@@ -17,7 +18,7 @@ export interface BuildListNavCtxInput {
 	readonly openFilterModal: () => void
 	readonly goUpWorkspace: () => void
 	readonly switchQueueMode: (delta: 1 | -1) => void
-	readonly switchWorkspaceSurface: (surface: WorkspaceSurface) => void
+	readonly switchWorkspaceSurface: (surface: WorkspaceTab) => void
 	readonly cycleWorkspaceSurface: (delta: 1 | -1) => void
 	readonly scrollDetailPreviewBy: (delta: number) => void
 	readonly scrollDetailPreviewTo: (line: number) => void
@@ -35,6 +36,7 @@ export const buildListNavCtx = (input: BuildListNavCtxInput): ListNavCtx => ({
 	halfPage: input.halfPage,
 	visibleCount: input.visibleCount,
 	hasFilter: input.hasFilter,
+	activeTab: input.activeTab,
 	activeSurface: input.activeSurface,
 	surfaces: input.surfaces,
 	canGoUpWorkspace: input.canGoUpWorkspace,

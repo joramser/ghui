@@ -48,7 +48,7 @@ export const FilterModal = ({
 					items={[
 						{ key: "↑↓", label: "move" },
 						{ key: "enter", label: "select" },
-						{ key: "esc", label: "close" },
+						{ key: "b", label: "close" },
 					]}
 				/>
 			}

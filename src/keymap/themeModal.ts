@@ -1,4 +1,5 @@
 import { context } from "@ghui/keymap"
+import { backKeys } from "./helpers.js"
 
 export interface ThemeModalCtx {
 	readonly filterMode: boolean
@@ -15,15 +16,8 @@ export interface ThemeModalCtx {
 const Theme = context<ThemeModalCtx>()
 
 export const themeModalKeymap = Theme(
-	{
-		id: "theme-modal.escape",
-		title: "Cancel",
-		keys: ["escape"],
-		run: (s) => {
-			if (s.filterMode) s.clearFilter()
-			else s.closeWithoutSaving()
-		},
-	},
+	{ id: "theme-modal.cancel", title: "Cancel", keys: [...backKeys], when: (s) => !s.filterMode, run: (s) => s.closeWithoutSaving() },
+	{ id: "theme-modal.clear-filter", title: "Cancel filter", keys: ["escape"], when: (s) => s.filterMode, run: (s) => s.clearFilter() },
 	{ id: "theme-modal.filter", title: "Filter themes", keys: ["/"], run: (s) => s.enterFilterMode() },
 	{ id: "theme-modal.toggle-mode", title: "Toggle fixed/system theme mode", keys: ["m"], when: (s) => !s.filterMode, run: (s) => s.toggleMode() },
 	{ id: "theme-modal.toggle-tone", title: "Toggle light/dark themes", keys: ["tab"], run: (s) => s.toggleTone() },

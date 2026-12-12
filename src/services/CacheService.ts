@@ -63,6 +63,14 @@ const CachedCheckItemSchema = Schema.Struct({
 })
 
 const CachedPullRequestItemSchema = Schema.Struct({
+	inbox: Schema.optionalKey(
+		Schema.Struct({
+			assignees: Schema.Array(Schema.String),
+			reviewers: Schema.Array(Schema.String),
+			direct: Schema.Boolean,
+			feedback: Schema.Literals(["yes", "none", "unknown"]),
+		}),
+	),
 	repository: Schema.String,
 	author: Schema.String,
 	headRefOid: Schema.String,
@@ -221,6 +229,7 @@ const cachedPullRequestToDomain = (cached: CachedPullRequestItem): PullRequestIt
 		checkSummary: cached.checkSummary,
 		checks: cached.checks,
 		autoMergeEnabled: cached.autoMergeEnabled,
+		...(cached.inbox ? { inbox: cached.inbox } : {}),
 		detailLoaded: cached.detailLoaded,
 		createdAt,
 		updatedAt,
@@ -283,6 +292,7 @@ const encodePullRequest = (pullRequest: PullRequestItem): CachedPullRequestItem 
 	checkSummary: pullRequest.checkSummary,
 	checks: pullRequest.checks,
 	autoMergeEnabled: pullRequest.autoMergeEnabled,
+	...(pullRequest.inbox ? { inbox: pullRequest.inbox } : {}),
 	detailLoaded: pullRequest.detailLoaded,
 	createdAt: pullRequest.createdAt.toISOString(),
 	updatedAt: pullRequest.updatedAt.toISOString(),
@@ -576,7 +586,8 @@ const liveCacheService = (sql: SqlClient.SqlClient) => {
 				const decoded = yield* decodePullRequestJson(row.data_json).pipe(Effect.catch(() => Effect.succeed(null)))
 				if (decoded) byKey.set(row.pr_key, decoded)
 			}
-			const data = prKeys.flatMap((key: string) => {
+			// Older snapshots can contain the same PR in both assignment searches.
+			const data = [...new Set(prKeys)].flatMap((key: string) => {
 				const pullRequest = byKey.get(key)
 				return pullRequest ? [pullRequest] : []
 			})

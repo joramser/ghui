@@ -45,7 +45,7 @@ export const CloseModal = ({
 				<HintRow
 					items={[
 						{ key: "enter", label: confirmLabel },
-						{ key: "esc", label: "cancel" },
+						{ key: "b", label: "cancel" },
 					]}
 				/>
 			}

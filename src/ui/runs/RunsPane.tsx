@@ -2,8 +2,7 @@ import { TextAttributes, type ScrollBoxRenderable } from "@opentui/core"
 import { useEffect, useRef } from "react"
 import type { PullRequestItem, WorkflowRun, WorkflowRunDetails } from "../../domain.js"
 import { colors } from "../colors.js"
-import { centerCell, Divider, fitCell, Filler, PaddedRow, PlainLine, TextLine } from "../primitives.js"
-import { shortRepoName } from "../pullRequests.js"
+import { centerCell, fitCell, Filler, PaddedRow, PlainLine, TextLine } from "../primitives.js"
 import { conclusionLabel, formatDuration, type RunDetailRow, type RunGlyphKind, runGlyph, runGlyphKind, stepRowKey } from "./runsRows.js"
 
 // A selectable, clickable row whose background spans the full pane width (the
@@ -66,19 +65,6 @@ export interface RunsPaneProps {
 	readonly height: number
 	readonly loadingIndicator: string
 	readonly showScrollbar: boolean
-}
-
-const HeaderLine = ({ left, right, width }: { left: string; right: string; width: number }) => {
-	const gap = Math.max(1, width - left.length - right.length)
-	return (
-		<TextLine>
-			<span fg={colors.accent} attributes={TextAttributes.BOLD}>
-				{left}
-			</span>
-			<span>{" ".repeat(gap)}</span>
-			<span fg={colors.muted}>{right}</span>
-		</TextLine>
-	)
 }
 
 const centeredMessage = (text: string, color: string, contentWidth: number, bodyHeight: number, key: string) => (
@@ -192,20 +178,14 @@ export const PullRequestRunsPane = ({
 	showScrollbar,
 }: RunsPaneProps) => {
 	const now = new Date()
-	// Chrome above the body: header row + subline row + divider row = 3.
-	const bodyHeight = Math.max(1, height - 3)
-	// `contentWidth` is the padded text width (used inside PaddedRow); rows and the
-	// divider span the full pane so the selected-row highlight reaches the border.
+	const bodyHeight = Math.max(1, height - 1)
+	// Run rows span the full pane so the selected-row highlight reaches the border.
 	const paneWidth = contentWidth + 2
-	const title = `${shortRepoName(pullRequest.repository)} #${pullRequest.number}`
-
-	const headerRight =
-		inDetail && detailState?.status === "ready" ? `${detailState.value.event} → ${detailState.value.headBranch}` : `${pullRequest.headRefName} → ${pullRequest.baseRefName}`
 
 	const subline =
 		inDetail && detailState?.status === "ready"
-			? `${detailState.value.headSha.slice(0, 7)} · ${pullRequest.author}`
-			: `runs for ${pullRequest.headRefOid.slice(0, 7)} · ${pullRequest.author}`
+			? `${detailState.value.headSha.slice(0, 7)} · ${detailState.value.event} → ${detailState.value.headBranch}`
+			: `Workflow runs for ${pullRequest.headRefOid.slice(0, 7)}`
 
 	// Every row is height 1, so row offset === selection index. Keep the focused
 	// row inside the viewport on keyboard moves (j/k, ctrl-d/u, gg/G) — matching
@@ -240,14 +220,10 @@ export const PullRequestRunsPane = ({
 	return (
 		<box flexDirection="column" height={height} backgroundColor={colors.background}>
 			<PaddedRow>
-				<HeaderLine left={title} right={headerRight} width={contentWidth} />
-			</PaddedRow>
-			<PaddedRow>
 				<TextLine>
 					<span fg={colors.muted}>{fitCell(subline, contentWidth)}</span>
 				</TextLine>
 			</PaddedRow>
-			<Divider width={paneWidth} />
 			<box height={bodyHeight} flexDirection="column">
 				{needsScroll ? (
 					<scrollbox ref={scrollboxRef} focusable={false} flexGrow={1} verticalScrollbarOptions={{ visible: showScrollbar }}>

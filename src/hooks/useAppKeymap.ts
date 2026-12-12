@@ -12,7 +12,7 @@ import type {
 } from "../ui/modals/types.js"
 import { canEditComment } from "../ui/comments/useCommentMutations.js"
 import type { RunsViewCtx } from "../keymap/runsView.js"
-import type { WorkspaceSurface } from "../workspaceSurfaces.js"
+import type { WorkspaceSurface, WorkspaceTab } from "../workspaceSurfaces.js"
 import { useKeymapWiring } from "./useKeymapWiring.js"
 import type { CommentEditorValue } from "../ui/commentEditor.js"
 
@@ -46,8 +46,9 @@ export interface UseAppKeymapInput {
 	readonly commandPaletteSelectedCommand: AppCommand | null
 
 	// Surfaces
+	readonly activeTab: WorkspaceTab
 	readonly activeWorkspaceSurface: WorkspaceSurface
-	readonly workspaceTabSurfaces: readonly WorkspaceSurface[]
+	readonly workspaceTabSurfaces: readonly WorkspaceTab[]
 
 	// Modal action handlers
 	readonly closeActiveModal: () => void
@@ -122,7 +123,7 @@ export interface UseAppKeymapInput {
 	readonly issuesLength: number
 	readonly repositoryItemsLength: number
 	readonly selectedRepository: string | null
-	readonly selectedPullRequest: { readonly url: string } | null
+	readonly selectedPullRequest: unknown | null
 	readonly selectedIssue: unknown | null
 	readonly selectedRepositoryItem: unknown | null
 	readonly isWideLayout: boolean
@@ -137,7 +138,7 @@ export interface UseAppKeymapInput {
 	readonly openFilterModal: () => void
 	readonly goUpWorkspaceScope: () => boolean
 	readonly switchQueueMode: (delta: 1 | -1) => void
-	readonly switchWorkspaceSurface: (next: WorkspaceSurface) => void
+	readonly switchWorkspaceSurface: (next: WorkspaceTab) => void
 	readonly cycleWorkspaceSurface: (delta: 1 | -1) => void
 	readonly scrollDetailPreviewBy: (y: number) => void
 	readonly scrollDetailPreviewTo: (y: number) => void
@@ -174,6 +175,7 @@ export interface UseAppKeymapInput {
  */
 export const useAppKeymap = (i: UseAppKeymapInput): void => {
 	useKeymapWiring({
+		activeTab: i.activeTab,
 		disabled: i.disabled,
 		ctxInput: {
 			flags: {
@@ -294,6 +296,7 @@ export const useAppKeymap = (i: UseAppKeymapInput): void => {
 				runCommandById: i.runCommandById,
 			},
 			listNav: {
+				activeTab: i.activeTab,
 				halfPage: i.halfPage,
 				visibleCount: i.activeWorkspaceSurface === "repos" ? i.repositoryItemsLength : i.activeWorkspaceSurface === "pullRequests" ? i.visiblePullRequestsLength : i.issuesLength,
 				hasFilter: i.filterQuery.length > 0,
@@ -349,13 +352,10 @@ export const useAppKeymap = (i: UseAppKeymapInput): void => {
 			changedFilesModalActive: i.changedFilesModalActive,
 			labelModalActive: i.labelModalActive,
 			filterMode: i.filterMode,
-			detailFullView: i.detailFullView,
-			diffFullView: i.diffFullView,
-			commentsViewActive: i.commentsViewActive,
 			themeModal: i.themeModal,
 			submitReviewModal: i.submitReviewModal,
 			workspaceTabSurfaces: i.workspaceTabSurfaces,
-			activeWorkspaceSurface: i.activeWorkspaceSurface,
+
 			switchWorkspaceSurface: i.switchWorkspaceSurface,
 			setCommandPalette: i.setCommandPalette,
 			setOpenRepositoryModal: i.setOpenRepositoryModal,

@@ -1,6 +1,5 @@
 import { Data } from "effect"
-import { colors } from "./colors.js"
-import { HintRow, TextLine, type HintItem } from "./primitives.js"
+import { HintRow, type HintItem } from "./primitives.js"
 
 export type RetryProgress = Data.TaggedEnum<{
 	Idle: {}
@@ -10,11 +9,11 @@ export type RetryProgress = Data.TaggedEnum<{
 export const RetryProgress = Data.taggedEnum<RetryProgress>()
 export const initialRetryProgress: RetryProgress = RetryProgress.Idle()
 
-interface HintsContext {
-	readonly filterEditing: boolean
-	readonly filterText: string
-	readonly filterPlaceholder: string
+export interface HintsContext {
+	readonly width: number
+	readonly filterMode: boolean
 	readonly showFilterClear: boolean
+	readonly showWorkspaceBack: boolean
 	readonly detailFullView: boolean
 	readonly diffFullView: boolean
 	readonly diffRangeActive: boolean
@@ -24,7 +23,6 @@ interface HintsContext {
 	readonly commentsViewOnRealComment: boolean
 	readonly commentsViewCanEditSelected: boolean
 	readonly commentsViewCount: number
-	readonly hasSelection: boolean
 	readonly canOpenDetails: boolean
 	readonly canOpenRepository: boolean
 	readonly canAddRepository: boolean
@@ -33,43 +31,10 @@ interface HintsContext {
 	readonly canOpenDiff: boolean
 	readonly canOpenComments: boolean
 	readonly hasError: boolean
-	readonly isLoading: boolean
-	readonly loadingIndicator: string
-	readonly retryProgress: RetryProgress
-}
-
-const FILTER_CURSOR = "█"
-
-const filterPlaceholder = (ctx: HintsContext) => `${ctx.filterPlaceholder.charAt(0).toUpperCase()}${ctx.filterPlaceholder.slice(1)}`
-const activeFilterLabel = (ctx: HintsContext) => (ctx.filterText.length > 0 ? ctx.filterText : filterPlaceholder(ctx))
-
-const FilterEditingPrompt = (ctx: HintsContext) => {
-	const placeholder = filterPlaceholder(ctx)
-	const placeholderCursor = placeholder.charAt(0)
-	const placeholderRest = placeholder.slice(1)
-	return (
-		<TextLine>
-			<span fg={colors.count}>/</span>
-			<span fg={colors.muted}> </span>
-			{ctx.filterText.length > 0 ? (
-				<>
-					<span fg={colors.text}>{ctx.filterText}</span>
-					<span fg={colors.muted}>{FILTER_CURSOR}</span>
-				</>
-			) : (
-				<>
-					<span fg={colors.background} bg={colors.muted}>
-						{placeholderCursor}
-					</span>
-					<span fg={colors.muted}>{placeholderRest}</span>
-				</>
-			)}
-		</TextLine>
-	)
 }
 
 const diffViewHints = (ctx: HintsContext): readonly HintItem[] => [
-	{ key: "esc", label: "back" },
+	{ key: "b", label: "back" },
 	{ key: "↑↓", label: ctx.diffRangeActive ? "range" : "line" },
 	{ key: "enter", label: ctx.diffRangeActive ? "comment" : "open" },
 	{ key: "v", label: ctx.diffRangeActive ? "clear" : "range" },
@@ -79,13 +44,16 @@ const diffViewHints = (ctx: HintsContext): readonly HintItem[] => [
 ]
 
 const detailFullViewHints = (ctx: HintsContext): readonly HintItem[] => [
-	{ key: "esc", label: "back" },
-	{ key: "↑↓", label: "scroll" },
+	{ key: "b", label: "back" },
+	{ key: "c", label: "comments", when: ctx.canOpenComments },
+	{ key: "a", label: "checks", when: ctx.canOpenDiff },
+	{ key: "?", label: "commands" },
 	{ key: "r", label: ctx.hasError ? "retry" : "refresh" },
 	{ key: "d", label: "diff", when: ctx.canOpenDiff },
 ]
 
 const commentsViewHints = (ctx: HintsContext): readonly HintItem[] => [
+	{ key: "b", label: "back" },
 	{ key: "↑↓", label: "move", disabled: ctx.commentsViewCount <= 1 },
 	{ key: "enter", label: ctx.commentsViewOnRealComment ? "reply" : "new" },
 	{ key: "a", label: "new" },
@@ -93,13 +61,12 @@ const commentsViewHints = (ctx: HintsContext): readonly HintItem[] => [
 	{ key: "x", label: "delete", disabled: !ctx.commentsViewCanEditSelected },
 	{ key: "o", label: "open", disabled: !ctx.commentsViewOnRealComment },
 	{ key: "r", label: "refresh" },
-	{ key: "esc", label: "close" },
 ]
 
 const runsViewHints = (ctx: HintsContext): readonly HintItem[] =>
 	ctx.runsInDetail
 		? [
-				{ key: "esc", label: "back" },
+				{ key: "b", label: "back" },
 				{ key: "↑↓", label: "steps" },
 				{ key: "enter", label: "open log" },
 				{ key: "n/p", label: "failure" },
@@ -107,7 +74,7 @@ const runsViewHints = (ctx: HintsContext): readonly HintItem[] =>
 				{ key: "r", label: "refresh" },
 			]
 		: [
-				{ key: "esc", label: "back" },
+				{ key: "b", label: "back" },
 				{ key: "↑↓", label: "runs" },
 				{ key: "enter", label: "open run" },
 				{ key: "o", label: "browser" },
@@ -115,30 +82,33 @@ const runsViewHints = (ctx: HintsContext): readonly HintItem[] =>
 			]
 
 const defaultHints = (ctx: HintsContext): readonly HintItem[] => {
-	const retrying = ctx.retryProgress._tag === "Retrying"
+	const compact = ctx.width < 68
+
 	return [
-		{ key: "/", label: ctx.showFilterClear ? activeFilterLabel(ctx) : "filter" },
-		{ key: "esc", label: "clear", when: ctx.showFilterClear },
-		{
-			key: "retry",
-			label: retrying ? `${(ctx.retryProgress as { attempt: number; max: number }).attempt}/${(ctx.retryProgress as { attempt: number; max: number }).max}` : "",
-			when: retrying,
-			keyFg: colors.status.pending,
-		},
-		{ key: ctx.loadingIndicator, label: "loading", when: !retrying && ctx.isLoading, keyFg: colors.status.pending },
+		{ key: "/", label: "filter" },
+		{ key: "b", label: ctx.showFilterClear ? "clear" : "back", when: ctx.showFilterClear || ctx.showWorkspaceBack },
 		{ key: "r", label: "retry", when: ctx.hasError },
 		{ key: "a", label: "add repo", when: ctx.canAddRepository },
 		{ key: "enter", label: "open repo", when: ctx.canOpenRepository },
 		{ key: "x", label: "remove", when: ctx.canRemoveRepository },
+		{ key: "enter", label: compact ? "view" : "details", when: !ctx.canAddRepository, disabled: !ctx.canOpenDetails },
+		{ key: "c", label: compact ? "chat" : "comments", when: !ctx.canAddRepository, disabled: !ctx.canOpenComments },
+		{ key: "?", label: compact ? "help" : "commands" },
+		{ key: "←→", label: "tabs" },
+		{ key: "d", label: "diff", when: !ctx.canAddRepository, disabled: !ctx.canOpenDiff },
+		{ key: "a", label: "checks", when: !ctx.canAddRepository, disabled: !ctx.canOpenDiff },
 		{ key: "f", label: "filter", when: ctx.canCycleScopeFilter },
-		{ key: "enter", label: "details", when: ctx.canOpenDetails },
-		{ key: "c", label: "comments", when: ctx.canOpenComments },
-		{ key: "d", label: "diff", when: ctx.canOpenDiff },
-		{ key: "ctrl-p", label: "commands" },
+		{ key: "r", label: "refresh", when: !ctx.hasError },
+		{ key: "↑↓", label: "move" },
 	]
 }
 
 const footerHints = (ctx: HintsContext): readonly HintItem[] => {
+	if (ctx.filterMode)
+		return [
+			{ key: "enter", label: "apply filter" },
+			{ key: "esc", label: "cancel" },
+		]
 	if (ctx.commentsViewActive) return commentsViewHints(ctx)
 	if (ctx.runsFullView) return runsViewHints(ctx)
 	if (ctx.diffFullView) return diffViewHints(ctx)
@@ -146,4 +116,13 @@ const footerHints = (ctx: HintsContext): readonly HintItem[] => {
 	return defaultHints(ctx)
 }
 
-export const FooterHints = (props: HintsContext) => (props.filterEditing ? <FilterEditingPrompt {...props} /> : <HintRow items={footerHints(props)} />)
+export const FooterHints = (props: HintsContext) => {
+	let remaining = props.width
+	const items = footerHints(props).filter((item) => {
+		const size = item.key.length + 1 + item.label.length
+		if (item.when === false || size > remaining) return false
+		remaining -= size + 2
+		return true
+	})
+	return <HintRow items={items} />
+}

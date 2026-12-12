@@ -1,5 +1,6 @@
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { useCallback, useMemo } from "react"
+import * as Atom from "effect/reactivity/Atom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type { PullRequestItem, WorkflowRun, WorkflowRunDetails } from "../domain.js"
 import type { RunsViewCtx } from "../keymap/runsView.js"
@@ -15,6 +16,9 @@ import {
 	workflowRunDetailsFor,
 } from "../ui/runs/atoms.js"
 import { failureRowIndices, flattenRunRows, type RunDetailRow } from "../ui/runs/runsRows.js"
+
+const idleRuns = Atom.make(AsyncResult.initial<readonly WorkflowRun[]>())
+const idleRunDetails = Atom.make(AsyncResult.initial<WorkflowRunDetails>())
 
 const clamp = (value: number, max: number) => Math.max(0, Math.min(value, Math.max(0, max)))
 
@@ -53,14 +57,14 @@ export const useRunsView = (selectedPullRequest: PullRequestItem | null, halfPag
 	const [detailSelection, setDetailSelection] = useAtom(runDetailSelectionAtom)
 	const openUrl = useAtomSet(openUrlAtom, { mode: "promise" })
 
-	const runsListKey = selectedPullRequest ? runsKey(selectedPullRequest) : null
-	const runsResult = useAtomValue(pullRequestRunsFor(runsListKey ?? "\u0000\u0000"))
+	const runsListKey = runsFullView && selectedPullRequest ? runsKey(selectedPullRequest) : null
+	const runsResult = useAtomValue(runsListKey ? pullRequestRunsFor(runsListKey) : idleRuns)
 	const runsState = useMemo<ResultState<readonly WorkflowRun[]>>(() => toState(runsResult), [runsResult])
 	const runs: readonly WorkflowRun[] = runsState.status === "ready" ? runsState.value : []
 
 	const inDetail = selectedRunId !== null
-	const detailAtomKey = selectedPullRequest && selectedRunId !== null ? runDetailKey(selectedPullRequest.repository, selectedRunId) : null
-	const detailResult = useAtomValue(workflowRunDetailsFor(detailAtomKey ?? "\u0000\u0000"))
+	const detailAtomKey = runsFullView && selectedPullRequest && selectedRunId !== null ? runDetailKey(selectedPullRequest.repository, selectedRunId) : null
+	const detailResult = useAtomValue(detailAtomKey ? workflowRunDetailsFor(detailAtomKey) : idleRunDetails)
 	const detailState = detailAtomKey ? toState(detailResult) : null
 	const detailRun = detailState?.status === "ready" ? detailState.value : null
 	const detailRows = useMemo(() => (detailRun ? flattenRunRows(detailRun) : []), [detailRun])

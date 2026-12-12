@@ -1,5 +1,5 @@
 import { context } from "@ghui/keymap"
-import { countedVerticalBindings } from "./helpers.ts"
+import { backKeys, countedVerticalBindings } from "./helpers.ts"
 
 export type DiffSide = "LEFT" | "RIGHT"
 export type DiffAlign = "center" | "top" | "bottom"
@@ -20,7 +20,6 @@ export interface DiffViewCtx {
 	readonly selectSide: (side: DiffSide) => void
 	readonly openChangedFiles: () => void
 	readonly toggleFilePanel: () => void
-	readonly openSubmitReview: () => void
 	readonly nextFile: () => void
 	readonly previousFile: () => void
 	readonly openInBrowser: () => void
@@ -30,7 +29,7 @@ export interface DiffViewCtx {
 const Diff = context<DiffViewCtx>()
 
 export const diffViewKeymap = Diff(
-	{ id: "diff.escape", title: "Close diff / clear range", keys: ["escape"], run: (s) => s.handleEscape() },
+	{ id: "diff.escape", title: "Close diff / clear range", keys: [...backKeys], run: (s) => s.handleEscape() },
 	{ id: "diff.open-comment", title: "Open / add comment", keys: ["return"], run: (s) => s.openSelectedComment() },
 	{ id: "diff.toggle-range", title: "Toggle comment range", keys: ["v"], run: (s) => s.toggleRange() },
 	{ id: "diff.toggle-view", title: "Toggle split/unified", keys: ["shift+v"], run: (s) => s.toggleView() },
@@ -83,7 +82,6 @@ export const diffViewKeymap = Diff(
 	{ id: "diff.toggle-file-panel", title: "Toggle file panel", keys: ["shift+f"], run: (s) => s.toggleFilePanel() },
 	{ id: "diff.next-file", title: "Next file", keys: ["]"], run: (s) => s.nextFile() },
 	{ id: "diff.previous-file", title: "Previous file", keys: ["["], run: (s) => s.previousFile() },
-	{ id: "diff.submit-review", title: "Review pull request", keys: ["shift+r"], run: (s) => s.openSubmitReview() },
 
 	// Boundary jumps + align
 	{ id: "diff.first", title: "First comment", keys: ["g g"], run: (s) => s.moveAnchorToBoundary("first") },

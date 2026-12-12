@@ -13,6 +13,7 @@ export const labelModalKeymap = Label(
 	...selectionModalBindings<LabelModalCtx>({
 		id: "label-modal",
 		cancelTitle: "Close",
+		cancelKeys: ["escape"],
 		close: (s) => s.closeModal(),
 		confirm: { title: "Toggle label", run: (s) => s.toggleSelected() },
 		move: (s, delta) => s.moveSelection(delta),

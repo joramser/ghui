@@ -5,7 +5,8 @@ import { devLog } from "../devLog.js"
 import type { PullRequestItem } from "../domain.js"
 import { type PullRequestView, nextView, viewCacheKey, viewEquals } from "../pullRequestViews.js"
 import { issueViewForPullRequestView } from "../viewSync.js"
-import { type WorkspaceSurface, nextWorkspaceSurface } from "../workspaceSurfaces.js"
+import { type WorkspaceSurface, type WorkspaceTab, pullRequestTab, nextWorkspaceSurface } from "../workspaceSurfaces.js"
+import { runsFullViewAtom } from "../ui/runs/atoms.js"
 import { queueSelectionAtom } from "../ui/pullRequests/atoms.js"
 import { recentRepositoriesAtom, workspaceScopeAtom } from "../workspace/atoms.js"
 import type { IssueView } from "../issueViews.js"
@@ -39,7 +40,7 @@ export interface UseWorkspaceNavigationInput {
 	readonly setRecentlyCompletedPullRequests: (next: Record<string, PullRequestItem>) => void
 	readonly setActiveWorkspaceSurface: (next: WorkspaceSurface) => void
 	readonly activeWorkspaceSurface: WorkspaceSurface
-	readonly workspaceTabSurfaces: readonly WorkspaceSurface[]
+	readonly workspaceTabSurfaces: readonly WorkspaceTab[]
 	readonly selectedRepository: string | null
 	readonly refreshGenerationRef: MutableRefObject<number>
 	readonly resetHydration: () => void
@@ -49,7 +50,7 @@ export interface UseWorkspaceNavigationInput {
 export interface WorkspaceNavigation {
 	readonly switchViewTo: (view: PullRequestView) => void
 	readonly switchQueueMode: (delta: 1 | -1) => void
-	readonly switchWorkspaceSurface: (surface: WorkspaceSurface) => void
+	readonly switchWorkspaceSurface: (surface: WorkspaceTab) => void
 	readonly cycleWorkspaceSurface: (delta: 1 | -1) => void
 	readonly goUpWorkspaceScope: () => boolean
 }
@@ -92,11 +93,16 @@ export const useWorkspaceNavigation = (input: UseWorkspaceNavigationInput): Work
 		resetHydration,
 		resetLoadingMore,
 	} = input
+	const setRunsFullView = useAtomSet(runsFullViewAtom)
 	const setRecentRepositories = useAtomSet(recentRepositoriesAtom)
 	const setWorkspaceScope = useAtomSet(workspaceScopeAtom)
 
 	const switchViewTo = (view: PullRequestView) => {
 		devLog("switchViewTo:enter", { from: activeView, to: view, equal: viewEquals(view, activeView) })
+		if (activeWorkspaceSurface === "repos") setActiveWorkspaceSurface("pullRequests")
+		setCommentsViewActive(false)
+		setRunsFullView(false)
+		setFilterMode(false)
 		if (viewEquals(view, activeView)) {
 			if (view.repository !== selectedRepository) setWorkspaceScope(workspaceScopeForRepository(view.repository))
 			return
@@ -120,55 +126,26 @@ export const useWorkspaceNavigation = (input: UseWorkspaceNavigationInput): Work
 		cancelRefreshToast()
 		if (view._tag === "Repository") {
 			setRecentRepositories((current) => [view.repository, ...current.filter((repository) => repository !== view.repository)].slice(0, 12))
-			if (activeWorkspaceSurface === "repos") setActiveWorkspaceSurface("pullRequests")
-		} else if (view.repository === null && selectedRepository !== null) {
-			setActiveWorkspaceSurface("repos")
 		}
 	}
 
 	const switchQueueMode = (delta: 1 | -1) => switchViewTo(nextView(activeView, activeViews, delta))
 
-	const switchWorkspaceSurface = (surface: WorkspaceSurface) => {
-		if (!workspaceTabSurfaces.includes(surface)) return
-		if (surface === activeWorkspaceSurface) return
-		setActiveWorkspaceSurface(surface)
-		setDetailFullView(false)
-		setDiffFullView(false)
-		setCommentsViewActive(false)
-		setDiffCommentRangeStartIndex(null)
-		setFilterMode(false)
-		setFilterDraft(filterQuery)
-		setNotice(null)
-		// Previously this unconditionally synced the issue view to whatever
-		// the current PR view projects to — but a tab toggle should not
-		// clobber a filter the user explicitly applied to the issue surface
-		// (e.g. "author:@me" applied via the filter modal). The PR
-		// `switchViewTo` path keeps them in sync when the PR view actually
-		// changes; that's enough.
-		// The PR-side selection reset is also gone: switching tabs and
-		// coming back kept `selectedIndex`/`selectedRepositoryIndex` intact,
-		// so symmetric behaviour for issues is to keep `selectedIssueIndex`
-		// too. `useClampedIndex` will rein in any stale value if the list
-		// shrunk in the meantime.
+	const switchWorkspaceSurface = (tab: WorkspaceTab) => {
+		if (tab !== "authored" && tab !== "assigned") return
+		switchViewTo({ _tag: "Queue", mode: tab, repository: selectedRepository })
 	}
 
-	const cycleWorkspaceSurface = (delta: 1 | -1) => switchWorkspaceSurface(nextWorkspaceSurface(activeWorkspaceSurface, delta, workspaceTabSurfaces))
+	const cycleWorkspaceSurface = (delta: 1 | -1) =>
+		switchWorkspaceSurface(nextWorkspaceSurface(activeWorkspaceSurface === "pullRequests" ? pullRequestTab(activeView) : activeWorkspaceSurface, delta, workspaceTabSurfaces))
 
 	const goUpWorkspaceScope = (): boolean => {
-		if (!selectedRepository) return false
-		// Route through `switchViewTo` so the activeView atom write propagates
-		// cleanly through the same atom-graph path as every other nav action.
-		// Earlier attempt to call `setActiveView`/`setActiveIssueView`/
-		// `setActiveWorkspaceSurface` directly (to skip PR-scoped side effects
-		// when triggered from the Issue surface) left the runtime atom graph
-		// in a state where the next `switchViewTo` invocation no longer
-		// triggered `pullRequestsAtom`'s body — so reopening any repo from
-		// the global Repos hub hung forever on "Loading pull requests...".
-		// The trade-off is worth it: a single extra invalidation cycle vs.
-		// a complete freeze. See the audit note in
-		// `plans/app-shell-deepening.md` for the underlying effect-atom
-		// dep-tracking quirk this is dodging.
-		switchViewTo({ _tag: "Queue", mode: "authored", repository: null })
+		if (activeWorkspaceSurface === "repos") {
+			setActiveWorkspaceSurface("pullRequests")
+			return true
+		}
+		if (!selectedRepository && workspaceTabSurfaces.includes(pullRequestTab(activeView))) return false
+		switchViewTo({ _tag: "Queue", mode: activeView._tag === "Queue" && activeView.mode === "assigned" ? "assigned" : "authored", repository: null })
 		return true
 	}
 

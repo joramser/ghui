@@ -37,7 +37,9 @@ export const App = ({ systemThemeGeneration = 0 }: AppProps) => {
 	if (shell.isInitialLoading) {
 		return (
 			<box width={shell.terminalWidth} height={shell.terminalHeight} flexDirection="column" backgroundColor={colors.background}>
-				<LoadingLogoPane content={shell.detailPlaceholderContent} width={shell.contentWidth} height={shell.terminalHeight} frame={shell.loadingFrame} />
+				<LoadingLogoPane content={shell.detailPlaceholderContent} width={shell.contentWidth} height={shell.terminalHeight - 2} frame={shell.loadingFrame} />
+				<Divider width={shell.contentWidth} />
+				<WorkspaceFooter {...shell.footerProps} />
 			</box>
 		)
 	}
@@ -59,7 +61,7 @@ export const App = ({ systemThemeGeneration = 0 }: AppProps) => {
 				<>
 					<box paddingRight={1} backgroundColor={colors.background}>
 						<WorkspaceTabs
-							activeSurface={shell.activeWorkspaceSurface}
+							activeSurface={shell.activeTab}
 							width={Math.max(24, shell.contentWidth - 1)}
 							surfaces={shell.workspaceTabSurfaces}
 							counts={shell.workspaceTabCounts}

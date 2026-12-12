@@ -213,10 +213,16 @@ export const ownCommentReasonAtom = Atom.make((get): string | null => {
 const queueViewFor = (mode: PullRequestUserQueueMode, repository: string | null): PullRequestView => ({ _tag: "Queue", mode, repository })
 
 export const queueViewAlreadyActiveReasonAtom = (mode: PullRequestUserQueueMode): Atom.Atom<string | null> =>
-	Atom.make((get) => (viewEquals(get(activeViewAtom), queueViewFor(mode, get(selectedRepositoryAtom))) ? "Already showing this view." : null))
+	Atom.make((get) =>
+		get(workspaceSurfaceAtom) === "pullRequests" && viewEquals(get(activeViewAtom), queueViewFor(mode, get(selectedRepositoryAtom))) ? "Already showing this view." : null,
+	)
 
 export const queueViewSubtitleAtom = (mode: PullRequestUserQueueMode): Atom.Atom<string> =>
-	Atom.make((get) => (viewEquals(get(activeViewAtom), queueViewFor(mode, get(selectedRepositoryAtom))) ? "Already showing this view" : "Switch pull request view"))
+	Atom.make((get) =>
+		get(workspaceSurfaceAtom) === "pullRequests" && viewEquals(get(activeViewAtom), queueViewFor(mode, get(selectedRepositoryAtom)))
+			? "Already showing this view"
+			: "Switch pull request view",
+	)
 
 export const queueViewTitleFor = (mode: PullRequestUserQueueMode): string => `Show ${viewLabel(queueViewFor(mode, null))} view`
 

@@ -159,11 +159,29 @@ export const getCheckInfoFromContexts = (contexts: readonly RawCheckContext[]): 
 // PR / Issue / Repository / MergeInfo parsing
 // ---------------------------------------------------------------------------
 
+export const inboxMetadata = (item: Pick<RawPullRequestSummaryNode, "assignees" | "reviewRequests" | "comments" | "reviews">): NonNullable<PullRequestItem["inbox"]> => {
+	const assignees = item.assignees?.nodes.flatMap((person) => (person ? [person] : [])) ?? []
+	const reviewers = item.reviewRequests?.nodes.flatMap((request) => (request?.requestedReviewer ? [request.requestedReviewer] : [])) ?? []
+	const fromSomeoneElse = (entry: NonNullable<NonNullable<typeof item.comments>["nodes"][number]>) =>
+		!entry.viewerDidAuthor && entry.author?.__typename === "User" && !entry.author.login.endsWith("[bot]")
+	const feedback =
+		item.comments?.nodes.some((comment) => comment && fromSomeoneElse(comment)) ||
+		item.reviews?.nodes.some((review) => review && fromSomeoneElse(review) && (review.bodyText.trim() || review.comments.totalCount > 0))
+	const incomplete = [item.comments, item.reviews].some((page) => !page || page.totalCount > page.nodes.length)
+	return {
+		assignees: assignees.map((person) => person.login),
+		reviewers: reviewers.flatMap((person) => person.login ?? person.combinedSlug ?? []),
+		direct: [...assignees, ...reviewers].some((person) => person.isViewer),
+		feedback: feedback ? "yes" : incomplete ? "unknown" : "none",
+	}
+}
+
 export const parsePullRequestSummary = (item: RawPullRequestSummaryNode): PullRequestItem => {
 	const checkInfo = getCheckInfoFromContexts(item.statusCheckRollup?.contexts.nodes ?? [])
 	return {
 		repository: item.repository.nameWithOwner,
 		author: item.author?.login ?? "unknown",
+		inbox: inboxMetadata(item),
 		headRefOid: item.headRefOid,
 		headRefName: item.headRefName,
 		baseRefName: item.baseRefName,

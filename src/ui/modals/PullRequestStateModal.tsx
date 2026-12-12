@@ -42,7 +42,7 @@ export const PullRequestStateModal = ({
 					items={[
 						{ key: "↑↓", label: "choose" },
 						{ key: "enter", label: "apply" },
-						{ key: "esc", label: "cancel" },
+						{ key: "b", label: "cancel" },
 					]}
 				/>
 			}

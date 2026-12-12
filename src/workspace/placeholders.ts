@@ -31,7 +31,7 @@ export const getDetailPlaceholderContent = ({ status, retryProgress, loadingIndi
 		return { title: "Could not load pull requests", hint: "Press r to retry" }
 	}
 	if (visibleCount === 0 && filterText.length > 0) {
-		return { title: "No matching pull requests", hint: "Press esc to clear the filter" }
+		return { title: "No matching pull requests", hint: "Press b to clear the filter" }
 	}
 	if (visibleCount === 0) {
 		return { title: "No open pull requests", hint: "Press r to refresh" }

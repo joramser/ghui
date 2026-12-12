@@ -1,6 +1,7 @@
 import type { CommandConfig } from "@ghui/keymap"
 
 const MAX_COUNT_PREFIX = 99
+export const backKeys = ["b", "shift+b"] as const
 
 const countSequence = (count: number, key: string) => `${String(count).split("").join(" ")} ${key}`
 
@@ -46,7 +47,7 @@ export interface SelectionModalOptions<C> extends ConfirmModalOptions<C> {
 }
 
 /**
- * Two-button modal bindings: escape closes, return confirms. Used by
+ * Two-button modal bindings: b closes, return confirms. Used by
  * confirmation modals (close PR, delete comment, etc.).
  */
 export const confirmModalBindings = <C>(options: ConfirmModalOptions<C>): readonly CommandConfig<C>[] => {
@@ -57,11 +58,11 @@ export const confirmModalBindings = <C>(options: ConfirmModalOptions<C>): readon
 		run: options.confirm.run,
 		...(options.confirm.enabled ? { enabled: options.confirm.enabled } : {}),
 	}
-	return [{ id: `${options.id}.cancel`, title: options.cancelTitle ?? "Cancel", keys: [...(options.cancelKeys ?? ["escape"])], run: options.close }, confirm]
+	return [{ id: `${options.id}.cancel`, title: options.cancelTitle ?? "Cancel", keys: [...(options.cancelKeys ?? backKeys)], run: options.close }, confirm]
 }
 
 /**
- * List-picker modal bindings: escape closes, return confirms the highlighted
+ * List-picker modal bindings: b closes, return confirms the highlighted
  * entry, up/down move the highlight. Centralizes the default nav chords so
  * every selection modal stays in lock-step.
  */

@@ -126,6 +126,16 @@ describe("mergeCachedDetails", () => {
 })
 
 describe("freshPullRequestLoad", () => {
+	test("overlapping direct and team results keep one row per URL, direct first", () => {
+		const view = { _tag: "Queue", mode: "assigned", repository: null } as const
+		const direct = pullRequest()
+		const otherRepo = pullRequest({ repository: "owner/other", url: "https://github.com/owner/other/pull/1" })
+		const page = { items: [direct, otherRepo, { ...direct, title: "Team match" }], endCursor: "team:next", hasNextPage: true }
+		const load = freshPullRequestLoad(view, page, undefined, 3)
+		expect(load.data).toEqual([direct, otherRepo])
+		expect(load.hasNextPage).toBe(true)
+		expect(load.endCursor).toBe("team:next")
+	})
 	test("accepts an authoritative empty refresh over cached rows", () => {
 		const view = { _tag: "Repository", repository: "owner/repo" } as const
 		const previous = { view, data: [pullRequest()], fetchedAt: new Date(), endCursor: "cursor", hasNextPage: false }

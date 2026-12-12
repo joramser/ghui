@@ -1,10 +1,10 @@
 import { TextAttributes } from "@opentui/core"
 import type { LoadStatus, PullRequestItem } from "../domain.js"
-import { daysOpen } from "../date.js"
+import { calendarDaysAgo, daysOpen } from "../date.js"
 import { colors } from "./colors.js"
 import { SelectableRow, useHoverState } from "./listSelection/SelectableRow.js"
 import { fitCell, MatchedCell, PlainLine, SectionTitle, TextLine } from "./primitives.js"
-import { pullRequestRowDisplay, repoColor, reviewIcon } from "./pullRequests.js"
+import { authoredGroups, pullRequestRowDisplay, repoColor, reviewIcon } from "./pullRequests.js"
 
 export type PullRequestGroups = Array<[string, PullRequestItem[]]>
 
@@ -13,8 +13,16 @@ const pullRequestListRowHeight = (row: PullRequestListRow) => (row._tag === "pul
 export type PullRequestListRow =
 	| { readonly _tag: "title" }
 	| { readonly _tag: "message"; readonly text: string; readonly color: string }
-	| { readonly _tag: "group"; readonly repository: string; readonly pullRequests: readonly PullRequestItem[] }
-	| { readonly _tag: "pull-request"; readonly pullRequest: PullRequestItem; readonly numberWidth: number; readonly ageWidth: number; readonly compact: boolean }
+	| { readonly _tag: "repository"; readonly groupLabel: string; readonly repository: string }
+	| { readonly _tag: "group"; readonly label: string }
+	| {
+			readonly _tag: "pull-request"
+			readonly pullRequest: PullRequestItem
+			readonly numberWidth: number
+			readonly ageWidth: number
+			readonly authored: boolean
+			readonly compact: boolean
+	  }
 	| { readonly _tag: "load-more"; readonly text: string }
 
 const GROUP_ICON = "◆"
@@ -22,7 +30,7 @@ const GROUP_ICON = "◆"
 const getRowLayout = (contentWidth: number, numberWidth: number, ageWidth: number) => {
 	const reviewWidth = 1
 	const checkWidth = 2
-	const fixedWidth = reviewWidth + 1 + numberWidth + 1 + checkWidth + ageWidth
+	const fixedWidth = reviewWidth + 4 + numberWidth + 1 + checkWidth + ageWidth
 	const titleWidth = Math.max(8, contentWidth - fixedWidth)
 	return { reviewWidth, checkWidth, ageWidth, numberWidth, titleWidth }
 }
@@ -33,9 +41,9 @@ const groupNumberWidth = (pullRequests: readonly PullRequestItem[]) => {
 	return maxLen + 1
 }
 
-const groupAgeWidth = (pullRequests: readonly PullRequestItem[]) => {
+const groupAgeWidth = (pullRequests: readonly PullRequestItem[], authored: boolean) => {
 	if (pullRequests.length === 0) return 4
-	const maxLen = Math.max(...pullRequests.map((pr) => `${daysOpen(pr.updatedAt)}d`.length))
+	const maxLen = Math.max(...pullRequests.map((pr) => `${authored ? calendarDaysAgo(pr.createdAt) : daysOpen(pr.updatedAt)}d`.length))
 	return Math.max(4, maxLen + 1)
 }
 
@@ -79,11 +87,20 @@ export const buildPullRequestListRows = ({
 	if (status === "error") rows.push({ _tag: "message", text: `- ${error ?? "Could not load pull requests."}`, color: colors.error })
 	if (status === "ready" && itemCount === 0)
 		rows.push({ _tag: "message", text: filterText.length > 0 ? "- No matching pull requests." : "- No open pull requests.", color: colors.muted })
-	for (const [repository, pullRequests] of groups) {
-		if (showRepositoryGroups) rows.push({ _tag: "group", repository, pullRequests })
+	for (const [label, pullRequests] of groups) {
+		if (showRepositoryGroups) rows.push({ _tag: "group", label })
 		const numberWidth = groupNumberWidth(pullRequests)
-		const ageWidth = groupAgeWidth(pullRequests)
-		for (const pullRequest of pullRequests) rows.push({ _tag: "pull-request", pullRequest, numberWidth, ageWidth, compact })
+		const authored = authoredGroups.some((date) => date === label)
+		const ageWidth = groupAgeWidth(pullRequests, authored)
+		const showRepoHeadings = showRepositoryGroups && pullRequests.some((pr) => pr.repository !== pullRequests[0]?.repository)
+		let previousRepo: string | undefined
+		for (const pullRequest of pullRequests) {
+			if (showRepoHeadings && previousRepo !== pullRequest.repository) {
+				rows.push({ _tag: "repository", groupLabel: label, repository: pullRequest.repository })
+				previousRepo = pullRequest.repository
+			}
+			rows.push({ _tag: "pull-request", pullRequest, numberWidth, ageWidth, authored, compact })
+		}
 	}
 	if (status === "ready" && itemCount > 0 && (hasMore || isLoadingMore)) {
 		rows.push({
@@ -114,8 +131,10 @@ const PullRequestRow = ({
 	contentWidth,
 	numWidth,
 	ageColWidth,
+	authored,
 	filterText,
 	compact,
+	showInlineAuthor,
 	onSelect,
 	onHoverChange,
 }: {
@@ -125,17 +144,21 @@ const PullRequestRow = ({
 	contentWidth: number
 	numWidth: number
 	ageColWidth: number
+	authored: boolean
 	filterText: string
 	compact: boolean
+	showInlineAuthor: boolean
 	onSelect: () => void
 	onHoverChange: (hovered: boolean) => void
 }) => {
-	const ageText = `${daysOpen(pullRequest.updatedAt)}d`
+	const ageText = `${authored ? calendarDaysAgo(pullRequest.createdAt) : daysOpen(pullRequest.updatedAt)}d`
 	const title = pullRequest.title.trim()
+	const feedback = pullRequest.inbox?.feedback
+	const marker = feedback === "yes" ? "✉" : feedback === "unknown" ? "?" : " "
 	const { reviewWidth, checkWidth, ageWidth, numberWidth, titleWidth } = getRowLayout(contentWidth, numWidth, ageColWidth)
-	const rowWidth = reviewWidth + 1 + numberWidth + 1 + titleWidth + checkWidth + ageWidth
+	const rowWidth = reviewWidth + 4 + numberWidth + 1 + titleWidth + checkWidth + ageWidth
 	const fillerWidth = Math.max(0, contentWidth - rowWidth)
-	const metaIndentWidth = reviewWidth + 1
+	const metaIndentWidth = reviewWidth + 4
 	const metaWidth = Math.max(8, contentWidth - metaIndentWidth)
 	const branchText =
 		pullRequest.headRefName === pullRequest.baseRefName
@@ -144,6 +167,8 @@ const PullRequestRow = ({
 				? pullRequest.headRefName
 				: `${pullRequest.headRefName} → ${pullRequest.baseRefName}`
 	const authorText = `@${pullRequest.author}`
+	const inlineAuthorWidth = showInlineAuthor ? Math.min(authorText.length, Math.floor((titleWidth - 1) / 2)) : 0
+	const inlineAuthorSpace = inlineAuthorWidth > 0 ? inlineAuthorWidth + 1 : 0
 	const branchWidth = branchText ? Math.max(0, metaWidth - authorText.length - 1) : 0
 	const display = pullRequestRowDisplay(pullRequest, selected)
 
@@ -152,15 +177,22 @@ const PullRequestRow = ({
 			{(rowBg) => (
 				<>
 					<TextLine width={contentWidth} fg={display.rowFg} bg={rowBg}>
+						<span fg={colors.accent}>{selected ? "▸ " : "  "}</span>
 						<span fg={display.indicatorFg}>{fitCell(reviewIcon(pullRequest), reviewWidth)}</span>
-						<span> </span>
+						<span fg={colors.accent}>{marker} </span>
 						<span fg={display.numberFg}>
 							<MatchedCell text={`#${pullRequest.number}`} width={numberWidth} query={filterText} align="right" />
 						</span>
 						<span> </span>
 						<span>
-							<MatchedCell text={title} width={titleWidth} query={filterText} />
+							<MatchedCell text={title} width={titleWidth - inlineAuthorSpace} query={filterText} />
 						</span>
+						{inlineAuthorWidth > 0 ? (
+							<span fg={colors.muted}>
+								{" "}
+								<MatchedCell text={authorText} width={inlineAuthorWidth} query={filterText} />
+							</span>
+						) : null}
 						<span fg={colors.muted}>{fitCell(ageText, ageWidth, "right")}</span>
 						<span fg={display.checkFg}>{fitCell(display.checkText, checkWidth, "right")}</span>
 						{fillerWidth > 0 ? <span>{" ".repeat(fillerWidth)}</span> : null}
@@ -200,6 +232,7 @@ export const PullRequestList = ({
 	showTitle = true,
 	showRepositoryGroups = true,
 	compact = false,
+	showInlineAuthor = false,
 }: {
 	groups: PullRequestGroups
 	selectedUrl: string | null
@@ -217,6 +250,7 @@ export const PullRequestList = ({
 	showTitle?: boolean
 	showRepositoryGroups?: boolean
 	compact?: boolean
+	showInlineAuthor?: boolean
 }) => {
 	const rows = buildPullRequestListRows({
 		groups,
@@ -248,8 +282,17 @@ export const PullRequestList = ({
 							)}
 						</SelectableRow>
 					)
-				if (row._tag === "group") return <GroupTitle key={`group-${row.repository}`} label={row.repository} color={repoColor(row.repository)} filterText={filterText} />
+				if (row._tag === "group") return <GroupTitle key={`group-${row.label}`} label={row.label} color={repoColor(row.label)} filterText={filterText} />
 
+				if (row._tag === "repository")
+					return (
+						<TextLine key={`repo-${row.groupLabel}-${row.repository}`} width={contentWidth}>
+							<span fg={colors.separator}>{"  └ "}</span>
+							<span fg={repoColor(row.repository)} attributes={TextAttributes.BOLD}>
+								<MatchedCell text={row.repository} width={Math.max(1, contentWidth - 4)} query={filterText} />
+							</span>
+						</TextLine>
+					)
 				const pullRequestUrl = row.pullRequest.url
 				return (
 					<PullRequestRow
@@ -260,8 +303,10 @@ export const PullRequestList = ({
 						contentWidth={contentWidth}
 						numWidth={row.numberWidth}
 						ageColWidth={row.ageWidth}
+						authored={row.authored}
 						filterText={filterText}
 						compact={row.compact}
+						showInlineAuthor={showInlineAuthor}
 						onSelect={() => onSelectPullRequest(pullRequestUrl)}
 						onHoverChange={onHoverChange(pullRequestUrl)}
 					/>

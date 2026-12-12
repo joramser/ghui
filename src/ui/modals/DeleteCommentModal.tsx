@@ -40,7 +40,7 @@ export const DeleteCommentModal = ({
 				<HintRow
 					items={[
 						{ key: "enter", label: "delete" },
-						{ key: "esc", label: "cancel" },
+						{ key: "b", label: "cancel" },
 					]}
 				/>
 			}

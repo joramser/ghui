@@ -107,6 +107,27 @@ describe("GitHubService list queries", () => {
 		expect(recorder.filter((call) => call.args[0] === "api" && call.args[1] === "user")).toHaveLength(1)
 	})
 
+	test("assigned pagination switches from direct requests to scoped team requests", async () => {
+		const recorder: RecordedCall[] = []
+		const search = JSON.parse(repositoryPullRequestListResponse).data.repository.pullRequests
+		const layer = GitHubService.layerNoDeps.pipe(Layer.provide(fakeCommandRunner(JSON.stringify({ data: { search } }), recorder)))
+		const page = (cursor: string | null) =>
+			runWith(
+				GitHubService.use((github) => github.listPullRequestPage({ kind: "pullRequest", mode: "assigned", repository: "owner/repo", cursor, pageSize: 1 })),
+				layer,
+			)
+		const first = await page(null)
+		expect(first.hasNextPage).toBe(true)
+		const second = await page(first.endCursor)
+		expect(second.hasNextPage).toBe(false)
+		const calls = recorder.filter((call) => call.args[1] === "graphql")
+		expect(calls.map((call) => call.args.find((arg) => arg.startsWith("searchQuery=")))).toEqual([
+			"searchQuery=is:pr (assignee:@me OR user-review-requested:@me) repo:owner/repo is:open archived:false sort:updated-desc",
+			"searchQuery=is:pr review-requested:@me -user-review-requested:@me -assignee:@me repo:owner/repo is:open archived:false sort:updated-desc",
+		])
+		expect(calls[1]?.args.some((arg) => arg.startsWith("after="))).toBe(false)
+	})
+
 	test("repository PR list query omits expensive status checks", async () => {
 		const recorder: RecordedCall[] = []
 		const layer = GitHubService.layerNoDeps.pipe(Layer.provide(fakeCommandRunner(repositoryPullRequestListResponse, recorder)))

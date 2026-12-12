@@ -1,36 +1,44 @@
-import { fitCell } from "../ui/primitives.js"
+import type { RetryProgress } from "../ui/FooterHints.js"
+import { trimCell } from "../ui/primitives.js"
 
 export interface HeaderDerivations {
 	readonly headerRight: string
 	readonly headerLeftWidth: number
-	readonly footerNotice: string | null
 	readonly homeCrumb: string
 	readonly breadcrumbSeparator: string
 	readonly breadcrumbSeparatorText: string
 	readonly headerRepoWidth: number
 }
 
-/**
- * Pure header/footer text math:
- *   - `@username` chip on the right,
- *   - the truncated notice string (or null),
- *   - the breadcrumb separator + repo slot widths used by `WorkspaceHeader`.
- */
 export const computeHeaderDerivations = (input: {
+	readonly title: string
 	readonly username: string | null
 	readonly notice: string | null
+	readonly filterMode: boolean
+	readonly visibleFilterText: string
+	readonly filterPlaceholder: string
+	readonly retryProgress: RetryProgress
+	readonly loadingIndicator: string | null
 	readonly headerFooterWidth: number
 	readonly selectedRepository: string | null
 }): HeaderDerivations => {
-	const { username, notice, headerFooterWidth, selectedRepository } = input
-	const headerRight = username ? `@${username}` : ""
-	const headerLeftWidth = Math.max(0, headerFooterWidth - headerRight.length)
-	const footerNotice = notice ? fitCell(notice, headerFooterWidth) : null
-	const homeCrumb = "HOME"
+	const { username, notice, headerFooterWidth, selectedRepository, retryProgress, visibleFilterText, loadingIndicator } = input
+	const homeCrumb = input.title
 	const breadcrumbSeparator = "/"
 	const breadcrumbSeparatorText = ` ${breadcrumbSeparator} `
+	const available = headerFooterWidth - homeCrumb.length - (selectedRepository ? breadcrumbSeparatorText.length + 1 : 0) - 1
+	const status = () => {
+		if (input.filterMode) return visibleFilterText ? `/ ${visibleFilterText.slice(-(available - 3))}█` : `/ █ ${input.filterPlaceholder}`
+		if (notice) return notice
+		if (retryProgress._tag === "Retrying") return `Retry ${retryProgress.attempt}/${retryProgress.max}`
+		if (visibleFilterText) return `/ ${visibleFilterText}`
+		if (loadingIndicator) return `${loadingIndicator} loading`
+		return username ? `@${username}` : ""
+	}
+	const headerRight = trimCell(status(), available)
+	const headerLeftWidth = headerFooterWidth - headerRight.length
 	const headerRepoWidth = selectedRepository ? Math.max(0, headerLeftWidth - homeCrumb.length - breadcrumbSeparatorText.length) : 0
-	return { headerRight, headerLeftWidth, footerNotice, homeCrumb, breadcrumbSeparator, breadcrumbSeparatorText, headerRepoWidth }
+	return { headerRight, headerLeftWidth, homeCrumb, breadcrumbSeparator, breadcrumbSeparatorText, headerRepoWidth }
 }
 
 /**

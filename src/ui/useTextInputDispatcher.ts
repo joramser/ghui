@@ -1,5 +1,5 @@
 import { useKeyboard } from "@opentui/react"
-import type { WorkspaceSurface } from "../workspaceSurfaces.js"
+import type { WorkspaceTab } from "../workspaceSurfaces.js"
 import { type CommentEditorValue, insertText } from "./commentEditor.js"
 import type { ChangedFilesModalState, CommandPaletteState, LabelModalState, OpenRepositoryModalState, SubmitReviewModalState, ThemeModalState } from "./modals.js"
 import { editSingleLineInput, isSingleLineInputKey, printableKeyText } from "./singleLineInput.js"
@@ -16,18 +16,15 @@ export interface UseTextInputDispatcherInput {
 	readonly changedFilesModalActive: boolean
 	readonly labelModalActive: boolean
 	readonly filterMode: boolean
-	readonly detailFullView: boolean
-	readonly diffFullView: boolean
-	readonly commentsViewActive: boolean
+	readonly listMode: boolean
 
 	// Modal sub-state needed for routing
 	readonly themeModal: ThemeModalState
 	readonly submitReviewModal: SubmitReviewModalState
 
-	// Workspace surface tabs (for 1/2/3 numeric shortcuts)
-	readonly workspaceTabSurfaces: readonly WorkspaceSurface[]
-	readonly activeWorkspaceSurface: WorkspaceSurface
-	readonly switchWorkspaceSurface: (surface: WorkspaceSurface) => void
+	// Workspace surface tabs (for 1/2 numeric shortcuts)
+	readonly workspaceTabSurfaces: readonly WorkspaceTab[]
+	readonly switchWorkspaceSurface: (surface: WorkspaceTab) => void
 
 	// Per-modal text-input setters
 	readonly setCommandPalette: (next: CommandPaletteState | ((prev: CommandPaletteState) => CommandPaletteState)) => void
@@ -79,20 +76,13 @@ export const useTextInputDispatcher = (input: UseTextInputDispatcherInput): void
 			return
 		}
 
-		// Numeric tab shortcuts (1/2/3) — only active in list mode (no modal,
+		// Numeric tab shortcuts (1/2) — only active in list mode (no modal,
 		// no full-view, no filter editing).
-		if (!input.filterMode && !input.detailFullView && !input.diffFullView && !input.commentsViewActive) {
+		if (input.listMode) {
 			const text = printableKeyText(key)
-			if (text === "1") {
-				input.switchWorkspaceSurface(input.workspaceTabSurfaces[0] ?? input.activeWorkspaceSurface)
-				return
-			}
-			if (text === "2") {
-				input.switchWorkspaceSurface(input.workspaceTabSurfaces[1] ?? input.activeWorkspaceSurface)
-				return
-			}
-			if (text === "3") {
-				input.switchWorkspaceSurface(input.workspaceTabSurfaces[2] ?? input.activeWorkspaceSurface)
+			const tab = input.workspaceTabSurfaces[Number(text) - 1]
+			if (tab) {
+				input.switchWorkspaceSurface(tab)
 				return
 			}
 		}

@@ -19,15 +19,15 @@ describe("command runtime", () => {
 			registry.set(commentsViewActiveAtom, true)
 			registry.set(diffCommentRangeStartIndexAtom, 4)
 			registry.set(filterModeAtom, true)
-			await Effect.runPromise(dispatchCommand("workspace.issues").pipe(Effect.provideService(AtomRegistry.AtomRegistry, registry)))
+			await Effect.runPromise(dispatchCommand("workspace.repos").pipe(Effect.provideService(AtomRegistry.AtomRegistry, registry)))
 			const first = { surface: registry.get(workspaceSurfaceAtom), detail: registry.get(detailFullViewAtom), diff: registry.get(diffFullViewAtom), comments: registry.get(commentsViewActiveAtom), range: registry.get(diffCommentRangeStartIndexAtom), filter: registry.get(filterModeAtom) }
 			registry.set(detailFullViewAtom, true)
-			await Effect.runPromise(dispatchCommand("workspace.issues").pipe(Effect.provideService(AtomRegistry.AtomRegistry, registry)))
+			await Effect.runPromise(dispatchCommand("workspace.repos").pipe(Effect.provideService(AtomRegistry.AtomRegistry, registry)))
 			console.log(JSON.stringify({ first, disabledDetail: registry.get(detailFullViewAtom) }))
 		`
 		const stdout = await runIsolatedProbe(probe)
 		expect(JSON.parse(stdout)).toEqual({
-			first: { surface: "issues", detail: false, diff: false, comments: false, range: null, filter: false },
+			first: { surface: "repos", detail: false, diff: false, comments: false, range: null, filter: false },
 			disabledDetail: true,
 		})
 	})

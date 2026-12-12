@@ -90,8 +90,8 @@ export interface OrderedComment {
 }
 
 // Order comments so replies sit right after their parent: review threads via
-// `inReplyTo`, issue-comment quote replies via the heuristic above. Roots
-// preserve overall createdAt order; replies render at the parent's depth + 1
+// `inReplyTo`, issue-comment quote replies via the heuristic above. Threads
+// with the latest activity come first. Replies render at the parent's depth + 1
 // (capped at MAX_INDENT_LEVELS so deep chains don't run off the pane).
 export const orderCommentsForDisplay = (comments: readonly PullRequestComment[]): readonly OrderedComment[] => {
 	const byId = new Map<string, PullRequestComment>()
@@ -119,18 +119,24 @@ export const orderCommentsForDisplay = (comments: readonly PullRequestComment[])
 		}
 	}
 
-	const byTime = (left: PullRequestComment, right: PullRequestComment) => (left.createdAt?.getTime() ?? 0) - (right.createdAt?.getTime() ?? 0)
-	const ordered: { readonly comment: PullRequestComment; readonly indent: number }[] = []
+	const timestamp = (comment: PullRequestComment) => comment.createdAt?.getTime() ?? 0
 	const visited = new Set<string>()
-	const visit = (comment: PullRequestComment, indent: number): void => {
-		if (visited.has(comment.id)) return
-		visited.add(comment.id)
-		ordered.push({ comment, indent: Math.min(indent, MAX_INDENT_LEVELS) })
-		const children = (childrenByParent.get(comment.id) ?? []).slice().sort(byTime)
-		for (const child of children) visit(child, indent + 1)
-	}
-	for (const root of roots) visit(root, 0)
-	return ordered
+	const threads = roots.map((root) => {
+		const entries: OrderedComment[] = []
+		let latest = timestamp(root)
+		const visit = (comment: PullRequestComment, indent: number): void => {
+			if (visited.has(comment.id)) return
+			visited.add(comment.id)
+			latest = Math.max(latest, timestamp(comment))
+			entries.push({ comment, indent: Math.min(indent, MAX_INDENT_LEVELS) })
+			const children = childrenByParent.get(comment.id) ?? []
+			children.sort((left, right) => timestamp(right) - timestamp(left))
+			for (const child of children) visit(child, indent + 1)
+		}
+		visit(root, 0)
+		return { latest, entries }
+	})
+	return threads.sort((left, right) => right.latest - left.latest).flatMap((thread) => thread.entries)
 }
 
 const buildBlocks = (ordered: readonly OrderedComment[], width: number): readonly CommentBlock[] =>
@@ -182,6 +188,7 @@ export const CommentsPane = ({
 	loadingIndicator,
 	themeGeneration,
 	showScrollbar,
+	showSubjectHeader,
 }: {
 	item: { readonly repository: string; readonly number: number }
 	comments: readonly PullRequestComment[]
@@ -194,6 +201,7 @@ export const CommentsPane = ({
 	loadingIndicator: string
 	themeGeneration: number
 	showScrollbar: boolean
+	showSubjectHeader: boolean
 }) => {
 	const realBlocks = useMemo(() => buildBlocks(orderedComments, contentWidth), [orderedComments, contentWidth, themeGeneration])
 	const blocks = useMemo<readonly CommentBlock[]>(() => [...realBlocks, placeholderBlock], [realBlocks])
@@ -201,18 +209,28 @@ export const CommentsPane = ({
 	const scrollboxRef = useRef<ScrollBoxRenderable | null>(null)
 	const safeIndex = Math.max(0, Math.min(selectedIndex, blocks.length - 1))
 
-	const headerLine = (() => {
+	const renderSubjectHeader = () => {
 		const repo = shortRepoName(item.repository)
 		const count = commentsHeaderStatus(loadState, commentCountText(comments.length), loadingIndicator)
 		const left = `Comments #${item.number}  ${repo}`
 		const gap = Math.max(2, contentWidth - left.length - count.length)
-		return { left, gap, count }
-	})()
+		return (
+			<>
+				<PaddedRow>
+					<TextLine>
+						<span fg={colors.accent} attributes={TextAttributes.BOLD}>
+							{left}
+						</span>
+						<span fg={colors.muted}>{" ".repeat(gap)}</span>
+						<span fg={colors.muted}>{count}</span>
+					</TextLine>
+				</PaddedRow>
+				<Divider width={paneWidth} />
+			</>
+		)
+	}
 
-	// height = header (1) + body divider (1) + body (variable). The bottom
-	// divider + footer live in the App-level chrome (FooterHints) so the
-	// CommentsPane stays consistent with DiffPane / DetailsPane.
-	const bodyHeight = Math.max(1, height - 2)
+	const bodyHeight = Math.max(1, height - (showSubjectHeader ? 2 : 0))
 
 	const paneMode = commentsPaneMode(loadState)
 	const error = loadState.status === "error" ? loadState.error : null
@@ -263,16 +281,7 @@ export const CommentsPane = ({
 
 	return (
 		<box flexDirection="column" height={height} backgroundColor={colors.background}>
-			<PaddedRow>
-				<TextLine>
-					<span fg={colors.accent} attributes={1}>
-						{headerLine.left}
-					</span>
-					<span fg={colors.muted}>{" ".repeat(headerLine.gap)}</span>
-					<span fg={colors.muted}>{headerLine.count}</span>
-				</TextLine>
-			</PaddedRow>
-			<Divider width={paneWidth} />
+			{showSubjectHeader ? renderSubjectHeader() : null}
 			<box height={bodyHeight} flexDirection="column">
 				{paneMode === "loading" ? (
 					<>

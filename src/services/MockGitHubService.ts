@@ -57,6 +57,7 @@ const buildPullRequest = (index: number, options: Required<MockOptions>): PullRe
 
 	return {
 		repository,
+		inbox: { direct: index % 2 === 0, assignees: index % 2 === 0 ? [options.username] : [], reviewers: index % 2 === 0 ? [] : ["mock-org/team"], feedback: "yes" },
 		author: index % 4 === 0 ? options.username : mockAuthor(index),
 		headRefOid: `deadbeef${index.toString(16).padStart(8, "0")}`,
 		headRefName: mockPullRequestBranch(index),

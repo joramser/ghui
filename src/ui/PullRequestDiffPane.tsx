@@ -128,7 +128,7 @@ export const PullRequestDiffPane = ({
 	const syntaxStyle = useMemo(() => createDiffSyntaxStyle(renderer.nativeScene), [renderer, themeId, themeGeneration])
 
 	if (!pullRequest) {
-		return <LoadingPane content={{ title: "No pull request selected", hint: "Press esc to go back" }} width={paneWidth} height={height} />
+		return <LoadingPane content={{ title: "No pull request selected", hint: "Press b to go back" }} width={paneWidth} height={height} />
 	}
 
 	if (!diffState || diffState._tag === "Loading") {

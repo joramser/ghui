@@ -198,7 +198,6 @@ export const RepoDetailPane = ({
 				{ icon: "★", value: formatCount(details.stargazerCount) },
 				{ icon: "⑂", value: formatCount(details.forkCount) },
 				{ icon: "⌥", value: formatCount(details.openPullRequestCount) },
-				{ icon: "⊙", value: formatCount(details.openIssueCount) },
 			]
 		: null
 	const branchRow = details?.defaultBranch ? `branch ${details.defaultBranch}` : null

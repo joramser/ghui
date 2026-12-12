@@ -1,3 +1,4 @@
+import { calendarDaysAgo } from "../date.js"
 import type { CheckConclusion, IssueItem, PullRequestItem, PullRequestLabel, ReviewStatus } from "../domain.js"
 import { colors } from "./colors.js"
 
@@ -123,7 +124,7 @@ export const labelTextColor = (color: string) => {
 	return "#f8fafc"
 }
 
-export const groupBy = <T>(items: readonly T[], getKey: (item: T) => string, orderedKeys: readonly string[] = []) => {
+const collectGroups = <T>(items: readonly T[], getKey: (item: T) => string) => {
 	const groups = new Map<string, T[]>()
 	for (const item of items) {
 		const key = getKey(item)
@@ -135,6 +136,11 @@ export const groupBy = <T>(items: readonly T[], getKey: (item: T) => string, ord
 		}
 	}
 
+	return groups
+}
+
+export const groupBy = <T>(items: readonly T[], getKey: (item: T) => string, orderedKeys: readonly string[] = []) => {
+	const groups = collectGroups(items, getKey)
 	const order = new Map(orderedKeys.map((key, index) => [key, index]))
 	return [...groups.entries()].sort((left, right) => {
 		const leftIndex = order.get(left[0])
@@ -145,3 +151,26 @@ export const groupBy = <T>(items: readonly T[], getKey: (item: T) => string, ord
 		return left[0].localeCompare(right[0])
 	})
 }
+
+// Keep the highest ranked repository first, including during fuzzy searches.
+const byRepositoryWithinGroup = ([label, prs]: [string, PullRequestItem[]]): [string, PullRequestItem[]] => {
+	const repos = collectGroups(prs, (pr) => pr.repository)
+	return [label, [...repos.values()].flat()]
+}
+
+export const authoredGroups = ["Today", "Yesterday", "This week", "More than 7 days"] as const
+
+export const groupAuthored = (items: readonly PullRequestItem[], now = new Date()) => {
+	const labels = authoredGroups
+	return groupBy(
+		items,
+		(pr) => {
+			const days = calendarDaysAgo(pr.createdAt, now)
+			return days === 0 ? labels[0] : days === 1 ? labels[1] : days <= 7 ? labels[2] : labels[3]
+		},
+		labels,
+	).map(byRepositoryWithinGroup)
+}
+
+export const groupAssignments = (items: readonly PullRequestItem[]) =>
+	groupBy(items, (pr) => (pr.inbox?.direct === false ? "Team requests" : "Direct"), ["Direct", "Team requests"]).map(byRepositoryWithinGroup)

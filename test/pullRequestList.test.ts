@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { groupAuthored } from "../src/ui/pullRequests.ts"
 import type { PullRequestItem } from "../src/domain.ts"
 import { buildPullRequestListRows, pullRequestListRowIndex, pullRequestListVisualLineCount } from "../src/ui/PullRequestList.tsx"
 
@@ -31,6 +32,44 @@ const pullRequest = (overrides: Partial<PullRequestItem> = {}): PullRequestItem 
 })
 
 describe("buildPullRequestListRows", () => {
+	test("only adds headers to multi-repository dates and counts them in scroll offsets", () => {
+		const now = new Date(2026, 1, 5, 12)
+		const items = ["z/api", "a/api", "z/api", "z/api"].map((repository, i) =>
+			pullRequest({ repository, number: i + 1, url: String(i), createdAt: i === 3 ? new Date(2026, 1, 4, 12) : now }),
+		)
+		const rows = buildPullRequestListRows({
+			groups: groupAuthored(items, now),
+			status: "ready",
+			error: null,
+			filterText: "",
+			loadedCount: 4,
+			hasMore: true,
+			isLoadingMore: false,
+			compact: true,
+			showTitle: false,
+		})
+		expect(
+			rows.map((row) => (row._tag === "group" ? row.label : row._tag === "repository" ? row.repository : row._tag === "pull-request" ? row.pullRequest.number : row._tag)),
+		).toEqual(["Today", "z/api", 1, 3, "a/api", 2, "Yesterday", 4, "load-more"])
+		expect(pullRequestListRowIndex(rows, "3")).toBe(7)
+		expect(pullRequestListRowIndex(rows, null, true)).toBe(8)
+		expect(pullRequestListVisualLineCount(rows)).toBe(9)
+	})
+	test("omits repository headings for several assignments from the same repo", () => {
+		const items = [pullRequest(), pullRequest({ number: 2, url: "second" })]
+		const rows = buildPullRequestListRows({
+			groups: [["Direct", items]],
+			status: "ready",
+			error: null,
+			filterText: "",
+			loadedCount: 2,
+			hasMore: false,
+			isLoadingMore: false,
+			compact: true,
+			showTitle: false,
+		})
+		expect(rows.map((row) => row._tag)).toEqual(["group", "pull-request", "pull-request"])
+	})
 	test("shows a loaded-count footer when more pull requests are available", () => {
 		const rows = buildPullRequestListRows({
 			groups: [["owner/repo", [pullRequest()]]],
