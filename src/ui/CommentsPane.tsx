@@ -75,7 +75,7 @@ const issueQuoteParent = (
 	if (quoted.length === 0) return null
 	for (const candidate of candidates) {
 		if (candidate.id === comment.id) continue
-		if (candidate._tag !== "comment") continue
+		if (candidate._tag === "review-comment") continue
 		if (candidate.author !== author) continue
 		const body = collapsedById.get(candidate.id) ?? ""
 		if (body.length === 0) continue
@@ -95,15 +95,15 @@ export interface OrderedComment {
 // (capped at MAX_INDENT_LEVELS so deep chains don't run off the pane).
 export const orderCommentsForDisplay = (comments: readonly PullRequestComment[]): readonly OrderedComment[] => {
 	const byId = new Map<string, PullRequestComment>()
-	const collapsedIssueBodies = new Map<string, string>()
+	const quotableBodies = new Map<string, string>()
 	for (const comment of comments) {
 		byId.set(comment.id, comment)
-		if (comment._tag === "comment") collapsedIssueBodies.set(comment.id, collapseWhitespace(comment.body))
+		if (comment._tag !== "review-comment") quotableBodies.set(comment.id, collapseWhitespace(comment.body))
 	}
 
 	const parentIdFor = (comment: PullRequestComment): string | null => {
 		if (comment._tag === "review-comment") return comment.inReplyTo
-		return issueQuoteParent(comment, comments, collapsedIssueBodies)
+		return comment._tag === "comment" ? issueQuoteParent(comment, comments, quotableBodies) : null
 	}
 
 	const childrenByParent = new Map<string, PullRequestComment[]>()
@@ -145,7 +145,10 @@ const buildBlocks = (ordered: readonly OrderedComment[], width: number): readonl
 		// Don't repeat the file path for replies — the thread root carries it.
 		const groups = indent > 0 ? [] : reviewContextGroups(comment, usableWidth)
 		const marker = indent > 0 ? { text: "↳", fg: colors.muted } : undefined
-		const meta: CommentDisplayLine = { key: `${comment.id}:meta`, segments: commentMetaSegments({ item: comment, groups, marker }) }
+		const meta: CommentDisplayLine = {
+			key: `${comment.id}:meta`,
+			segments: commentMetaSegments({ item: comment, groups, marker, markerLabel: comment._tag === "review-body" ? "Review" : null }),
+		}
 		// When nested, the parent is right above — the quote header becomes noise.
 		const renderedBody = indent > 0 && comment._tag === "comment" ? stripQuoteHeader(comment.body) : comment.body
 		const body = commentBodyRows({ keyPrefix: comment.id, body: renderedBody, width: usableWidth })

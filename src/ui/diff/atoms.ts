@@ -18,7 +18,6 @@ import {
 export const initialDiffWhitespaceMode = await Effect.runPromise(loadStoredDiffWhitespaceMode)
 
 // === UI state atoms ===
-export const diffFullViewAtom = Atom.make(false)
 export const diffFileIndexAtom = Atom.make(0)
 export const diffScrollTopAtom = Atom.make(0)
 export const diffRenderViewAtom = Atom.make<DiffView>("split")
@@ -41,7 +40,7 @@ export const diffCommentsLoadedAtom = Atom.make<Record<string, "loading" | "read
 export const pullRequestDiffCacheAtom = Atom.make<Record<string, PullRequestDiffState>>({}).pipe(Atom.keepAlive)
 
 // Diff and review-comment requests are keyed by PR revision so concurrent
-// HOME prefetches have distinct Effect lifetimes and result channels.
+// requests cannot overwrite each other when switching PRs.
 export const pullRequestDiffForRevision = Atom.family((revisionKey: string) => {
 	const { repository, number } = parsePullRequestRevisionAtomKey(revisionKey, "diff")
 	return githubRuntime.atom(GitHubService.use((github) => github.getPullRequestDiff(repository, number))).pipe(Atom.setIdleTTL(0))

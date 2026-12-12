@@ -25,10 +25,7 @@ describe("context<C>()", () => {
 	test("accepts CommandConfig items, types `s` as C without per-call annotation", () => {
 		const ctx = makeCtx()
 		const Ctx = context<Ctx>()
-		const km = Ctx(
-			{ id: "x", title: "X", keys: ["x"], run: (s) => s.scrollBy(1) },
-			{ id: "y", title: "Y", keys: ["y"], run: (s) => s.scrollBy(-1) },
-		)
+		const km = Ctx({ id: "x", title: "X", keys: ["x"], run: (s) => s.scrollBy(1) }, { id: "y", title: "Y", keys: ["y"], run: (s) => s.scrollBy(-1) })
 		const dispatcher = createDispatcher(km, () => ctx)
 		dispatcher.dispatch(parseKey("x"))
 		dispatcher.dispatch(parseKey("y"))
@@ -38,13 +35,8 @@ describe("context<C>()", () => {
 	test("accepts existing Keymap<C> items and unions them in", () => {
 		const ctx = makeCtx()
 		const Ctx = context<Ctx>()
-		const sub = Ctx(
-			{ id: "k", title: "K", keys: ["k"], run: (s) => s.scrollBy(-1) },
-		)
-		const km = Ctx(
-			sub,
-			{ id: "j", title: "J", keys: ["j"], run: (s) => s.scrollBy(1) },
-		)
+		const sub = Ctx({ id: "k", title: "K", keys: ["k"], run: (s) => s.scrollBy(-1) })
+		const km = Ctx(sub, { id: "j", title: "J", keys: ["j"], run: (s) => s.scrollBy(1) })
 		const dispatcher = createDispatcher(km, () => ctx)
 		dispatcher.dispatch(parseKey("k"))
 		dispatcher.dispatch(parseKey("j"))
@@ -54,11 +46,12 @@ describe("context<C>()", () => {
 	test("mixes configs and sub-keymaps freely", () => {
 		const ctx = makeCtx()
 		const Ctx = context<Ctx>()
-		const km = Ctx(
-			{ id: "a", title: "A", keys: ["a"], run: (s) => s.log.push("a") },
-			Ctx({ id: "b", title: "B", keys: ["b"], run: (s) => s.log.push("b") }),
-			{ id: "c", title: "C", keys: ["c"], run: (s) => s.log.push("c") },
-		)
+		const km = Ctx({ id: "a", title: "A", keys: ["a"], run: (s) => s.log.push("a") }, Ctx({ id: "b", title: "B", keys: ["b"], run: (s) => s.log.push("b") }), {
+			id: "c",
+			title: "C",
+			keys: ["c"],
+			run: (s) => s.log.push("c"),
+		})
 		const dispatcher = createDispatcher(km, () => ctx)
 		dispatcher.dispatch(parseKey("a"))
 		dispatcher.dispatch(parseKey("b"))

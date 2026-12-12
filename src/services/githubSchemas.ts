@@ -265,6 +265,7 @@ export const PullRequestCommentSchema = Schema.Struct({
 	html_url: OptionalNullableString,
 	url: OptionalNullableString,
 	created_at: OptionalNullableString,
+	submitted_at: OptionalNullableString,
 	user: Schema.optionalKey(
 		Schema.NullOr(
 			Schema.Struct({

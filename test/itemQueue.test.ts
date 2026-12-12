@@ -21,7 +21,7 @@ const item = (id: string, detail = "summary"): Item => ({ id, detail })
 const view = (key: string, repository = true): View => ({ key, _tag: repository ? "Repository" : "Queue" })
 const load = (queueView: View, data: readonly Item[]): Load => ({ view: queueView, data, fetchedAt: null, endCursor: null, hasNextPage: false })
 const trimCache = (cache: ItemLoadCache<View, Item>) => trimItemLoadCache(cache, (key) => key.startsWith("repo:"), 2)
-const runQueue = <Requirements>(queueView: View, cacheAtom: Atom.Writable<ItemLoadCache<View, Item>>, adapter: ItemQueueAdapter<View, Item, Requirements>) => {
+const runQueue = (queueView: View, cacheAtom: Atom.Writable<ItemLoadCache<View, Item>>, adapter: ItemQueueAdapter<View, Item, AtomRegistry.AtomRegistry>) => {
 	const registry = AtomRegistry.make()
 	return Effect.runPromise(loadItemQueue(queueView, cacheAtom, adapter).pipe(Effect.provideService(AtomRegistry.AtomRegistry, registry))).then((result) => ({ result, registry }))
 }
@@ -36,13 +36,13 @@ describe("Item Queue", () => {
 		const calls: string[] = []
 		const viewers: string[] = []
 		let cacheSeenByFetch: ItemLoadCache<View, Item> = {}
-		let persisted: Load | null = null
+		const persisted: { current: Load | null } = { current: null }
 
 		const { result, registry } = await runQueue(active, cacheAtom, {
 			keyOfView: (queueView) => queueView.key,
 			getAuthenticatedUser: Effect.die("repository views must not authenticate"),
 			readCached: (viewer) => Effect.sync(() => (viewers.push(viewer), calls.push("read"), cached)),
-			writeCached: (viewer, fresh) => Effect.sync(() => void (viewers.push(viewer), calls.push("write"), (persisted = fresh))),
+			writeCached: (viewer, fresh) => Effect.sync(() => void (viewers.push(viewer), calls.push("write"), (persisted.current = fresh))),
 			fetchFirstPage: () =>
 				Effect.gen(function* () {
 					calls.push("fetch")
@@ -58,7 +58,7 @@ describe("Item Queue", () => {
 		expect(viewers).toEqual(["anonymous", "anonymous"])
 		expect(cacheSeenByFetch[active.key]).toBe(cached)
 		expect(result.data).toEqual([item("1", "hydrated")])
-		expect(persisted).toBe(result)
+		expect(persisted.current).toBe(result)
 		expect(Object.keys(registry.get(cacheAtom))).toEqual(["repo:middle", "repo:active"])
 	})
 
@@ -141,13 +141,13 @@ describe("Item Queue", () => {
 	test("replaces and persists cached rows after an authoritative empty refresh", async () => {
 		const active = view("repo:active")
 		const cacheAtom = Atom.make<ItemLoadCache<View, Item>>({ [active.key]: load(active, [item("cached")]) })
-		let persisted: Load | null = null
+		const persisted: { current: Load | null } = { current: null }
 
 		const { result, registry } = await runQueue(active, cacheAtom, {
 			keyOfView: (queueView) => queueView.key,
 			getAuthenticatedUser: Effect.die("repository views must not authenticate"),
 			readCached: () => Effect.succeed(null),
-			writeCached: (_viewer, fresh) => Effect.sync(() => void (persisted = fresh)),
+			writeCached: (_viewer, fresh) => Effect.sync(() => void (persisted.current = fresh)),
 			fetchFirstPage: () => Effect.succeed({ items: [], endCursor: null, hasNextPage: false }),
 			freshLoad: (queueView, page) => freshItemLoad(queueView, page, (items) => items, 10),
 			trimCache,
@@ -155,7 +155,7 @@ describe("Item Queue", () => {
 
 		expect(result.data).toEqual([])
 		expect(registry.get(cacheAtom)[active.key]?.data).toEqual([])
-		expect(persisted).toBe(result)
+		expect(persisted.current).toBe(result)
 	})
 
 	test("touches an existing refreshed repository load before trimming", async () => {

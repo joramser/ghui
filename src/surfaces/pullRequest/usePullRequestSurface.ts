@@ -2,7 +2,7 @@ import { RegistryContext, useAtom, useAtomMount, useAtomRefresh, useAtomSet, use
 import type { ScrollBoxRenderable } from "@opentui/core"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { Cause } from "effect"
-import { type MutableRefObject, useCallback, useContext, useLayoutEffect, useMemo, useRef } from "react"
+import { type MutableRefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import type { LoadStatus, PullRequestItem } from "../../domain.js"
 import { errorMessage } from "../../errors.js"
 import { type PullRequestView, viewCacheKey } from "../../pullRequestViews.js"
@@ -25,13 +25,14 @@ import {
 	loadMoreRowSelectedAtom,
 	loadedPullRequestCountAtom,
 	prefetchPullRequestTabsAtom,
+	pullRequestQueueFor,
 	pullRequestOverridesAtom,
 	pullRequestLoadMoreSlotAvailableAtom,
 	pullRequestsAtom,
 	queueLoadCacheAtom,
 	recentlyCompletedPullRequestsAtom,
 	resolveLoad,
-	retryProgressAtom,
+	retryProgressFor,
 	selectedPullRequestAtom,
 	visibleGroupsAtom,
 	visiblePullRequestsAtom,
@@ -40,7 +41,7 @@ import { buildPullRequestListRows, pullRequestListRowIndex, type PullRequestGrou
 import { useScrollFollowSelected } from "../../ui/useScrollFollowSelected.js"
 import { useScrollPersistence } from "../../ui/useScrollPersistence.js"
 import type { WorkspaceTabCounts } from "../../ui/WorkspaceTabs.js"
-import { pullRequestTab, workspaceTabs } from "../../workspaceSurfaces.js"
+import { pullRequestTab, isInboxTab } from "../../workspaceSurfaces.js"
 import { AUTO_REFRESH_JITTER_MS, FOCUS_RETURN_REFRESH_MIN_MS, FOCUSED_IDLE_REFRESH_MS } from "../../workspace/placeholders.js"
 import { selectedRepositoryAtom } from "../../workspace/atoms.js"
 
@@ -157,16 +158,24 @@ export const usePullRequestSurface = (input: UsePullRequestSurfaceInput): PullRe
 	const maybeRefreshPullRequestsRef = useRef<(minimumAgeMs: number) => void>(() => {})
 
 	// PR atom reads.
-	// The queue atom tracks `activeViewAtom`; view changes interrupt the old
-	// request and start the new query while keyed queue data remains cached.
+	// The queue atom tracks `activeViewAtom`; both home tabs share their
+	// requests with the corresponding count in the tab strip.
 	const [activeView, setActiveView] = useAtom(activeViewAtom)
 	const pullRequestResult = useAtomValue(pullRequestsAtom)
 	useAtomMount(prefetchPullRequestTabsAtom)
-	const refreshCurrentPullRequestsAtom = useAtomRefresh(pullRequestsAtom)
+	const refreshCurrentPullRequestsAtom = useAtomRefresh(pullRequestQueueFor(activeView))
 	const refreshPullRequestsAtom = useCallback(() => {
 		if (registry.get(pullRequestsAtom).waiting) return
 		refreshCurrentPullRequestsAtom()
 	}, [registry, refreshCurrentPullRequestsAtom])
+	// Counts keep inactive tabs mounted. Revalidate an old page on return.
+	useEffect(() => {
+		const queue = pullRequestQueueFor(activeView)
+		const result = registry.get(queue)
+		if (result.waiting) return
+		if (AsyncResult.isFailure(result) || (AsyncResult.isSuccess(result) && result.value.fetchedAt && Date.now() - result.value.fetchedAt.getTime() >= FOCUS_RETURN_REFRESH_MIN_MS))
+			registry.refresh(queue)
+	}, [activeView, registry])
 	const queueLoadCache = useAtomValue(queueLoadCacheAtom)
 	const setQueueLoadCache = useAtomSet(queueLoadCacheAtom)
 	const setPullRequestOverrides = useAtomSet(pullRequestOverridesAtom)
@@ -174,7 +183,7 @@ export const usePullRequestSurface = (input: UsePullRequestSurfaceInput): PullRe
 	const setPullRequestComments = useAtomSet(pullRequestCommentsAtom)
 	const setPullRequestCommentsLoaded = useAtomSet(pullRequestCommentsLoadedAtom)
 	const setNotice = useAtomSet(noticeAtom)
-	const retryProgress = useAtomValue(retryProgressAtom)
+	const retryProgress = useAtomValue(retryProgressFor(activeView))
 
 	const pullRequestLoad = useMemo(() => resolveLoad(activeView, queueLoadCache, pullRequestResult), [activeView, queueLoadCache, pullRequestResult])
 	const pullRequests = useAtomValue(displayedPullRequestsAtom)
@@ -198,7 +207,7 @@ export const usePullRequestSurface = (input: UsePullRequestSurfaceInput): PullRe
 	const workspaceTabCounts: WorkspaceTabCounts = {}
 	for (const view of activeViews) {
 		const tab = pullRequestTab(view)
-		if (!workspaceTabs.includes(tab)) continue
+		if (!isInboxTab(tab)) continue
 		const key = viewCacheKey(view)
 		const active = key === currentQueueCacheKey
 		const load = active ? pullRequestLoad : queueLoadCache[key]

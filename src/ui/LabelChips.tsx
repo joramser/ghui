@@ -3,8 +3,6 @@ import type { PullRequestLabel } from "../domain.js"
 import { colors } from "./colors.js"
 import { labelColor, labelTextColor } from "./pullRequests.js"
 
-export const labelChipsWidth = (labels: readonly PullRequestLabel[]) => labels.reduce((total, label, index) => total + label.name.length + 2 + (index > 0 ? 1 : 0), 0)
-
 export const labelChipRows = (labels: readonly PullRequestLabel[], width: number): readonly (readonly PullRequestLabel[])[] => {
 	const rows: PullRequestLabel[][] = []
 	let current: PullRequestLabel[] = []

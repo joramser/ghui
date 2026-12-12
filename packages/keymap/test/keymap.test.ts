@@ -16,8 +16,7 @@ const incBy = (delta: number) => (ctx: CtxA) => {
 	ctx.counter.value += delta
 }
 
-const makeKm = (delta: number, key = "x"): Keymap<CtxA> =>
-	new Keymap([{ sequence: parseBinding(key), action: incBy(delta) }])
+const makeKm = (delta: number, key = "x"): Keymap<CtxA> => new Keymap([{ sequence: parseBinding(key), action: incBy(delta) }])
 
 const ctxA = (flag = true): CtxA => ({ flag, counter: { value: 0 } })
 
@@ -64,11 +63,7 @@ describe("Keymap.union — monoid", () => {
 		const a = makeKm(1, "a")
 		const b = makeKm(2, "b")
 		const c = makeKm(3, "c")
-		sameBehavior(
-			Keymap.union(Keymap.union(a, b), c),
-			Keymap.union(a, Keymap.union(b, c)),
-			ctxA,
-		)
+		sameBehavior(Keymap.union(Keymap.union(a, b), c), Keymap.union(a, Keymap.union(b, c)), ctxA)
 	})
 
 	test("instance method matches static", () => {
@@ -129,11 +124,13 @@ describe("Keymap.contramapMaybe — partial contramap", () => {
 	})
 
 	test("inner when still applies", () => {
-		const km = new Keymap<CtxA>([{
-			sequence: parseBinding("x"),
-			when: (c) => c.flag,
-			action: incBy(1),
-		}])
+		const km = new Keymap<CtxA>([
+			{
+				sequence: parseBinding("x"),
+				when: (c) => c.flag,
+				action: incBy(1),
+			},
+		])
 		const lifted = km.contramapMaybe((b: CtxB) => b.inner)
 		expect(isBindingActive(lifted.bindings[0]!, { inner: { flag: false, counter: { value: 0 } } })).toBe("out of scope")
 		expect(isBindingActive(lifted.bindings[0]!, { inner: { flag: true, counter: { value: 0 } } })).toBe(true)
@@ -141,10 +138,14 @@ describe("Keymap.contramapMaybe — partial contramap", () => {
 
 	test("null context never invokes inner action", () => {
 		let called = false
-		const km = new Keymap<CtxA>([{
-			sequence: parseBinding("x"),
-			action: () => { called = true },
-		}])
+		const km = new Keymap<CtxA>([
+			{
+				sequence: parseBinding("x"),
+				action: () => {
+					called = true
+				},
+			},
+		])
 		const lifted = km.contramapMaybe((b: CtxB) => b.inner)
 		lifted.bindings[0]!.action({ inner: null })
 		expect(called).toBe(false)
@@ -153,11 +154,13 @@ describe("Keymap.contramapMaybe — partial contramap", () => {
 
 describe("Keymap.restrict", () => {
 	test("AND-merges with existing when", () => {
-		const km = new Keymap<CtxA>([{
-			sequence: parseBinding("x"),
-			when: (c) => c.flag,
-			action: incBy(1),
-		}])
+		const km = new Keymap<CtxA>([
+			{
+				sequence: parseBinding("x"),
+				when: (c) => c.flag,
+				action: incBy(1),
+			},
+		])
 		const restricted = km.restrict((c) => c.counter.value === 0)
 
 		// flag=true, value=0 → both pass
@@ -194,8 +197,7 @@ describe("Keymap.prefix", () => {
 		const km = makeKm(1, "x")
 		const stepwise = km.prefix("g").prefix("space")
 		const direct = km.prefix("space g")
-		expect(formatSequence(stepwise.bindings[0]!.sequence))
-			.toBe(formatSequence(direct.bindings[0]!.sequence))
+		expect(formatSequence(stepwise.bindings[0]!.sequence)).toBe(formatSequence(direct.bindings[0]!.sequence))
 	})
 })
 
@@ -214,7 +216,7 @@ describe("Keymap.active", () => {
 describe("Keymap.scope — falsy-friendly contramapMaybe", () => {
 	test("returning false deactivates", () => {
 		const km = makeKm(1)
-		const lifted = km.scope((b: CtxB) => b.inner ? b.inner : false)
+		const lifted = km.scope((b: CtxB) => (b.inner ? b.inner : false))
 		expect(isBindingActive(lifted.bindings[0]!, { inner: null })).toBe("out of scope")
 		expect(isBindingActive(lifted.bindings[0]!, { inner: ctxA() })).toBe(true)
 	})
@@ -227,7 +229,10 @@ describe("Keymap.scope — falsy-friendly contramapMaybe", () => {
 
 	test("&& chain reads cleanly without ternary", () => {
 		const km = makeKm(1)
-		interface Bigger { readonly flag: boolean; readonly inner: CtxA }
+		interface Bigger {
+			readonly flag: boolean
+			readonly inner: CtxA
+		}
 		const lifted = km.scope((b: Bigger) => b.flag && b.inner)
 		expect(isBindingActive(lifted.bindings[0]!, { flag: false, inner: ctxA() })).toBe("out of scope")
 		expect(isBindingActive(lifted.bindings[0]!, { flag: true, inner: ctxA() })).toBe(true)

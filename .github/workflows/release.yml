@@ -1,0 +1,58 @@
+name: Release standalone binaries
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - {target: darwin-arm64, runner: macos-15}
+          - {target: darwin-x64, runner: macos-15-intel}
+          - {target: linux-arm64, runner: ubuntu-24.04-arm}
+          - {target: linux-x64, runner: ubuntu-24.04}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Verify release version
+        run: test "$GITHUB_REF_NAME" = "v$(bun -p 'require("./package.json").version')"
+      - run: bun install --frozen-lockfile
+      - run: bun run build:standalone -- ${{ matrix.target }}
+      - run: bun run smoke -- ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ghui-${{ matrix.target }}
+          path: dist/release/ghui-*.tar.gz*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ghui-*
+          merge-multiple: true
+      - name: Verify and publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat ghui-*.tar.gz.sha256 > checksums.txt
+          test "$(wc -l < checksums.txt)" -eq 4
+          sha256sum --check checksums.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$GITHUB_REF_NAME" --generate-notes ghui-*.tar.gz checksums.txt

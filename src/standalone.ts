@@ -2,7 +2,7 @@ import packageJson from "../package.json" with { type: "json" }
 
 const help = `ghui ${packageJson.version}
 
-Terminal UI for GitHub pull requests.
+GitHub pull request inbox · joramser/ghui
 
 Usage:
   ghui              Start the TUI
@@ -39,7 +39,7 @@ if (command === "-v" || command === "--version" || command === "version") {
 }
 
 if (command === "upgrade") {
-	console.error("Use your package manager to upgrade ghui, for example `brew upgrade ghui`.")
+	console.error("Run `mise upgrade github:joramser/ghui` to upgrade the fork.")
 	process.exit(1)
 }
 

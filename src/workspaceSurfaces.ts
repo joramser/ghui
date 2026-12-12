@@ -23,7 +23,8 @@ export const workspaceTabLabels: Record<WorkspaceTab, string> = {
 	mentioned: "MENTIONED",
 }
 export const pullRequestTab = (view: PullRequestView): WorkspaceTab => (view._tag === "Repository" ? "pullRequests" : view.mode)
-export const workspaceTabs: readonly WorkspaceTab[] = ["authored", "assigned"]
+export const workspaceTabs = ["authored", "assigned"] as const satisfies readonly PullRequestUserQueueMode[]
+export const isInboxTab = (tab: WorkspaceTab): tab is (typeof workspaceTabs)[number] => workspaceTabs.some((mode) => mode === tab)
 
 export const nextWorkspaceSurface = (surface: WorkspaceTab, delta: 1 | -1, surfaces: readonly WorkspaceTab[]): WorkspaceTab => {
 	const index = surfaces.indexOf(surface)

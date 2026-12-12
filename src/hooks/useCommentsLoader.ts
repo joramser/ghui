@@ -1,4 +1,3 @@
-import type { MutableRefObject } from "react"
 import type { IssueItem, PullRequestComment, PullRequestItem } from "../domain.js"
 import { errorMessage } from "../errors.js"
 import { capRecord } from "../recordCap.js"
@@ -10,7 +9,7 @@ import type { StoredCommentLoadState } from "../ui/comments/loadState.js"
 const COMMENTS_CACHE_CAP = 64
 
 export interface UseCommentsLoaderInput {
-	readonly refreshGenerationRef: MutableRefObject<number>
+	readonly readComments: () => Record<string, readonly PullRequestComment[]>
 	readonly readCommentsLoadState: () => Record<string, StoredCommentLoadState>
 	readonly setPullRequestComments: (next: (prev: Record<string, readonly PullRequestComment[]>) => Record<string, readonly PullRequestComment[]>) => void
 	readonly setPullRequestCommentsLoaded: (next: (prev: Record<string, StoredCommentLoadState>) => Record<string, StoredCommentLoadState>) => void
@@ -20,41 +19,38 @@ export interface UseCommentsLoaderInput {
 }
 
 export interface CommentsLoader {
-	readonly loadPullRequestComments: (pullRequest: PullRequestItem, force?: boolean) => void
-	readonly loadIssueComments: (issue: IssueItem, force?: boolean) => void
+	readonly loadPullRequestComments: (pullRequest: PullRequestItem) => void
+	readonly loadIssueComments: (issue: IssueItem) => void
 }
 
-/**
- * Two parallel loaders (PR + issue comments). Both:
- *   - Skip if a load for this key already happened (unless `force`).
- *   - Mark the key "loading", call the GH service, store results.
- *   - Snapshot a refresh generation up front; ignore the response if the
- *     generation has moved on (a refresh wiped the cache mid-flight).
- *   - On error: retain an actionable error state and any cached data.
- */
 export const useCommentsLoader = ({
-	refreshGenerationRef,
 	readCommentsLoadState,
+	readComments,
 	setPullRequestComments,
 	setPullRequestCommentsLoaded,
 	listPullRequestComments,
 	listIssueComments,
 	flashNotice,
 }: UseCommentsLoaderInput): CommentsLoader => {
-	const load = (key: string, fetch: () => Promise<readonly PullRequestComment[]>, force: boolean) => {
+	const load = (key: string, fetch: () => Promise<readonly PullRequestComment[]>) => {
 		const previousLoadState = readCommentsLoadState()[key]
-		if (!force && previousLoadState) return
-		const generation = refreshGenerationRef.current
-		const cached = previousLoadState?.status === "ready" || previousLoadState?.cached === true
-		setPullRequestCommentsLoaded((current) => capRecord({ ...current, [key]: { status: "loading", cached } }, COMMENTS_CACHE_CAP))
+		if (previousLoadState?.status === "loading") return
+		const before = readComments()[key]
+		const cached = before !== undefined
+		// A refresh clears the entry. Ignore any older response that arrives after it.
+		const pending = { status: "loading", cached } as const
+		setPullRequestCommentsLoaded((current) => capRecord({ ...current, [key]: pending }, COMMENTS_CACHE_CAP))
 		void fetch()
 			.then((items) => {
-				if (generation !== refreshGenerationRef.current) return
-				setPullRequestComments((current) => capRecord({ ...current, [key]: items }, COMMENTS_CACHE_CAP))
+				if (readCommentsLoadState()[key] !== pending) return
+				// Do not overwrite a local reply, edit or deletion made during the request.
+				setPullRequestComments((current) =>
+					current[key] !== before || before?.some((comment) => comment.id.startsWith("local:")) ? current : capRecord({ ...current, [key]: items }, COMMENTS_CACHE_CAP),
+				)
 				setPullRequestCommentsLoaded((current) => capRecord({ ...current, [key]: { status: "ready" } }, COMMENTS_CACHE_CAP))
 			})
 			.catch((error) => {
-				if (generation !== refreshGenerationRef.current) return
+				if (readCommentsLoadState()[key] !== pending) return
 				const message = errorMessage(error)
 				setPullRequestCommentsLoaded((current) => capRecord({ ...current, [key]: { status: "error", error: message, cached } }, COMMENTS_CACHE_CAP))
 				flashNotice(message)
@@ -62,9 +58,8 @@ export const useCommentsLoader = ({
 	}
 
 	return {
-		loadPullRequestComments: (pullRequest, force = false) =>
-			load(pullRequestDiffKey(pullRequest), () => listPullRequestComments({ repository: pullRequest.repository, number: pullRequest.number }), force),
-		loadIssueComments: (issue, force = false) =>
-			load(`issue:${issue.repository}#${issue.number}`, () => listIssueComments({ repository: issue.repository, number: issue.number }), force),
+		loadPullRequestComments: (pullRequest) =>
+			load(pullRequestDiffKey(pullRequest), () => listPullRequestComments({ repository: pullRequest.repository, number: pullRequest.number })),
+		loadIssueComments: (issue) => load(`issue:${issue.repository}#${issue.number}`, () => listIssueComments({ repository: issue.repository, number: issue.number })),
 	}
 }

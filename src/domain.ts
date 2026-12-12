@@ -128,6 +128,14 @@ export type PullRequestComment =
 			readonly createdAt: Date | null
 			readonly url: string | null
 	  }
+	| {
+			readonly _tag: "review-body"
+			readonly id: string
+			readonly author: string
+			readonly body: string
+			readonly createdAt: Date | null
+			readonly url: string | null
+	  }
 	| ({ readonly _tag: "review-comment" } & PullRequestReviewComment)
 
 export const isReviewComment = (comment: PullRequestComment): comment is PullRequestComment & { readonly _tag: "review-comment" } => comment._tag === "review-comment"
@@ -138,6 +146,7 @@ export interface PullRequestItem {
 		readonly assignees: readonly string[]
 		readonly reviewers: readonly string[]
 		readonly direct: boolean
+		readonly commentCount?: number
 		readonly feedback: "yes" | "none" | "unknown"
 	}
 	readonly repository: string

@@ -1,6 +1,6 @@
+import type { ViewMode } from "../workspace/viewMode.js"
 import type { IssueItem, PullRequestItem } from "../domain.js"
 import { errorMessage } from "../errors.js"
-import type { PullRequestView } from "../pullRequestViews.js"
 import { parseIssueReferenceUrl } from "../ui/inlineSegments.js"
 import type { WorkspaceSurface } from "../workspaceSurfaces.js"
 
@@ -8,15 +8,13 @@ export interface UseLinkNavigationInput {
 	readonly issues: readonly IssueItem[]
 	readonly allIssues: readonly IssueItem[]
 	readonly pullRequests: readonly PullRequestItem[]
-	readonly selectedRepository: string | null
 	readonly setActiveWorkspaceSurface: (next: WorkspaceSurface) => void
 	readonly setSelectedIssueIndex: (next: number) => void
-	readonly setDetailFullView: (next: boolean) => void
+	readonly setViewMode: (mode: ViewMode) => void
 	readonly setFilterQuery: (next: string) => void
 	readonly setFilterDraft: (next: string) => void
 	readonly setFilterMode: (next: boolean) => void
 	readonly selectPullRequestByUrl: (url: string) => void
-	readonly switchViewTo: (view: PullRequestView) => void
 	readonly openUrl: (url: string) => Promise<unknown>
 	readonly flashNotice: (msg: string) => void
 }
@@ -27,26 +25,21 @@ export interface LinkNavigation {
 }
 
 /**
- * Inline-link navigation for `#123` references and GitHub URLs.
- *
- * Tries (in order): the visible issue list, the unfiltered issue list
- * (clearing any active filter), the loaded PR list, and finally
- * `switchViewTo` for cross-repo references. Falls through to opening
- * the URL externally if no in-app target is found.
+ * Navigate to issue references already available in the active queue. A
+ * reference that is not loaded opens its exact GitHub URL instead of silently
+ * switching to an unrelated issue list.
  */
 export const useLinkNavigation = ({
 	issues,
 	allIssues,
 	pullRequests,
-	selectedRepository,
 	setActiveWorkspaceSurface,
 	setSelectedIssueIndex,
-	setDetailFullView,
+	setViewMode,
 	setFilterQuery,
 	setFilterDraft,
 	setFilterMode,
 	selectPullRequestByUrl,
-	switchViewTo,
 	openUrl,
 	flashNotice,
 }: UseLinkNavigationInput): LinkNavigation => {
@@ -55,7 +48,7 @@ export const useLinkNavigation = ({
 		if (issueIndex >= 0) {
 			setActiveWorkspaceSurface("issues")
 			setSelectedIssueIndex(issueIndex)
-			setDetailFullView(false)
+			setViewMode("list")
 			flashNotice(`Opened ${repository}#${number}`)
 			return true
 		}
@@ -66,7 +59,7 @@ export const useLinkNavigation = ({
 			setFilterMode(false)
 			setActiveWorkspaceSurface("issues")
 			setSelectedIssueIndex(unfilteredIssueIndex)
-			setDetailFullView(false)
+			setViewMode("list")
 			flashNotice(`Opened ${repository}#${number}`)
 			return true
 		}
@@ -74,17 +67,11 @@ export const useLinkNavigation = ({
 		if (pullRequest) {
 			setActiveWorkspaceSurface("pullRequests")
 			selectPullRequestByUrl(pullRequest.url)
-			setDetailFullView(false)
+			setViewMode("list")
 			flashNotice(`Opened ${repository}#${number}`)
 			return true
 		}
-		if (selectedRepository !== repository) {
-			switchViewTo({ _tag: "Repository", repository })
-			setActiveWorkspaceSurface("issues")
-			setSelectedIssueIndex(0)
-			flashNotice(`Opened ${repository}; #${number} will appear if it is loaded`)
-			return true
-		}
+
 		return false
 	}
 

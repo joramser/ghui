@@ -49,11 +49,9 @@ import { useDiffViewState } from "./useDiffViewState.js"
 import { useViewModeState } from "./useViewModeState.js"
 import { useFilterModal } from "../ui/filter/useFilterModal.js"
 import { DIFF_FILE_PANEL_AUTO_THRESHOLD, diffFilePanelOverrideAtom, selectedDiffKeyAtom, selectedDiffStateAtom } from "../ui/diff/atoms.js"
-import { runsFullViewAtom } from "../ui/runs/atoms.js"
 import { diffCommentThreadMapKey } from "../ui/diff/comments.js"
 import { useDiffLineColors } from "../ui/diff/useDiffLineColors.js"
 import { useDiffLocationPreservation } from "../ui/diff/useDiffLocationPreservation.js"
-import { useDiffPrefetch } from "../ui/diff/useDiffPrefetch.js"
 import { showScrollbarsAtom, themeIdAtom } from "../ui/theme/atoms.js"
 import { useThemeModal } from "../ui/theme/useThemeModal.js"
 import { useMergeFlow } from "../ui/merge/useMergeFlow.js"
@@ -89,17 +87,11 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 	const [filterQuery, setFilterQuery] = useAtom(filterQueryAtom)
 	const [filterDraft, setFilterDraft] = useAtom(filterDraftAtom)
 	const [filterMode, setFilterMode] = useAtom(filterModeAtom)
-	const {
-		detailFullView,
-		setDetailFullView,
-		setDetailScrollOffset,
-		diffFullView,
-		setDiffFullView,
-		commentsViewActive,
-		setCommentsViewActive,
-		commentsViewSelection,
-		setCommentsViewSelection,
-	} = useViewModeState()
+	const { viewMode, setViewMode, setDetailScrollOffset, commentsViewSelection, setCommentsViewSelection } = useViewModeState()
+	const detailFullView = viewMode === "detail"
+	const diffFullView = viewMode === "diff"
+	const commentsViewActive = viewMode === "comments"
+	const runsFullView = viewMode === "runs"
 	const {
 		diffFileIndex,
 		setDiffFileIndex,
@@ -179,7 +171,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		readWorkspacePreferences,
 		writeWorkspacePreferences,
 		pruneCache,
-		prewarmRepositoryDetails,
 		closePullRequest,
 		closeIssue,
 		refreshIssues,
@@ -190,8 +181,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 	const terminalWidth = width ?? 100
 	const terminalHeight = height ?? 24
 	const terminalTooSmall = isTerminalTooSmall(terminalWidth, terminalHeight)
-	const runsFullView = useAtomValue(runsFullViewAtom)
-	const showWorkspaceTabs = !detailFullView && !diffFullView && !runsFullView && !commentsViewActive
+	const showWorkspaceTabs = viewMode === "list"
 	const diffFilePanelOverride = useAtomValue(diffFilePanelOverrideAtom)
 	const setDiffFilePanelOverride = useAtomSet(diffFilePanelOverrideAtom)
 	// Effective panel visibility: the override (true/false) wins if set, else
@@ -312,7 +302,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 	const {
 		issues,
 		allIssues,
-		issueLoad,
 		issuesStatus,
 		issuesError,
 		selectedIssue,
@@ -337,7 +326,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		if (!issueFetchInFlight && !isLoadingMoreIssues) refreshIssues()
 	}
 
-	const workspaceTabSurfaces = workspaceTabs
+	const workspaceTabSurfaces: readonly WorkspaceTab[] = workspaceTabs
 	const currentPullRequestTab = pullRequestTab(activeView)
 	const activeTab: WorkspaceTab = activeWorkspaceSurface === "pullRequests" ? currentPullRequestTab : activeWorkspaceSurface
 	const repo = useRepoSurface({
@@ -430,9 +419,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		setQueueSelection,
 		setActiveView,
 		setActiveIssueView,
-		setDetailFullView,
-		setDiffFullView,
-		setCommentsViewActive,
+		setViewMode,
 		setDiffCommentRangeStartIndex,
 		setFilterDraft,
 		setFilterMode,
@@ -470,8 +457,8 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		},
 	})
 	const { loadPullRequestComments, loadIssueComments } = useCommentsLoader({
-		refreshGenerationRef,
 		readCommentsLoadState: () => registry.get(pullRequestCommentsLoadedAtom),
+		readComments: () => registry.get(pullRequestCommentsAtom),
 		setPullRequestComments,
 		setPullRequestCommentsLoaded,
 		listPullRequestComments,
@@ -498,21 +485,15 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 
 	useStartupTasks({
 		username,
-		recentRepositories,
-		favoriteRepositories,
-		detectedRepository,
 		pullRequestLoad,
-		issueLoad,
 		currentQueueCacheKey,
 		selectedIndex,
 		persistQueueSelection: !filterMode && filterQuery.length === 0,
 		readRepoRollup,
 		setRepoRollup,
-		prewarmRepositoryDetails,
 		pruneCache,
 		setQueueSelection,
-		issues,
-		pullRequests,
+		activeWorkspaceSurface,
 	})
 
 	// Keep list scroll position when toggling between surfaces. Each list's
@@ -590,8 +571,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		isInitialLoading,
 		startupLoadComplete,
 		setStartupLoadComplete,
-		selectedPullRequest: activeWorkspaceSurface === "pullRequests" ? selectedPullRequest : null,
-		loadPullRequestComments,
 	})
 
 	const detailPlaceholderContent = getDetailPlaceholderContent({
@@ -615,12 +594,6 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		flashNotice,
 	})
 
-	useDiffPrefetch({
-		pullRequest: selectedPullRequest,
-		skip: diffFullView,
-		onPrefetch: (pr) => loadPullRequestDiff(pr),
-	})
-
 	// j/k navigates the *visual* (threaded) order, not the raw load order — so
 	// the comment under the cursor is the one immediately below the previously
 	// highlighted row, regardless of where it lives in the flat array. Derived
@@ -637,9 +610,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 			setDetailScrollOffset,
 			setCommentModal,
 			setSubmitReviewModal,
-			setDiffFullView,
-			setDetailFullView,
-			setCommentsViewActive,
+			setViewMode,
 			setDiffFileIndex,
 			setDiffScrollTop,
 			setDiffCommentAnchorIndex,
@@ -727,6 +698,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 
 	const { openCommentsView, closeCommentsView, moveCommentsSelection, setCommentsSelection, confirmCommentSelection, openSelectedCommentInBrowser, refreshSelectedComments } =
 		useCommentsViewActions({
+			activeCommentKey: commentsViewActive ? selectedCommentKey : null,
 			activeWorkspaceSurface,
 			selectedIssue,
 			selectedPullRequest,
@@ -735,9 +707,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 			commentsViewSelection,
 			commentsRowCount,
 			selectedOrderedComment,
-			setCommentsViewActive,
-			setDetailFullView,
-			setDiffFullView,
+			setViewMode,
 			setCommentsViewSelection,
 			loadPullRequestComments,
 			loadIssueComments,
@@ -782,15 +752,13 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		issues,
 		allIssues,
 		pullRequests,
-		selectedRepository,
 		setActiveWorkspaceSurface,
 		setSelectedIssueIndex,
-		setDetailFullView,
+		setViewMode,
 		setFilterQuery,
 		setFilterDraft,
 		setFilterMode,
 		selectPullRequestByUrl,
-		switchViewTo,
 		openUrl,
 		flashNotice,
 	})
@@ -1185,7 +1153,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		loadingIndicator: isActiveSurfaceLoading || closeModal.running || pullRequestStateModal.running || mergeModal.running || submitReviewModal.running ? loadingIndicator : null,
 		headerFooterWidth,
 		selectedRepository,
-		title: workspaceTabs.includes(activeTab) ? "HOME" : workspaceTabLabels[activeTab],
+		title: workspaceTabSurfaces.includes(activeTab) ? "HOME" : workspaceTabLabels[activeTab],
 	})
 	return {
 		isInitialLoading: false as const,

@@ -18,8 +18,8 @@ const reviewCommentAsPullRequestComment = (comment: PullRequestReviewComment): P
 
 /** Selected comment must belong to the viewer and have a server id (not the
  * optimistic `local:` prefix) before edit/delete affordances are offered. */
-export const canEditComment = (comment: PullRequestComment | null, username: string | null): comment is PullRequestComment =>
-	comment !== null && username !== null && comment.author === username && !comment.id.startsWith("local:")
+export const canEditComment = (comment: PullRequestComment | null, username: string | null): comment is Exclude<PullRequestComment, { _tag: "review-body" }> =>
+	comment !== null && comment._tag !== "review-body" && username !== null && comment.author === username && !comment.id.startsWith("local:")
 
 // Walk the inReplyTo chain to find the thread root id. The /replies endpoint
 // rejects ids that aren't roots with "parent comment not found".

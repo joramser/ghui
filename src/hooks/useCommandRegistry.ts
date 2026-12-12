@@ -46,11 +46,6 @@ export interface CommandRegistry {
 	readonly runCommandByIdRef: React.MutableRefObject<(id: string, options?: { readonly notifyDisabled?: boolean }) => boolean>
 }
 
-export interface UseCommandRegistryFlow extends CommandRegistry {
-	readonly closeActiveModal: () => void
-	readonly flashNotice: (msg: string) => void
-}
-
 /**
  * Wraps the new-style command registry: snapshot atoms → AppCommand[] →
  * fuzzy-filtered palette list. Also keeps `commandRuntimeAtom` in sync

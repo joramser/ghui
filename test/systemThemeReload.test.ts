@@ -145,7 +145,7 @@ const setupHarness = (
 		clearTimer: clock.clearTimer,
 		delay: clock.delay,
 		onEvent: (event) => events.push(event),
-		config: options.config,
+		...(options.config ? { config: options.config } : {}),
 	})
 
 	return {

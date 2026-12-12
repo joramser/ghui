@@ -1,61 +1,58 @@
 # ghui
 
-Terminal UI for keeping up with your open GitHub pull requests across repositories.
+A terminal inbox for your GitHub pull requests and review assignments. This is a personal fork of [Kit Langton’s ghui](https://github.com/kitlangton/ghui).
 
-`ghui` gives you one keyboard-driven place to review PR details, inspect diffs, leave diff comments, manage labels, toggle draft state, merge, open PRs in GitHub, and copy PR metadata without leaving the terminal.
+## Pull request inbox
 
-<img width="1420" height="856" alt="image" src="https://github.com/user-attachments/assets/5e560a4a-5887-4baa-a6d4-e1f4f0410c70" />
+ghui opens on **My PRs**. Use `←` / `→` or `h` / `l` to switch tabs. Use `1` for My PRs or `2` for Assigned. Select **Assigned** to see requests for you. Direct assignments and personal review requests come first, followed by requests for your teams. Repository headings appear only in groups with multiple repositories. Use `[` and `]` to jump between groups.
 
-## Install
+An ✉ beside a PR means another person left a conversation comment, a written review, or an inline comment. Your own comments and GitHub bots are excluded. A ? means the latest 100 comments or 100 reviews were inconclusive.
 
-Homebrew is the recommended install path on macOS and Linux. It installs a standalone `ghui` binary, so you do not need Bun or npm at runtime.
+In the PR list, press `g m` for your own PRs and `g i` to return to Assigned. Your PRs are grouped by local opening date, then by repository. **This week** covers two through seven days ago.
 
-```bash
-brew install kitlangton/tap/ghui
+Press `?` or `Ctrl+P` to search commands. Choose **Show REPOS** to browse repositories or **Open repository** to enter a name. The palette also contains the Review requested and Mentioned queues, theme settings, reviews, labels, draft status, merge options and closing a PR. Press `b` to leave a secondary view.
+
+The split preview shows assignees and reviewers first, with checks pinned below the description. Press `c` to read the most recently active threads first. Replies stay with their parent. Reopening Comments shows cached threads immediately and checks GitHub for updates. Comments refresh every 30 seconds while open. Press `r` to refresh sooner.
+
+Filtering changes the count on the active tab. The other tab shows its cached, unfiltered count. A trailing `+` means more results are available.
+
+## Run from this checkout
+
+Use Bun 1.4.5 and an authenticated GitHub CLI. Run `gh auth login` if needed.
+
+```sh
+bun install --frozen-lockfile
+./bin/ghui
 ```
 
-Upgrade with:
+You can run the launcher by absolute path from another repository. It keeps the caller’s working directory. To try the interface offline, run `bun run dev:mock`. Set `GHUI_MOCK_FIXTURE_PATH=off` to use only generated fixtures.
 
-```bash
-brew upgrade ghui
-```
+## Install with mise
 
-Or install with npm:
+The first fork release is pending. Once it is published, use the [mise GitHub backend](https://mise.jdx.dev/dev-tools/backends/github.html) on macOS or Linux, on arm64 or x64. The standalone executable requires an authenticated GitHub CLI. Bun is only needed for development.
 
-```bash
-npm install -g @kitlangton/ghui
-```
-
-The npm package also installs a platform-specific binary package and does not require Bun.
-
-Requirements:
-
-- GitHub CLI installed and authenticated with `gh auth login`
-
-Run it from anywhere:
-
-```bash
+```sh
+mise use -g github:joramser/ghui@latest
+ghui --version
 ghui
 ```
 
-## Local Development
+Update with `mise upgrade github:joramser/ghui`. If you also installed upstream ghui, check `which -a ghui` and `ghui --help`. The fork’s help names `joramser/ghui`.
 
-Clone, install, and link:
+## Development
 
-```bash
-git clone https://github.com/kitlangton/ghui.git
-cd ghui
-bun install
-bun link
+Run `bun run start` or `bun run dev` for watch mode. Debug logging and tracing are opt-in. Set `GHUI_DEBUG_LOG` to a dedicated log file that can be truncated at startup. See [.env.example](.env.example) for tracing options.
+
+```sh
+bun run format:check
+bun run typecheck
+bun run lint
+bun run test
+bun run smoke
+bun run build:standalone
 ```
 
-With Nix flakes:
-
-```bash
-nix develop
-bun install
-bun run dev
-```
+The test command runs the app and keymap suites once. Use `bun run test:keymap` for just the dispatcher library. The build writes the host archive and SHA-256 checksum under `dist/release/`. To check the archive, run `bun run smoke -- darwin-arm64` with your host target. See [release instructions](AGENTS.md#releases) for the tag workflow.
 
 ## Configuration
 
@@ -74,7 +71,8 @@ You can also copy `.env.example` to `.env` and edit the values locally.
 
 ghui stores UI preferences in `config.json` under `GHUI_CONFIG_DIR` when set,
 otherwise under the platform config directory. On Linux this is normally
-`~/.config/ghui/config.json`.
+`~/.config/ghui/config.json`. The SQLite cache defaults to
+`~/.cache/ghui/cache.sqlite`. Both respect XDG directories. Override the database file with `GHUI_CACHE_PATH`. The fork uses the same default paths as upstream ghui.
 
 Example:
 
@@ -106,8 +104,8 @@ Configure this in `config.json`:
 {
 	"editorCommand": "tmux new-window -c {{repoPath}} 'gh pr checkout {{number}} && nvim -c \":DiffviewOpen {{baseRef}}...{{headRef}}\"'",
 	"repoPaths": {
-		"kitlangton/ghui": "~/code/ghui",
-		"kitlangton/*": "~/code/repos/kitlangton/*",
+		"joramser/ghui": "~/code/ghui",
+		"joramser/*": "~/code/repos/joramser/*",
 		":owner/:repo": "~/src/github.com/:owner/:repo"
 	}
 }
@@ -154,16 +152,6 @@ scoped to the PR's head commit:
 
 Requires the GitHub CLI (`gh`) the same as the rest of ghui; nothing extra to configure.
 
-## Pull request inbox
-
-ghui opens on **My PRs**. Use `←` / `→` or `h` / `l` to switch tabs. Use `1` for My PRs or `2` for Assigned. Select **Assigned** to see requests for you. Direct assignments and personal review requests come first, followed by requests for your teams. Repository headings appear only in groups with multiple repositories. Use `[` and `]` to jump between groups.
-
-An ✉ beside a PR means another person left a conversation comment, a written review, or an inline comment. Your own comments and GitHub bots are excluded. A ? means the latest 100 comments or 100 reviews were inconclusive.
-
-In the PR list, press `g m` for your own PRs and `g i` to return to Assigned. Your PRs are grouped by local opening date, then by repository. **This week** covers two through seven days ago.
-
-Press `?` or `Ctrl+P` to search commands. Choose **Show REPOS** to browse repositories or **Open repository** to enter a name. The palette also contains the Review requested and Mentioned queues, theme settings, reviews, labels, draft status, merge options and closing a PR. Press `b` to leave a secondary view.
-
 ## Keybindings
 
 - `up` / `down`: move selection
@@ -177,6 +165,7 @@ Press `?` or `Ctrl+P` to search commands. Choose **Show REPOS** to browse reposi
 - `b`: go back from a view or menu, or clear an applied filter
 - `esc`: cancel or go back while entering text
 - `r`: refresh
+- `c`: open comments, written reviews and inline threads
 - `d`: view stacked diff for all changed files
 - `a`: view this PR's GitHub Actions runs (jobs, steps, and failing logs)
 - `up` / `down` / `pageup` / `pagedown`: move comment target while viewing a diff

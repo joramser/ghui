@@ -195,7 +195,7 @@ describe("CacheService", () => {
 		)
 
 		const db = new Database(filename)
-		db.run("update pull_requests set data_json = ? where pr_key = ?", "{", pullRequestCacheKey({ repository: "owner/repo", number: 1 }))
+		db.run("update pull_requests set data_json = ? where pr_key = ?", ["{", pullRequestCacheKey({ repository: "owner/repo", number: 1 })])
 		db.close()
 
 		const cached = await runCache(
@@ -245,8 +245,8 @@ describe("CacheService", () => {
 			}),
 		)
 
-		expect(cached?.favoriteRepositories).toEqual(["kitlangton/ghui", "anomalyco/opencode"])
-		expect(cached?.recentRepositories).toEqual(["anomalyco/opencode", "Effect-TS/effect"])
+		expect(cached?.favoriteRepositories.map(String)).toEqual(["kitlangton/ghui", "anomalyco/opencode"])
+		expect(cached?.recentRepositories.map(String)).toEqual(["anomalyco/opencode", "Effect-TS/effect"])
 	})
 
 	test("persists issue queue order and revives dates", async () => {
@@ -395,7 +395,7 @@ describe("CacheService", () => {
 		expect(byRepo.has("owner/gamma")).toBe(false)
 	})
 
-	test("readRepositoryDetailsFetchedAt reflects the latest write", async () => {
+	test("repository details survive reopening the cache", async () => {
 		const filename = await tempCachePath()
 		const details: RepositoryDetails = {
 			repository: "owner/repo",
@@ -410,26 +410,15 @@ describe("CacheService", () => {
 			isArchived: false,
 			isPrivate: false,
 		}
-		const before = new Date()
-
 		await runCache(
 			filename,
-			Effect.gen(function* () {
-				const cache = yield* CacheService
-				yield* cache.writeRepositoryDetails(details)
-			}),
+			CacheService.use((cache) => cache.writeRepositoryDetails(details)),
 		)
-
-		const fetchedAt = await runCache(
+		const saved = await runCache(
 			filename,
-			Effect.gen(function* () {
-				const cache = yield* CacheService
-				return yield* cache.readRepositoryDetailsFetchedAt("owner/repo")
-			}),
+			CacheService.use((cache) => cache.readRepositoryDetails(details.repository)),
 		)
-
-		expect(fetchedAt).toBeInstanceOf(Date)
-		expect(fetchedAt!.getTime()).toBeGreaterThanOrEqual(before.getTime() - 1000)
+		expect(saved).toEqual(details)
 	})
 
 	test("layerFromPath falls back to disabled cache when startup fails", async () => {

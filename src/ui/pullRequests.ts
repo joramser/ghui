@@ -15,8 +15,6 @@ const REVIEW_LABEL: Partial<Record<ReviewStatus, string>> = {
 
 export const reviewLabel = (pullRequest: PullRequestItem) => REVIEW_LABEL[pullRequest.reviewStatus] ?? null
 
-export const checkLabel = (pullRequest: PullRequestItem) => pullRequest.checkSummary
-
 const passingCheckConclusions = new Set<CheckConclusion>(["success", "neutral", "skipped"])
 
 export const failingCheckNames = (pullRequest: PullRequestItem) =>

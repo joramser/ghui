@@ -3,7 +3,7 @@
 	"version": "0.0.0",
 	"private": true,
 	"type": "module",
-	"description": "Experimental keymap library — bindings as data, state as input.",
+	"description": "Keyboard bindings and command dispatch for ghui.",
 	"exports": {
 		".": "./src/index.ts",
 		"./react": "./src/react.ts"

@@ -569,7 +569,8 @@ export const DetailHeader = ({
 	const layout = computeDetailHeaderLayout(pullRequest, paneWidth, showChecks)
 	const { checksHeight, bottomDividerHeight, labelRows } = layout
 	const statsText = diffStatText(pullRequest, loadingIndicator)
-	const commentsText = commentsStatus === "ready" && comments.length > 0 ? commentCountText(comments.length) : null
+	const count = commentsStatus === "ready" ? comments.length : pullRequest.inbox?.commentCount
+	const commentsText = count ? commentCountText(count) : null
 	const opened = formatRelativeDate(pullRequest.createdAt)
 	const target = pullRequest.baseRefName && pullRequest.baseRefName !== pullRequest.defaultBranchName ? ` → ${pullRequest.baseRefName}` : ""
 	const branchBudget = Math.max(0, contentWidth - statsText.length - target.length - 2)

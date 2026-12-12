@@ -1,13 +1,6 @@
 import { RegistryContext, useAtomSet } from "@effect/atom-react"
 import { useCallback, useContext } from "react"
-import {
-	addPullRequestLabelAtom,
-	closePullRequestAtom,
-	prewarmRepositoryDetailsAtom,
-	pruneCacheAtom,
-	removePullRequestLabelAtom,
-	toggleDraftAtom,
-} from "../ui/pullRequests/atoms.js"
+import { addPullRequestLabelAtom, closePullRequestAtom, pruneCacheAtom, removePullRequestLabelAtom, toggleDraftAtom } from "../ui/pullRequests/atoms.js"
 import { addIssueLabelAtom, closeIssueAtom, issuesAtom, removeIssueLabelAtom } from "../ui/issues/atoms.js"
 import { listIssueCommentsAtom, listPullRequestCommentsAtom } from "../ui/comments/atoms.js"
 import { openUrlAtom, submitPullRequestReviewAtom } from "../services/systemAtoms.js"
@@ -30,7 +23,6 @@ export const useGitHubActions = () => {
 	const readWorkspacePreferences = useAtomSet(readWorkspacePreferencesAtom, { mode: "promise" })
 	const writeWorkspacePreferences = useAtomSet(writeWorkspacePreferencesAtom, { mode: "promise" })
 	const pruneCache = useAtomSet(pruneCacheAtom, { mode: "promise" })
-	const prewarmRepositoryDetails = useAtomSet(prewarmRepositoryDetailsAtom, { mode: "promise" })
 	const closePullRequest = useAtomSet(closePullRequestAtom, { mode: "promise" })
 	const closeIssue = useAtomSet(closeIssueAtom, { mode: "promise" })
 	const registry = useContext(RegistryContext)
@@ -49,7 +41,6 @@ export const useGitHubActions = () => {
 		readWorkspacePreferences,
 		writeWorkspacePreferences,
 		pruneCache,
-		prewarmRepositoryDetails,
 		closePullRequest,
 		closeIssue,
 		refreshIssues,

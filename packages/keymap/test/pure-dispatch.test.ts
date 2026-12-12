@@ -2,12 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { command } from "../src/command.ts"
 import { Keymap } from "../src/keymap.ts"
 import { parseKey } from "../src/keys.ts"
-import {
-	type DispatchState,
-	initialDispatchState,
-	pureDispatch,
-	pureTick,
-} from "../src/pure-dispatch.ts"
+import { type DispatchState, initialDispatchState, pureDispatch, pureTick } from "../src/pure-dispatch.ts"
 
 interface Ctx {
 	readonly log: string[]
@@ -48,10 +43,7 @@ describe("pureDispatch", () => {
 	})
 
 	test("non-matching mid-sequence → re-dispatch fresh", () => {
-		const km = Keymap.union(
-			command<Ctx>({ id: "top", title: "Top", keys: ["g g"], run: () => {} }),
-			command<Ctx>({ id: "refresh", title: "Refresh", keys: ["r"], run: () => {} }),
-		)
+		const km = Keymap.union(command<Ctx>({ id: "top", title: "Top", keys: ["g g"], run: () => {} }), command<Ctx>({ id: "refresh", title: "Refresh", keys: ["r"], run: () => {} }))
 		const intermediate = pureDispatch(km, initialDispatchState, parseKey("g"), ctx(), 0).state
 		const { state, decision } = pureDispatch(km, intermediate, parseKey("r"), ctx(), 100)
 		expect(decision.kind).toBe("ran")
@@ -155,7 +147,7 @@ describe("pureTick", () => {
 				id: "single",
 				title: "Single",
 				keys: ["g"],
-				when: (s) => s.modal,  // only active when modal=true
+				when: (s) => s.modal, // only active when modal=true
 				run: () => {},
 			}),
 			command<Ctx>({ id: "double", title: "Double", keys: ["g g"], run: () => {} }),

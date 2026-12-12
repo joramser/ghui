@@ -9,19 +9,19 @@ interface RecordedCall {
 	readonly args: readonly string[]
 }
 
-const fakeCommandRunner = (response: string, recorder: RecordedCall[]) =>
+const fakeCommandRunner = (response: string | ((args: readonly string[]) => string), recorder: RecordedCall[]) =>
 	Layer.succeed(
 		CommandRunner,
 		CommandRunner.of({
 			run: (command, args) => {
 				recorder.push({ command, args: [...args] })
-				const result: CommandResult = { stdout: response, stderr: "", exitCode: 0 }
+				const result: CommandResult = { stdout: typeof response === "string" ? response : response(args), stderr: "", exitCode: 0 }
 				return Effect.succeed(result)
 			},
 			runSchema: <S extends Schema.Top>(schema: S, command: string, args: readonly string[]) => {
 				recorder.push({ command, args: [...args] })
 				return Effect.try({
-					try: () => JSON.parse(response) as unknown,
+					try: () => JSON.parse(typeof response === "string" ? response : response(args)) as unknown,
 					catch: (cause) => cause,
 				}).pipe(Effect.flatMap((value) => Schema.decodeUnknownEffect(schema)(value))) as Effect.Effect<S["Type"], never, S["DecodingServices"]>
 			},
@@ -162,6 +162,36 @@ describe("GitHubService list queries", () => {
 
 		expect(operationCall(recorder).args).toContain("1000")
 	})
+})
+
+test("comments include submitted written reviews, skipping empty approvals and drafts", async () => {
+	const calls: RecordedCall[] = []
+	const review = {
+		id: 7,
+		user: { login: "alex" },
+		body: "Please add a test",
+		submitted_at: "2026-01-02T00:00:00Z",
+		html_url: "https://github.com/owner/repo/pull/1#pullrequestreview-7",
+	}
+	const runner = fakeCommandRunner(
+		(args) =>
+			args.at(-1)?.endsWith("/reviews")
+				? JSON.stringify([
+						[review],
+						[
+							{ ...review, id: 8, body: " " },
+							{ ...review, id: 9, submitted_at: null },
+						],
+					])
+				: "[[]]",
+		calls,
+	)
+	const comments = await runWith(
+		GitHubService.use((github) => github.listPullRequestComments("owner/repo", 1)),
+		GitHubService.layerNoDeps.pipe(Layer.provide(runner)),
+	)
+	expect(comments).toEqual([{ _tag: "review-body", id: "review:7", author: "alex", body: review.body, createdAt: new Date(review.submitted_at), url: review.html_url }])
+	expect(calls.filter((call) => call.args.includes("--paginate"))).toHaveLength(3)
 })
 
 describe("GitHubService comment edit/delete", () => {

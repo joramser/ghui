@@ -1,3 +1,4 @@
+import { viewModeAtom } from "../workspace/viewMode.js"
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { useCallback, useMemo } from "react"
 import * as Atom from "effect/reactivity/Atom"
@@ -5,16 +6,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type { PullRequestItem, WorkflowRun, WorkflowRunDetails } from "../domain.js"
 import type { RunsViewCtx } from "../keymap/runsView.js"
 import { openUrlAtom } from "../services/systemAtoms.js"
-import {
-	pullRequestRunsFor,
-	runDetailKey,
-	runDetailSelectionAtom,
-	runsFullViewAtom,
-	runsKey,
-	runsListSelectionAtom,
-	selectedRunIdAtom,
-	workflowRunDetailsFor,
-} from "../ui/runs/atoms.js"
+import { pullRequestRunsFor, runDetailKey, runDetailSelectionAtom, runsKey, runsListSelectionAtom, selectedRunIdAtom, workflowRunDetailsFor } from "../ui/runs/atoms.js"
 import { failureRowIndices, flattenRunRows, type RunDetailRow } from "../ui/runs/runsRows.js"
 
 const idleRuns = Atom.make(AsyncResult.initial<readonly WorkflowRun[]>())
@@ -51,7 +43,8 @@ export interface RunsViewModel {
  * plus the data the pane renders.
  */
 export const useRunsView = (selectedPullRequest: PullRequestItem | null, halfPage: number): RunsViewModel => {
-	const [runsFullView, setRunsFullView] = useAtom(runsFullViewAtom)
+	const [viewMode, setViewMode] = useAtom(viewModeAtom)
+	const runsFullView = viewMode === "runs"
 	const [selectedRunId, setSelectedRunId] = useAtom(selectedRunIdAtom)
 	const [runsSelection, setRunsSelection] = useAtom(runsListSelectionAtom)
 	const [detailSelection, setDetailSelection] = useAtom(runDetailSelectionAtom)
@@ -70,9 +63,9 @@ export const useRunsView = (selectedPullRequest: PullRequestItem | null, halfPag
 	const detailRows = useMemo(() => (detailRun ? flattenRunRows(detailRun) : []), [detailRun])
 
 	const closeRunsView = useCallback(() => {
-		setRunsFullView(false)
+		setViewMode("list")
 		setSelectedRunId(null)
-	}, [setRunsFullView, setSelectedRunId])
+	}, [setViewMode, setSelectedRunId])
 
 	const backToList = useCallback(() => {
 		setSelectedRunId(null)

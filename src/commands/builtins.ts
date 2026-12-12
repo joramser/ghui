@@ -1,3 +1,4 @@
+import { viewModeAtom } from "../workspace/viewMode.js"
 import { Effect } from "effect"
 import * as Atom from "effect/reactivity/Atom"
 import { errorMessage } from "../errors.js"
@@ -6,10 +7,10 @@ import { Clipboard } from "../services/Clipboard.js"
 import { EditorOpener } from "../services/EditorOpener.js"
 import { GitHubService } from "../services/GitHubService.js"
 import { saveStoredDiffWhitespaceMode } from "../themeStore.js"
-import { commentsViewActiveAtom, selectedCommentKeyAtom } from "../ui/comments/atoms.js"
-import { detailFullViewAtom, detailScrollOffsetAtom } from "../ui/detail/atoms.js"
-import { diffCommentRangeStartIndexAtom, diffFullViewAtom, diffRenderViewAtom, diffWhitespaceModeAtom, diffWrapModeAtom } from "../ui/diff/atoms.js"
-import { pullRequestRunsFor, runDetailSelectionAtom, runsFullViewAtom, runsKey, runsListSelectionAtom, selectedRunIdAtom } from "../ui/runs/atoms.js"
+import { selectedCommentKeyAtom } from "../ui/comments/atoms.js"
+import { detailScrollOffsetAtom } from "../ui/detail/atoms.js"
+import { diffCommentRangeStartIndexAtom, diffRenderViewAtom, diffWhitespaceModeAtom, diffWrapModeAtom } from "../ui/diff/atoms.js"
+import { pullRequestRunsFor, runDetailSelectionAtom, runsKey, runsListSelectionAtom, selectedRunIdAtom } from "../ui/runs/atoms.js"
 import { filterDraftAtom, filterModeAtom, filterQueryAtom } from "../ui/filter/atoms.js"
 import { selectedIssueAtom } from "../ui/issues/atoms.js"
 import { activeModalAtom } from "../ui/modals/atoms.js"
@@ -20,7 +21,7 @@ import type { PullRequestUserQueueMode } from "../domain.js"
 import { pullRequestQueueModes } from "../domain.js"
 import { issueMetadataText, pullRequestMetadataText } from "../ui/pullRequests.js"
 import { labelCacheAtom, selectedPullRequestAtom } from "../ui/pullRequests/atoms.js"
-import { selectedRepositoryAtom, workspaceSurfaceAtom, workspaceTabSurfacesAtom } from "../workspace/atoms.js"
+import { selectedRepositoryAtom, workspaceSurfaceAtom, availableWorkspaceSurfacesAtom } from "../workspace/atoms.js"
 import { type WorkspaceSurface, workspaceSurfaceLabels, workspaceSurfaces } from "../workspaceSurfaces.js"
 import {
 	changedFilesReasonAtom,
@@ -101,7 +102,7 @@ const workspaceSurfaceCommands = workspaceSurfaces.map((surface): CommandDefinit
 		title: `Show ${workspaceSurfaceLabels[surface]}`,
 		scope: "View",
 		subtitle: subtitleAtom,
-		when: Atom.make((get) => get(workspaceTabSurfacesAtom).includes(surface)),
+		when: Atom.make((get) => get(availableWorkspaceSurfacesAtom).includes(surface)),
 		keywords: [workspaceSurfaceLabels[surface], "workspace", "surface", "tab"],
 		disabledReason: disabledAtom,
 		run: switchWorkspaceSurfaceEffect(surface),
@@ -110,15 +111,12 @@ const workspaceSurfaceCommands = workspaceSurfaces.map((surface): CommandDefinit
 
 function switchWorkspaceSurfaceEffect(surface: WorkspaceSurface) {
 	return Effect.gen(function* () {
-		const allowed = yield* Atom.get(workspaceTabSurfacesAtom)
+		const allowed = yield* Atom.get(availableWorkspaceSurfacesAtom)
 		if (!allowed.includes(surface)) return
 		const current = yield* Atom.get(workspaceSurfaceAtom)
 		if (current === surface) return
 		yield* Atom.set(workspaceSurfaceAtom, surface)
-		yield* Atom.set(runsFullViewAtom, false)
-		yield* Atom.set(detailFullViewAtom, false)
-		yield* Atom.set(diffFullViewAtom, false)
-		yield* Atom.set(commentsViewActiveAtom, false)
+		yield* Atom.set(viewModeAtom, "list")
 		yield* Atom.set(diffCommentRangeStartIndexAtom, null)
 		yield* Atom.set(filterModeAtom, false)
 		const query = yield* Atom.get(filterQueryAtom)
@@ -181,7 +179,7 @@ export const globalCommands: readonly CommandDefinition[] = [
 		shortcut: "enter",
 		disabledReason: noSelectedItemReasonAtom,
 		run: Effect.gen(function* () {
-			yield* Atom.set(detailFullViewAtom, true)
+			yield* Atom.set(viewModeAtom, "detail")
 			yield* Atom.set(detailScrollOffsetAtom, 0)
 		}),
 	}),
@@ -193,7 +191,7 @@ export const globalCommands: readonly CommandDefinition[] = [
 		shortcut: "b",
 		disabledReason: detailCloseDisabledReasonAtom,
 		run: Effect.gen(function* () {
-			yield* Atom.set(detailFullViewAtom, false)
+			yield* Atom.set(viewModeAtom, "list")
 			yield* Atom.set(detailScrollOffsetAtom, 0)
 		}),
 	}),
@@ -250,7 +248,7 @@ export const globalCommands: readonly CommandDefinition[] = [
 		shortcut: "b",
 		disabledReason: diffCloseDisabledReasonAtom,
 		run: Effect.gen(function* () {
-			yield* Atom.set(diffFullViewAtom, false)
+			yield* Atom.set(viewModeAtom, "list")
 			yield* Atom.set(diffCommentRangeStartIndexAtom, null)
 		}),
 	}),
@@ -270,10 +268,7 @@ export const globalCommands: readonly CommandDefinition[] = [
 			yield* Atom.set(selectedRunIdAtom, null)
 			yield* Atom.set(runsListSelectionAtom, 0)
 			yield* Atom.set(runDetailSelectionAtom, 0)
-			yield* Atom.set(diffFullViewAtom, false)
-			yield* Atom.set(detailFullViewAtom, false)
-			yield* Atom.set(commentsViewActiveAtom, false)
-			yield* Atom.set(runsFullViewAtom, true)
+			yield* Atom.set(viewModeAtom, "runs")
 		}),
 	}),
 	defineCommand({
@@ -284,7 +279,7 @@ export const globalCommands: readonly CommandDefinition[] = [
 		shortcut: "b",
 		disabledReason: runsCloseDisabledReasonAtom,
 		run: Effect.gen(function* () {
-			yield* Atom.set(runsFullViewAtom, false)
+			yield* Atom.set(viewModeAtom, "list")
 			yield* Atom.set(selectedRunIdAtom, null)
 		}),
 	}),

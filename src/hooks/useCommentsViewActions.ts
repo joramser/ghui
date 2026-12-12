@@ -1,5 +1,9 @@
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react"
+import type { ViewMode } from "../workspace/viewMode.js"
 import type { IssueItem, PullRequestComment, PullRequestItem } from "../domain.js"
 import { errorMessage } from "../errors.js"
+
+const COMMENTS_REFRESH_MS = 30_000
 
 interface OrderedComment {
 	readonly comment: PullRequestComment
@@ -7,6 +11,7 @@ interface OrderedComment {
 
 export interface UseCommentsViewActionsInput {
 	readonly activeWorkspaceSurface: string
+	readonly activeCommentKey: string | null
 	readonly selectedIssue: IssueItem | null
 	readonly selectedPullRequest: PullRequestItem | null
 	readonly selectedComments: readonly PullRequestComment[]
@@ -14,12 +19,10 @@ export interface UseCommentsViewActionsInput {
 	readonly commentsViewSelection: number
 	readonly commentsRowCount: number
 	readonly selectedOrderedComment: PullRequestComment | null
-	readonly setCommentsViewActive: (next: boolean) => void
-	readonly setDetailFullView: (next: boolean) => void
-	readonly setDiffFullView: (next: boolean) => void
+	readonly setViewMode: (mode: ViewMode) => void
 	readonly setCommentsViewSelection: (next: number | ((current: number) => number)) => void
-	readonly loadPullRequestComments: (pr: PullRequestItem, force?: boolean) => void
-	readonly loadIssueComments: (issue: IssueItem, force?: boolean) => void
+	readonly loadPullRequestComments: (pr: PullRequestItem) => void
+	readonly loadIssueComments: (issue: IssueItem) => void
 	readonly openNewIssueCommentModal: () => void
 	readonly openReplyToSelectedComment: () => void
 	readonly openUrl: (url: string) => Promise<unknown>
@@ -45,15 +48,15 @@ export interface CommentsViewActions {
  */
 export const useCommentsViewActions = ({
 	activeWorkspaceSurface,
+	activeCommentKey,
 	selectedIssue,
 	selectedPullRequest,
 	selectedComments,
+	orderedComments,
 	commentsViewSelection,
 	commentsRowCount,
 	selectedOrderedComment,
-	setCommentsViewActive,
-	setDetailFullView,
-	setDiffFullView,
+	setViewMode,
 	setCommentsViewSelection,
 	loadPullRequestComments,
 	loadIssueComments,
@@ -63,20 +66,12 @@ export const useCommentsViewActions = ({
 	flashNotice,
 }: UseCommentsViewActionsInput): CommentsViewActions => {
 	const openCommentsView = () => {
-		if (activeWorkspaceSurface === "issues") {
-			if (!selectedIssue) return
-			loadIssueComments(selectedIssue, true)
-		} else {
-			if (!selectedPullRequest) return
-			loadPullRequestComments(selectedPullRequest, true)
-		}
-		setCommentsViewActive(true)
-		setDetailFullView(false)
-		setDiffFullView(false)
+		if (activeWorkspaceSurface === "issues" ? !selectedIssue : !selectedPullRequest) return
+		setViewMode("comments")
 		setCommentsViewSelection(0)
 	}
 
-	const closeCommentsView = () => setCommentsViewActive(false)
+	const closeCommentsView = () => setViewMode("list")
 
 	const moveCommentsSelection = (delta: number) =>
 		setCommentsViewSelection((current) => {
@@ -107,11 +102,38 @@ export const useCommentsViewActions = ({
 
 	const refreshSelectedComments = () => {
 		if (activeWorkspaceSurface === "issues") {
-			if (selectedIssue) loadIssueComments(selectedIssue, true)
+			if (selectedIssue) loadIssueComments(selectedIssue)
 		} else if (selectedPullRequest) {
-			loadPullRequestComments(selectedPullRequest, true)
+			loadPullRequestComments(selectedPullRequest)
 		}
 	}
+
+	// Use the current subject without restarting the timer on every render.
+	const refresh = useEffectEvent(refreshSelectedComments)
+	useEffect(() => {
+		if (!activeCommentKey) return
+		refresh()
+		const timer = globalThis.setInterval(() => refresh(), COMMENTS_REFRESH_MS)
+		return () => globalThis.clearInterval(timer)
+	}, [activeCommentKey])
+
+	// Follow the newest thread at the top. Below it, keep the same comment
+	// selected when a new reply changes the thread order.
+	const previous = useRef({ key: activeCommentKey, rows: orderedComments })
+	useLayoutEffect(() => {
+		const { key, rows } = previous.current
+		previous.current = { key: activeCommentKey, rows: orderedComments }
+		if (!activeCommentKey) return
+		if (key !== activeCommentKey) {
+			setCommentsViewSelection(0)
+			return
+		}
+		if (rows === orderedComments || commentsViewSelection === 0) return
+		const selected = rows[commentsViewSelection]?.comment
+		const index = selected ? orderedComments.findIndex(({ comment }) => comment.id === selected.id && comment._tag === selected._tag) : orderedComments.length
+		const next = index >= 0 ? index : Math.min(commentsViewSelection, Math.max(0, orderedComments.length - 1))
+		if (next !== commentsViewSelection) setCommentsViewSelection(next)
+	}, [activeCommentKey, orderedComments, commentsViewSelection, setCommentsViewSelection])
 
 	return { openCommentsView, closeCommentsView, moveCommentsSelection, setCommentsSelection, confirmCommentSelection, openSelectedCommentInBrowser, refreshSelectedComments }
 }

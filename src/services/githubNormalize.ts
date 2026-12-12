@@ -167,11 +167,16 @@ export const inboxMetadata = (item: Pick<RawPullRequestSummaryNode, "assignees" 
 	const feedback =
 		item.comments?.nodes.some((comment) => comment && fromSomeoneElse(comment)) ||
 		item.reviews?.nodes.some((review) => review && fromSomeoneElse(review) && (review.bodyText.trim() || review.comments.totalCount > 0))
+	const reviewCount =
+		item.reviews && item.reviews.totalCount === item.reviews.nodes.length && item.reviews.nodes.every(Boolean)
+			? item.reviews.nodes.reduce((sum, review) => sum + (review?.comments.totalCount ?? 0) + (review?.bodyText.trim() ? 1 : 0), 0)
+			: undefined
 	const incomplete = [item.comments, item.reviews].some((page) => !page || page.totalCount > page.nodes.length)
 	return {
 		assignees: assignees.map((person) => person.login),
 		reviewers: reviewers.flatMap((person) => person.login ?? person.combinedSlug ?? []),
 		direct: [...assignees, ...reviewers].some((person) => person.isViewer),
+		...(item.comments && reviewCount !== undefined ? { commentCount: item.comments.totalCount + reviewCount } : {}),
 		feedback: feedback ? "yes" : incomplete ? "unknown" : "none",
 	}
 }
@@ -406,6 +411,13 @@ export const parseIssueComment = (comment: RawPullRequestComment): PullRequestCo
 	_tag: "comment",
 	...rawCommentFields(comment, `${comment.created_at ?? ""}:${comment.body ?? ""}`),
 })
+
+export const parseReviewBodies = (response: Schema.Schema.Type<typeof CommentsResponseSchema>): readonly PullRequestComment[] =>
+	flattenSlurpedPages(response).flatMap((review) => {
+		if (!review.body?.trim() || !review.submitted_at) return []
+		const fields = rawCommentFields(review, review.submitted_at)
+		return [{ ...fields, _tag: "review-body" as const, id: "review:" + fields.id, createdAt: new Date(review.submitted_at) }]
+	})
 
 export const parseIssueComments = (response: Schema.Schema.Type<typeof CommentsResponseSchema>): readonly PullRequestComment[] =>
 	flattenSlurpedPages(response).map(parseIssueComment)

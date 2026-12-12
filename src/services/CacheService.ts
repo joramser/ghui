@@ -68,6 +68,7 @@ const CachedPullRequestItemSchema = Schema.Struct({
 			assignees: Schema.Array(Schema.String),
 			reviewers: Schema.Array(Schema.String),
 			direct: Schema.Boolean,
+			commentCount: Schema.optionalKey(Schema.Number),
 			feedback: Schema.Literals(["yes", "none", "unknown"]),
 		}),
 	),
@@ -177,10 +178,6 @@ interface WorkspacePreferencesRow {
 
 interface RepositoryDetailsRow {
 	readonly data_json: string
-}
-
-interface RepositoryDetailsFetchedAtRow {
-	readonly updated_at: string
 }
 
 export const pullRequestCacheKey = ({ repository, number }: PullRequestCacheKey) => `${repository}#${number}`
@@ -796,14 +793,6 @@ const liveCacheService = (sql: SqlClient.SqlClient) => {
 			return yield* decodeRepositoryDetailsJson(row.data_json)
 		}).pipe(Effect.mapError((cause) => toCacheError("readRepositoryDetails", cause)))
 
-	const readRepositoryDetailsFetchedAt = (repository: string): Effect.Effect<Date | null, CacheError> =>
-		Effect.gen(function* () {
-			const rows = yield* sql<RepositoryDetailsFetchedAtRow>`SELECT updated_at FROM repository_details WHERE repository = ${repository} LIMIT 1`
-			const row = rows[0]
-			if (!row) return null
-			return parseDate(row.updated_at)
-		}).pipe(Effect.mapError((cause) => toCacheError("readRepositoryDetailsFetchedAt", cause)))
-
 	const writeRepositoryDetails = Effect.fn("CacheService.writeRepositoryDetails")(function* (details: RepositoryDetails) {
 		const row = {
 			repository: details.repository,
@@ -831,7 +820,6 @@ const liveCacheService = (sql: SqlClient.SqlClient) => {
 		upsertIssue,
 		readRepoRollup,
 		readRepositoryDetails,
-		readRepositoryDetailsFetchedAt,
 		writeRepositoryDetails,
 		readWorkspacePreferences,
 		writeWorkspacePreferences,
@@ -852,7 +840,6 @@ export class CacheService extends Context.Service<
 		readonly upsertIssue: (issue: IssueItem) => Effect.Effect<void>
 		readonly readRepoRollup: (viewer: string) => Effect.Effect<readonly RepoRollupRow[], CacheError>
 		readonly readRepositoryDetails: (repository: string) => Effect.Effect<RepositoryDetails | null, CacheError>
-		readonly readRepositoryDetailsFetchedAt: (repository: string) => Effect.Effect<Date | null, CacheError>
 		readonly writeRepositoryDetails: (details: RepositoryDetails) => Effect.Effect<void>
 		readonly readWorkspacePreferences: (viewer: ViewerId) => Effect.Effect<WorkspacePreferences | null, CacheError>
 		readonly writeWorkspacePreferences: (preferences: WorkspacePreferencesInput | WorkspacePreferences) => Effect.Effect<void, CacheError>
@@ -872,7 +859,6 @@ export class CacheService extends Context.Service<
 			upsertIssue: () => Effect.void,
 			readRepoRollup: () => Effect.succeed([]),
 			readRepositoryDetails: () => Effect.succeed(null),
-			readRepositoryDetailsFetchedAt: () => Effect.succeed(null),
 			writeRepositoryDetails: () => Effect.void,
 			readWorkspacePreferences: () => Effect.succeed(null),
 			writeWorkspacePreferences: () => Effect.void,

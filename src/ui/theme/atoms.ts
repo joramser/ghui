@@ -17,8 +17,6 @@ const initialId = resolveThemeId(initialConfig, initialAppearance)
 setActiveTheme(initialId)
 
 export const initialThemeConfig: ThemeConfig = initialConfig
-export const initialSystemAppearance: ThemeTone = initialAppearance
-export const initialThemeId: ThemeId = initialId
 
 export const themeConfigAtom = Atom.make<ThemeConfig>(initialConfig).pipe(Atom.keepAlive)
 export const systemAppearanceAtom = Atom.make<ThemeTone>(initialAppearance).pipe(Atom.keepAlive)

@@ -19,7 +19,11 @@ export interface MockFixtureSnapshot {
 	readonly issues: readonly MockFixtureIssue[]
 }
 
-const fixturePath = () => resolve(process.cwd(), process.env.GHUI_MOCK_FIXTURE_PATH ?? ".ghui/opencode-fixtures.json")
+const fixturePath = () => {
+	const configuredPath = process.env.GHUI_MOCK_FIXTURE_PATH
+	if (configuredPath === "off" || configuredPath === "0" || configuredPath === "false") return null
+	return resolve(process.cwd(), configuredPath ?? ".ghui/opencode-fixtures.json")
+}
 
 const asDate = (value: unknown) => (typeof value === "string" ? new Date(value) : value instanceof Date ? value : new Date())
 
@@ -28,7 +32,7 @@ const reviveComment = (comment: PullRequestComment): PullRequestComment =>
 
 export const loadMockFixtureSnapshot = (): MockFixtureSnapshot | null => {
 	const path = fixturePath()
-	if (!existsSync(path)) return null
+	if (path === null || !existsSync(path)) return null
 	const parsed = JSON.parse(readFileSync(path, "utf8")) as MockFixtureSnapshot
 	return {
 		...parsed,

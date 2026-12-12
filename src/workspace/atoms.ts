@@ -12,10 +12,10 @@ export const selectedRepositoryIndexAtom = Atom.make(0)
 export const favoriteRepositoriesAtom = Atom.make<Record<string, true>>({}).pipe(Atom.keepAlive)
 export const recentRepositoriesAtom = Atom.make<readonly string[]>(initialRecentRepositories).pipe(Atom.keepAlive)
 
-// Which surface tabs are visible right now: the repo-scoped subset when a
+// Which secondary views can be opened from the palette: the repo-scoped subset when a
 // repository is selected, the full user-level set otherwise. Commands that
 // gate on "is this surface even reachable from here?" read this.
-export const workspaceTabSurfacesAtom = Atom.make((get): readonly WorkspaceSurface[] => (get(selectedRepositoryAtom) ? repositoryWorkspaceSurfaces : userWorkspaceSurfaces))
+export const availableWorkspaceSurfacesAtom = Atom.make((get): readonly WorkspaceSurface[] => (get(selectedRepositoryAtom) ? repositoryWorkspaceSurfaces : userWorkspaceSurfaces))
 
 export const readWorkspacePreferencesAtom = githubRuntime.fn<ViewerId>()((viewer) => CacheService.use((cache) => cache.readWorkspacePreferences(viewer)))
 export const writeWorkspacePreferencesAtom = githubRuntime.fn<WorkspacePreferences>()((preferences) => CacheService.use((cache) => cache.writeWorkspacePreferences(preferences)))

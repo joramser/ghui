@@ -12,11 +12,13 @@ describe("snapshot", () => {
 	test("serializable shape: sequence, status, meta", () => {
 		const km = command<Ctx>({ id: "refresh", title: "Refresh", group: "App", keys: ["r"], run: () => {} })
 		const snap = snapshot(km, { modal: false, hasSelection: false })
-		expect(snap).toEqual([{
-			sequence: "r",
-			status: true,
-			meta: { id: "refresh", title: "Refresh", group: "App" },
-		}])
+		expect(snap).toEqual([
+			{
+				sequence: "r",
+				status: true,
+				meta: { id: "refresh", title: "Refresh", group: "App" },
+			},
+		])
 	})
 
 	test("status reflects when/enabled gating", () => {
@@ -26,7 +28,7 @@ describe("snapshot", () => {
 				id: "merge",
 				title: "Merge",
 				keys: ["m"],
-				enabled: (s) => s.hasSelection ? true : "Select first.",
+				enabled: (s) => (s.hasSelection ? true : "Select first."),
 				run: () => {},
 			}),
 		)

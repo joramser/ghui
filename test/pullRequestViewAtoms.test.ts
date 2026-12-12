@@ -2,6 +2,41 @@ import { describe, expect, test } from "bun:test"
 import { runIsolatedProbe } from "./isolatedProbe.ts"
 
 describe("item view atoms", () => {
+	test("switching tabs during a pending count fetch shares the same first page", async () => {
+		const probe = `
+   import { Effect, Layer } from "effect"
+   import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+   import { GitHubService } from "./src/services/GitHubService.ts"
+   import { CacheService } from "./src/services/CacheService.ts"
+   import { githubRuntime } from "./src/services/runtime.ts"
+   import { activeViewAtom, pullRequestsAtom, prefetchPullRequestTabsAtom, pullRequestQueueFor } from "./src/ui/pullRequests/atoms.ts"
+   const calls = []
+   let release
+   const pending = new Promise(resolve => { release = resolve })
+   const layer = Layer.merge(CacheService.disabledLayer, Layer.succeed(GitHubService, {
+     getAuthenticatedUser: () => Effect.succeed("me"),
+     listPullRequestPage: ({mode}) => Effect.promise(async () => {
+       calls.push(mode)
+       await pending
+       return {items:[],endCursor:null,hasNextPage:false}
+     })
+   }))
+   const registry = AtomRegistry.make({initialValues:[[githubRuntime.layer, layer]]})
+   registry.mount(pullRequestsAtom)
+   registry.mount(prefetchPullRequestTabsAtom)
+   const queue = mode => ({_tag:"Queue",mode,repository:null})
+   for (const mode of ["assigned","authored","assigned","authored"]) {
+     registry.set(activeViewAtom, queue(mode))
+     registry.get(pullRequestsAtom)
+     await Bun.sleep(1)
+   }
+   release()
+   await Promise.all(["assigned","authored"].map(mode => Effect.runPromise(AtomRegistry.getResult(registry, pullRequestQueueFor(queue(mode)), {suspendOnWaiting:true}))))
+   console.log(calls.sort().join(","))
+   registry.dispose()
+ `
+		expect(await runIsolatedProbe(probe, { GHUI_MOCK_PR_COUNT: "2" })).toBe("assigned,authored")
+	})
 	test("reactive queue atoms publish each settled mock View under its own cache key", async () => {
 		const probe = `
 			import * as AsyncResult from "effect/reactivity/AsyncResult"
@@ -39,6 +74,10 @@ describe("item view atoms", () => {
 				registry.set(activeViewAtom, view)
 				await waitFor(pullRequestsAtom)
 			}
+			const {workspaceSurfaceAtom} = await import("./src/workspace/atoms.ts")
+			await waitFor(issuesAtom)
+			if (Object.keys(registry.get(issueQueueLoadCacheAtom)).length) throw new Error("Inbox fetched hidden issues")
+			registry.set(workspaceSurfaceAtom, "issues")
 			for (const view of issueViews) {
 				registry.set(activeIssueViewAtom, view)
 				await waitFor(issuesAtom)
@@ -83,7 +122,7 @@ describe("item view atoms", () => {
 			GHUI_MOCK_PR_COUNT: "2",
 			GHUI_MOCK_REPO_COUNT: "1",
 			GHUI_MOCK_REPOSITORY: "owner/repo",
-			GHUI_MOCK_FIXTURE_PATH: "/tmp/ghui-no-detail-fixture.json",
+			GHUI_MOCK_FIXTURE_PATH: "off",
 			GHUI_MOCK_WORKSPACE_PREFERENCES_PATH: "off",
 		})
 		expect(stdout).toBe("true,1000,1001,true,closed")
@@ -106,7 +145,7 @@ describe("item view atoms", () => {
 		`
 		const stdout = await runIsolatedProbe(probe, {
 			GHUI_MOCK_PR_COUNT: "20",
-			GHUI_MOCK_FIXTURE_PATH: "/tmp/ghui-no-pagination-fixture.json",
+			GHUI_MOCK_FIXTURE_PATH: "off",
 			GHUI_MOCK_WORKSPACE_PREFERENCES_PATH: "off",
 			GHUI_PR_PAGE_SIZE: "2",
 			GHUI_PR_FETCH_LIMIT: "20",

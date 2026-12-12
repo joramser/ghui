@@ -1,6 +1,6 @@
 # Plans
 
-One markdown file per multi-commit feature or larger redesign. The aim is to capture *intent + design + open questions* before the work starts so the implementer (Kit, an agent, or a contributor) can pick it up cold.
+One markdown file per multi-commit feature or larger redesign. The aim is to capture *intent + design + open questions* before the work starts so a maintainer can pick it up cold.
 
 ## Format
 
@@ -15,7 +15,13 @@ Each plan should cover:
 
 When a plan ships, leave the file in place and update the **Status** line so we can read the history.
 
-## Index
+## Current inbox
+
+- [`pr-inbox.md`](./pr-inbox.md) — personal assignments, team reviews and feedback.
+
+## Earlier designs and implementation history
+
+These plans record the upstream design. The two inbox tabs supersede the repository home and surface tabs. Repository details, comments and diffs now load on demand. Older proposals may describe behavior that never shipped.
 
 - [`queued-reviews.md`](./queued-reviews.md) — pending diff-comment reviews and the submit/discard flow.
 - [`edit-delete-comments.md`](./edit-delete-comments.md) — edit your own comments in place, delete with confirm.
@@ -33,4 +39,3 @@ When a plan ships, leave the file in place and update the **Status** line so we 
 - [`open-in-editor.md`](./open-in-editor.md) — open a PR in a configurable editor command (nvim/diffview/octo, code, …) via `e`, with `repoPaths` mapping and TUI suspend/resume.
 - [`pr-runs-view-mockups.md`](./pr-runs-view-mockups.md) — UI mock-ups for the per-PR GitHub Actions runs view.
 - [`github-actions-runs.md`](./github-actions-runs.md) — per-PR workflow runs view (`a`): runs list → jobs/steps/log investigation, as a diff-view-peer PR view mode.
-- [`pr-inbox.md`](./pr-inbox.md) — personal assignments, team reviews and feedback.

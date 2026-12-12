@@ -2,8 +2,6 @@ export type CommandScope = "Global" | "View" | "Pull request" | "Issue" | "Diff"
 
 const SCOPE_ORDER: readonly CommandScope[] = ["Global", "View", "Pull request", "Issue", "Diff", "Runs", "Comments", "Labels", "Navigation", "System"]
 
-export const sortCommandsByScope = (commands: readonly AppCommand[]) => [...commands].sort((left, right) => SCOPE_ORDER.indexOf(left.scope) - SCOPE_ORDER.indexOf(right.scope))
-
 // When the palette opens with no query, surface commands relevant to the
 // current screen first (e.g. Comments scope while the comments view is open).
 export const sortCommandsByActiveScope = (commands: readonly AppCommand[], activeScope: CommandScope | null) =>

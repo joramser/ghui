@@ -25,8 +25,8 @@ describe("comments load state", () => {
 		const request = deferred<readonly PullRequestComment[]>()
 		const notices: string[] = []
 		const loader = useCommentsLoader({
-			refreshGenerationRef: { current: 0 },
 			readCommentsLoadState: () => states,
+			readComments: () => comments,
 			setPullRequestComments: (update) => {
 				comments = update(comments)
 			},
@@ -48,14 +48,14 @@ describe("comments load state", () => {
 		expect(notices).toEqual(["GitHub unavailable"])
 	})
 
-	test("keeps cached comments while a forced refresh loads and fails", async () => {
+	test("keeps cached comments while a refresh loads and fails", async () => {
 		const cachedComment = { id: "cached" } as PullRequestComment
 		let states: Record<string, StoredCommentLoadState> = { [key]: { status: "ready" } }
 		let comments: Record<string, readonly PullRequestComment[]> = { [key]: [cachedComment] }
 		const request = deferred<readonly PullRequestComment[]>()
 		const loader = useCommentsLoader({
-			refreshGenerationRef: { current: 0 },
 			readCommentsLoadState: () => states,
+			readComments: () => comments,
 			setPullRequestComments: (update) => {
 				comments = update(comments)
 			},
@@ -67,7 +67,7 @@ describe("comments load state", () => {
 			flashNotice: () => {},
 		})
 
-		loader.loadIssueComments(issue, true)
+		loader.loadIssueComments(issue)
 		expect(states[key]).toEqual({ status: "loading", cached: true })
 		expect(comments[key]).toEqual([cachedComment])
 
@@ -78,6 +78,37 @@ describe("comments load state", () => {
 		expect(comments[key]).toEqual([cachedComment])
 	})
 
+	test("coalesces overlapping refreshes and preserves a reply posted during a fetch", async () => {
+		let states: Record<string, StoredCommentLoadState> = {}
+		let comments: Record<string, readonly PullRequestComment[]> = {}
+		const request = deferred<readonly PullRequestComment[]>()
+		let calls = 0
+		const loader = useCommentsLoader({
+			readCommentsLoadState: () => states,
+			readComments: () => comments,
+			setPullRequestComments: (update) => {
+				comments = update(comments)
+			},
+			setPullRequestCommentsLoaded: (update) => {
+				states = update(states)
+			},
+			listPullRequestComments: async () => [],
+			listIssueComments: () => {
+				calls++
+				return request.promise
+			},
+			flashNotice: () => {},
+		})
+		loader.loadIssueComments(issue)
+		loader.loadIssueComments(issue)
+		expect(calls).toBe(1)
+		const reply = { id: "new" } as PullRequestComment
+		comments = { [key]: [reply] }
+		request.resolve([])
+		await flushPromises()
+		expect(comments[key]).toEqual([reply])
+		expect(states[key]).toEqual({ status: "ready" })
+	})
 	test("selects centered loading only for uncached loads", () => {
 		expect(commentsPaneMode({ status: "idle" })).toBe("loading")
 		expect(commentsPaneMode({ status: "loading", cached: false })).toBe("loading")

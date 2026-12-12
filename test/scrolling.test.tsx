@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from "bun:test"
+import { beforeAll, describe, expect, spyOn, test } from "bun:test"
 import { act } from "react"
 
 // Quiet React's "update outside act" warnings from atom-driven loading frames and
@@ -30,7 +30,7 @@ console.error = (...args: unknown[]) => {
 // limited to test-only modules — App is dynamically imported.
 process.env.GHUI_MOCK_PR_COUNT = "80"
 process.env.GHUI_MOCK_REPO_COUNT = "4"
-process.env.GHUI_MOCK_FIXTURE_PATH = "/var/folders/dd/5fz89drs5p9_r0fk7rwqqnbr0000gn/T/opencode/ghui-test-no-fixture.json"
+process.env.GHUI_MOCK_FIXTURE_PATH = "off"
 process.env.GHUI_MOCK_WORKSPACE_PREFERENCES_PATH = "off"
 process.env.GHUI_PR_PAGE_SIZE = "100"
 
@@ -64,14 +64,52 @@ const settle = async (renderOnce: () => Promise<void>, predicate: () => boolean,
 	return false
 }
 
-const setupApp = async (cols = 100, rows = 20) => {
+const observeInbox = async (calls: string[]) => {
+	const { Effect, Layer } = await import("effect")
+	const { githubRuntime } = await import("../src/services/runtime.ts")
+	const { GitHubService } = await import("../src/services/GitHubService.ts")
+	const { MockGitHubService } = await import("../src/services/MockGitHubService.ts")
+	const { CacheService } = await import("../src/services/CacheService.ts")
+	const observed = Layer.effect(
+		GitHubService,
+		Effect.gen(function* () {
+			const github = yield* GitHubService
+			return GitHubService.of({
+				...github,
+				listPullRequestPage: (input) => {
+					calls.push(input.mode)
+					return github.listPullRequestPage(input)
+				},
+				listIssuePage: (input) => {
+					calls.push("issues")
+					return github.listIssuePage(input)
+				},
+				getRepositoryDetails: (repo) => {
+					calls.push("repo")
+					return github.getRepositoryDetails(repo)
+				},
+				getPullRequestDiff: (repo, n) => {
+					calls.push("diff")
+					return github.getPullRequestDiff(repo, n)
+				},
+				listPullRequestComments: (repo, n) => {
+					calls.push("comments")
+					return github.listPullRequestComments(repo, n)
+				},
+			})
+		}),
+	).pipe(Layer.provide(MockGitHubService.layer({ prCount: 80, repoCount: 4, username: "kitlangton" })))
+	return [[githubRuntime.layer, Layer.merge(observed, CacheService.disabledLayer)]] as const
+}
+const setupApp = async (cols = 100, rows = 20, calls?: string[]) => {
+	const initialValues = calls ? await observeInbox(calls) : undefined
 	if (!cached) cached = await loadApp()
 	const { createTestRenderer, createRoot, RegistryProvider, App } = cached
 	const setup = await createTestRenderer({ width: cols, height: rows })
 	const root = createRoot(setup.renderer)
 	act(() => {
 		root.render(
-			<RegistryProvider>
+			<RegistryProvider initialValues={initialValues}>
 				<App />
 			</RegistryProvider>,
 		)
@@ -115,7 +153,7 @@ const press = async (
 		if (key.kind === "arrow") mockInput.pressArrow(key.dir)
 		else if (key.kind === "enter") mockInput.pressEnter()
 		else if (key.kind === "escape") mockInput.pressEscape()
-		else mockInput.pressKey(key.name, { shift: key.shift })
+		else mockInput.pressKey(key.name, key.shift === undefined ? {} : { shift: key.shift })
 	})
 	for (let i = 0; i < settleFrames; i++) await stepFrame(renderOnce)
 }
@@ -186,6 +224,72 @@ describe("PR list scrolling", () => {
 			}
 		}
 		renderer.destroy()
+	})
+	test("inbox navigation defers requests and refreshes comments on reopen and on r", async () => {
+		const calls: string[] = []
+		const { captureCharFrame, renderer, mockInput, renderOnce } = await setupApp(120, 32, calls)
+		const key = (name: string) => press(mockInput, renderOnce, { kind: "key", name }, 4)
+		try {
+			for (const name of ["j", "k", "2", "1"]) await key(name)
+			await act(async () => {
+				await Bun.sleep(300)
+			})
+			expect(calls.sort()).toEqual(["assigned", "authored"])
+			await key("c")
+			expect(await settle(renderOnce, () => captureCharFrame().includes("Top-level discussion"))).toBe(true)
+			await key("b")
+			await key("c")
+			expect(calls.slice(2)).toEqual(["comments", "comments"])
+			await key("r")
+			expect(await settle(renderOnce, () => calls.length === 5)).toBe(true)
+			expect(calls.slice(2)).toEqual(["comments", "comments", "comments"])
+			await key("b")
+			await key("d")
+			expect(await settle(renderOnce, () => captureCharFrame().includes("src/mockDiff.ts"))).toBe(true)
+			expect(calls.slice(5)).toEqual(["diff"])
+			await key("b")
+		} finally {
+			renderer.destroy()
+		}
+	})
+	test("comments refresh every 30 seconds only while reading", async () => {
+		const calls: string[] = []
+		const { captureCharFrame, renderer, mockInput, renderOnce } = await setupApp(120, 32, calls)
+		const intervals = spyOn(globalThis, "setInterval")
+		const cleared = spyOn(globalThis, "clearInterval")
+		try {
+			await press(mockInput, renderOnce, { kind: "key", name: "c" })
+			expect(await settle(renderOnce, () => captureCharFrame().includes("Top-level discussion"))).toBe(true)
+			const index = intervals.mock.calls.findIndex(([, delay]) => delay === 30_000)
+			expect(index).toBeGreaterThanOrEqual(0)
+			const tick = intervals.mock.calls[index]![0]
+			const timer = intervals.mock.results[index]!.value
+			expect(calls.filter((call) => call === "comments")).toHaveLength(1)
+			await act(async () => {
+				tick()
+			})
+			expect(await settle(renderOnce, () => calls.filter((call) => call === "comments").length === 2)).toBe(true)
+			expect(cleared.mock.calls.some(([id]) => id === timer)).toBe(false)
+			await press(mockInput, renderOnce, { kind: "key", name: "b" })
+			expect(cleared.mock.calls.some(([id]) => id === timer)).toBe(true)
+		} finally {
+			intervals.mockRestore()
+			cleared.mockRestore()
+			renderer.destroy()
+		}
+	})
+	test("Ctrl+P opens the command palette from expanded details", async () => {
+		const { captureCharFrame, renderer, mockInput, renderOnce } = await setupApp(120, 32)
+		try {
+			await press(mockInput, renderOnce, { kind: "enter" })
+			expect(captureCharFrame()).not.toContain("MY PRs")
+			await act(async () => {
+				mockInput.pressKey("p", { ctrl: true })
+			})
+			expect(await settle(renderOnce, () => captureCharFrame().includes("Commands"))).toBe(true)
+		} finally {
+			renderer.destroy()
+		}
 	})
 	test("comments open with the latest discussion first and keep replies together", async () => {
 		const { captureCharFrame, renderer, mockInput, renderOnce } = await setupApp(120, 32)

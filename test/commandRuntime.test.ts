@@ -8,22 +8,19 @@ describe("command runtime", () => {
 			import { Effect } from "effect"
 			import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 			import { dispatchCommand } from "./src/commands/dispatch.ts"
-			import { commentsViewActiveAtom } from "./src/ui/comments/atoms.ts"
-			import { detailFullViewAtom } from "./src/ui/detail/atoms.ts"
-			import { diffCommentRangeStartIndexAtom, diffFullViewAtom } from "./src/ui/diff/atoms.ts"
+			import { viewModeAtom } from "./src/workspace/viewMode.ts"
+			import { diffCommentRangeStartIndexAtom } from "./src/ui/diff/atoms.ts"
 			import { filterModeAtom } from "./src/ui/filter/atoms.ts"
 			import { workspaceSurfaceAtom } from "./src/workspace/atoms.ts"
 			const registry = AtomRegistry.make()
-			registry.set(detailFullViewAtom, true)
-			registry.set(diffFullViewAtom, true)
-			registry.set(commentsViewActiveAtom, true)
+			registry.set(viewModeAtom, "comments")
 			registry.set(diffCommentRangeStartIndexAtom, 4)
 			registry.set(filterModeAtom, true)
 			await Effect.runPromise(dispatchCommand("workspace.repos").pipe(Effect.provideService(AtomRegistry.AtomRegistry, registry)))
-			const first = { surface: registry.get(workspaceSurfaceAtom), detail: registry.get(detailFullViewAtom), diff: registry.get(diffFullViewAtom), comments: registry.get(commentsViewActiveAtom), range: registry.get(diffCommentRangeStartIndexAtom), filter: registry.get(filterModeAtom) }
-			registry.set(detailFullViewAtom, true)
+			const first = { surface: registry.get(workspaceSurfaceAtom), detail: registry.get(viewModeAtom) === "detail", diff: registry.get(viewModeAtom) === "diff", comments: registry.get(viewModeAtom) === "comments", range: registry.get(diffCommentRangeStartIndexAtom), filter: registry.get(filterModeAtom) }
+			registry.set(viewModeAtom, "detail")
 			await Effect.runPromise(dispatchCommand("workspace.repos").pipe(Effect.provideService(AtomRegistry.AtomRegistry, registry)))
-			console.log(JSON.stringify({ first, disabledDetail: registry.get(detailFullViewAtom) }))
+			console.log(JSON.stringify({ first, disabledDetail: registry.get(viewModeAtom) === "detail" }))
 		`
 		const stdout = await runIsolatedProbe(probe)
 		expect(JSON.parse(stdout)).toEqual({

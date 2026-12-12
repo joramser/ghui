@@ -34,7 +34,7 @@ describe("isBindingActive", () => {
 	})
 
 	test("enabled returns reason string → reason", () => {
-		const binding = make({ enabled: (c) => c.hasSelection ? true : "Select first." })
+		const binding = make({ enabled: (c) => (c.hasSelection ? true : "Select first.") })
 		expect(isBindingActive(binding, { modal: false, hasSelection: false })).toBe("Select first.")
 		expect(isBindingActive(binding, { modal: false, hasSelection: true })).toBe(true)
 	})

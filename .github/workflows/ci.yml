@@ -3,34 +3,28 @@ name: CI
 on:
   pull_request:
   push:
-    branches:
-      - main
+    branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
-
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-
       - uses: oven-sh/setup-bun@v2
-
+        with:
+          bun-version: 1.4.5
       - run: bun install --frozen-lockfile
-
       - run: bun run format:check
-
       - run: bun run typecheck
-
       - run: bun run lint
-
-      - run: bun run test
-
-      - run: bun run test:keymap
-
-      - run: bun run package:smoke
+      - name: Test app and keymap
+        run: |
+          bun run test 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          grep -q '^test/.*\.test\.tsx*:' "$RUNNER_TEMP/tests.log"
+          grep -q '^packages/keymap/test/.*\.test\.ts:' "$RUNNER_TEMP/tests.log"
+        shell: bash
+      - run: bun run smoke

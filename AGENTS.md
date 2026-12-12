@@ -1,45 +1,16 @@
 # Repository Notes
 
-## Release Process
+## Development
 
-- Release workflow: `.github/workflows/publish.yml`.
-- npm Trusted Publisher should be configured for owner `kitlangton`, repository `ghui`, workflow `publish.yml`, environment `npm`.
-- Add a changeset for every user-facing change with `bun run changeset`.
-- Check pending changesets with `bun run changeset:status`.
-- Apply pending changesets with `bun run changeset:version`; this bumps `package.json` and updates `CHANGELOG.md` when release notes exist.
-- Run `bun run format:check`, `bun run typecheck`, `bun run lint`, `bun run test`, and `bun run package:smoke` before committing the version bump.
-- Commit and push the version bump and consumed changesets to `main`.
-- Create a GitHub release named and tagged `v<package.json version>`.
-- Publishing to npm happens from GitHub Actions via trusted publishing; do not use an `NPM_TOKEN`.
-- The workflow verifies the release tag matches `package.json`, builds standalone binaries, runs `npm publish`, uploads release assets, and dispatches `kitlangton/homebrew-tap`.
-- Homebrew tap automation uses the `HOMEBREW_TAP_TOKEN` Actions secret on `kitlangton/ghui` to dispatch `kitlangton/homebrew-tap`.
-- `HOMEBREW_TAP_TOKEN` should be a fine-grained PAT owned by `kitlangton`, scoped only to `kitlangton/homebrew-tap`, with repository `Contents: Read and write`.
-- After releases, verify both the publish workflow and the tap dispatch workflow pass.
+- Use Bun 1.4.5 and `bun install --frozen-lockfile`. Launch with `bun run start`, or use `bun run dev:mock` without GitHub access.
+- Before committing or pushing, run `bun run format:check`, `bun run typecheck`, `bun run lint` and `bun run test`. Use `bun run format` to correct formatting.
+- The combined suite covers the app and keymap. Use `bun run test:keymap` for focused work.
 
-## Commands
+## Releases
 
-- Format check: `bun run format:check`.
-- Typecheck: `bun run typecheck`.
-- Lint: `bun run lint`.
-- Test: `bun run test`.
-- Package smoke: `bun run package:smoke`.
-- Create changeset: `bun run changeset`.
-- Check changesets: `bun run changeset:status`.
-- Apply changesets: `bun run changeset:version`.
-- Create release: `gh release create vX.Y.Z --target main --title "vX.Y.Z" --notes "..."`.
-- Check publish run: `gh run list --workflow publish.yml --limit 5`.
-- Check npm version: `npm view @kitlangton/ghui version`.
-- Check tap workflow: `gh run list --repo kitlangton/homebrew-tap --workflow update-ghui.yml --limit 5`.
-- Check Homebrew formula: `brew info kitlangton/tap/ghui`.
-- Test Homebrew install: `brew reinstall kitlangton/tap/ghui && /opt/homebrew/opt/ghui/bin/ghui --version`.
-
-## Commit Readiness
-
-- Before committing or pushing code changes, run `bun run format:check`, `bun run typecheck`, `bun run lint`, and `bun run test`.
-- Before release commits, also run `bun run package:smoke`.
-- Before release commits, also run `bun run build:standalone`.
-- If formatting fails, run `bunx oxfmt src/ test/ dev/` or format only the touched files, then rerun `bun run format:check`.
-- CI enforces formatting with `bun run format:check`; do not rely on manual review to catch formatting drift.
+- This fork distributes standalone executables via GitHub Releases and mise. The package is private. Record user-facing changes in commit history and summarize them in CHANGELOG.md for each release.
+- For an authorized release, bump package.json, update CHANGELOG.md and run the checks above plus `bun run build:standalone` and `bun run smoke`. Commit, push main and push the matching `vX.Y.Z` tag to origin.
+- [The release workflow](.github/workflows/release.yml) checks the tag and publishes archives and SHA-256 checksums for macOS and Linux on arm64 and x64. Verify the release and test `mise exec github:joramser/ghui@X.Y.Z -- ghui --version`.
 
 ## UI Conventions
 

@@ -1,4 +1,15 @@
-# @kitlangton/ghui
+# ghui
+
+## 0.10.0 (unreleased)
+
+- Open on My PRs by date. Assigned puts direct requests before team requests and shows the author. Both tabs show counts and only show repository headings inside groups with multiple repositories.
+- Switch tabs with arrow keys or `h` and `l` without leaving duplicate rows. Use `b` to go back and the command palette for repositories, extra queues and PR management.
+- Keep the split preview, persistent bottom shortcuts and stable dividers during refresh and filtering. Show assignees and reviewers first, pin up to eight checks with failures first, and retain the PR header in Comments and Checks.
+- Flag feedback from other people. Show recent threads first, including submitted written reviews. Load conversations, diffs and repository metadata on demand. Refresh cached conversations on open and every 30 seconds while reading.
+- Let GitHub’s merge queue choose the merge method. Admin merges that bypass the queue still use the selected method.
+- Add a local `ghui` launcher and standalone release archives for mise.
+
+## Upstream history · @kitlangton/ghui
 
 ## 0.9.1
 

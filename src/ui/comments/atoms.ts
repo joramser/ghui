@@ -10,7 +10,6 @@ import { commentsViewRowCount, orderCommentsForDisplay, type OrderedComment } fr
 import { idleCommentLoadState, type CommentLoadState, type StoredCommentLoadState } from "./loadState.js"
 
 // === UI state atoms ===
-export const commentsViewActiveAtom = Atom.make(false)
 export const commentsViewSelectionAtom = Atom.make(0)
 export const pullRequestCommentsAtom = Atom.make<Record<string, readonly PullRequestComment[]>>({}).pipe(Atom.keepAlive)
 export const pullRequestCommentsLoadedAtom = Atom.make<Record<string, StoredCommentLoadState>>({}).pipe(Atom.keepAlive)

@@ -1,3 +1,4 @@
+import type { ViewMode } from "../workspace/viewMode.js"
 import type { MutableRefObject } from "react"
 import type * as Atom from "effect/reactivity/Atom"
 import { useAtomSet } from "@effect/atom-react"
@@ -6,7 +7,6 @@ import type { PullRequestItem } from "../domain.js"
 import { type PullRequestView, nextView, viewCacheKey, viewEquals } from "../pullRequestViews.js"
 import { issueViewForPullRequestView } from "../viewSync.js"
 import { type WorkspaceSurface, type WorkspaceTab, pullRequestTab, nextWorkspaceSurface } from "../workspaceSurfaces.js"
-import { runsFullViewAtom } from "../ui/runs/atoms.js"
 import { queueSelectionAtom } from "../ui/pullRequests/atoms.js"
 import { recentRepositoriesAtom, workspaceScopeAtom } from "../workspace/atoms.js"
 import type { IssueView } from "../issueViews.js"
@@ -27,9 +27,7 @@ export interface UseWorkspaceNavigationInput {
 	readonly setQueueSelection: (next: (prev: Partial<Record<string, number>>) => Partial<Record<string, number>>) => void
 	readonly setActiveView: (next: PullRequestView) => void
 	readonly setActiveIssueView: (next: IssueView) => void
-	readonly setDetailFullView: (next: boolean) => void
-	readonly setDiffFullView: (next: boolean) => void
-	readonly setCommentsViewActive: (next: boolean) => void
+	readonly setViewMode: (mode: ViewMode) => void
 	readonly setDiffCommentRangeStartIndex: (next: number | null) => void
 	readonly setFilterDraft: (next: string) => void
 	readonly setFilterMode: (next: boolean) => void
@@ -74,9 +72,7 @@ export const useWorkspaceNavigation = (input: UseWorkspaceNavigationInput): Work
 		setQueueSelection,
 		setActiveView,
 		setActiveIssueView,
-		setDetailFullView,
-		setDiffFullView,
-		setCommentsViewActive,
+		setViewMode,
 		setDiffCommentRangeStartIndex,
 		setFilterDraft,
 		setFilterMode,
@@ -93,15 +89,13 @@ export const useWorkspaceNavigation = (input: UseWorkspaceNavigationInput): Work
 		resetHydration,
 		resetLoadingMore,
 	} = input
-	const setRunsFullView = useAtomSet(runsFullViewAtom)
 	const setRecentRepositories = useAtomSet(recentRepositoriesAtom)
 	const setWorkspaceScope = useAtomSet(workspaceScopeAtom)
 
 	const switchViewTo = (view: PullRequestView) => {
 		devLog("switchViewTo:enter", { from: activeView, to: view, equal: viewEquals(view, activeView) })
 		if (activeWorkspaceSurface === "repos") setActiveWorkspaceSurface("pullRequests")
-		setCommentsViewActive(false)
-		setRunsFullView(false)
+		setViewMode("list")
 		setFilterMode(false)
 		if (viewEquals(view, activeView)) {
 			if (view.repository !== selectedRepository) setWorkspaceScope(workspaceScopeForRepository(view.repository))
@@ -118,8 +112,6 @@ export const useWorkspaceNavigation = (input: UseWorkspaceNavigationInput): Work
 		setRecentlyCompletedPullRequests({})
 		resetHydration()
 		resetLoadingMore()
-		setDetailFullView(false)
-		setDiffFullView(false)
 		setDiffCommentRangeStartIndex(null)
 		setFilterDraft(filterQuery)
 		setNotice(null)

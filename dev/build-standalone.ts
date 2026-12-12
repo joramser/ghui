@@ -4,7 +4,7 @@ import { currentReleaseTargetId, findReleaseTarget, releaseTargets } from "./rel
 
 const root = process.cwd()
 const requestedTargetId = process.argv[2]
-const releaseDir = process.argv[3] ?? join(root, "dist", "release")
+const releaseDir = join(root, "dist", "release")
 
 const run = (cmd: readonly string[]) => {
 	const proc = Bun.spawnSync({ cmd: [...cmd], cwd: root, stdout: "inherit", stderr: "inherit" })
@@ -26,13 +26,14 @@ const selectedTargets = () => {
 	return [target]
 }
 
+const targets = selectedTargets()
 await rm(releaseDir, { recursive: true, force: true })
 await mkdir(releaseDir, { recursive: true })
 
 const checksums: string[] = []
 const hostTargetId = currentReleaseTargetId()
 
-for (const target of selectedTargets()) {
+for (const target of targets) {
 	const stageDir = join(releaseDir, target.id)
 	const binaryPath = join(stageDir, "ghui")
 	const assetName = `ghui-${target.id}.tar.gz`

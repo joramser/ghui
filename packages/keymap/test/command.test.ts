@@ -43,7 +43,7 @@ describe("command()", () => {
 			id: "merge",
 			keys: ["m"],
 			when: (s) => s.hasSelection,
-			enabled: (s) => s.log.length === 0 ? true : "Already ran.",
+			enabled: (s) => (s.log.length === 0 ? true : "Already ran."),
 			run: () => {},
 		})
 		expect(km.bindings[0]!.when).toBeDefined()
@@ -80,8 +80,7 @@ describe("command()", () => {
 	})
 
 	test("composes via union and contramap", () => {
-		const km = command<Ctx>({ id: "r", keys: ["r"], run: (s) => s.log.push("r") })
-			.union(command<Ctx>({ id: "s", keys: ["s"], run: (s) => s.log.push("s") }))
+		const km = command<Ctx>({ id: "r", keys: ["r"], run: (s) => s.log.push("r") }).union(command<Ctx>({ id: "s", keys: ["s"], run: (s) => s.log.push("s") }))
 		expect(km.bindings).toHaveLength(2)
 	})
 })

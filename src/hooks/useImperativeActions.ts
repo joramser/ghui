@@ -1,3 +1,4 @@
+import type { ViewMode } from "../workspace/viewMode.js"
 import type { ScrollBoxRenderable } from "@opentui/core"
 import type { MutableRefObject } from "react"
 import type { PullRequestItem } from "../domain.js"
@@ -12,9 +13,7 @@ export interface UseImperativeActionsInput {
 	readonly setDetailScrollOffset: (next: number | ((current: number) => number)) => void
 	readonly setCommentModal: (next: CommentModalState | ((prev: CommentModalState) => CommentModalState)) => void
 	readonly setSubmitReviewModal: (next: SubmitReviewModalState | ((prev: SubmitReviewModalState) => SubmitReviewModalState)) => void
-	readonly setDiffFullView: (next: boolean) => void
-	readonly setDetailFullView: (next: boolean) => void
-	readonly setCommentsViewActive: (next: boolean) => void
+	readonly setViewMode: (mode: ViewMode) => void
 	readonly setDiffFileIndex: (next: number) => void
 	readonly setDiffScrollTop: (next: number) => void
 	readonly setDiffCommentAnchorIndex: (next: number) => void
@@ -51,9 +50,7 @@ export const useImperativeActions = ({
 	setDetailScrollOffset,
 	setCommentModal,
 	setSubmitReviewModal,
-	setDiffFullView,
-	setDetailFullView,
-	setCommentsViewActive,
+	setViewMode,
 	setDiffFileIndex,
 	setDiffScrollTop,
 	setDiffCommentAnchorIndex,
@@ -91,9 +88,7 @@ export const useImperativeActions = ({
 	openDiffView: () => {
 		if (!selectedPullRequest) return
 		resetDiffLineColors()
-		setDiffFullView(true)
-		setDetailFullView(false)
-		setCommentsViewActive(false)
+		setViewMode("diff")
 		setDiffFileIndex(0)
 		setDiffScrollTop(0)
 		setDiffCommentAnchorIndex(0)

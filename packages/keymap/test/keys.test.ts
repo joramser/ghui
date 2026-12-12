@@ -1,12 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import {
-	formatStroke,
-	parseBinding,
-	parseKey,
-	sequenceMatches,
-	sequenceStartsWith,
-	strokeMatches,
-} from "../src/keys.ts"
+import { formatStroke, parseBinding, parseKey, sequenceMatches, sequenceStartsWith, strokeMatches } from "../src/keys.ts"
 
 describe("parseKey", () => {
 	test("plain key", () => {

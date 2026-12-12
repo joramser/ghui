@@ -492,7 +492,9 @@ describe("PR inbox metadata", () => {
 			["", 1],
 		] as const) {
 			const reviews = { nodes: [{ ...other, bodyText, comments: { totalCount } }], totalCount: 1 }
-			expect(inboxMetadata({ reviews }).feedback).toBe("yes")
+			const comments = { nodes: [], totalCount: 0 }
+			expect(inboxMetadata({ comments, reviews })).toMatchObject({ feedback: "yes", commentCount: 1 })
+			expect(inboxMetadata({ comments, reviews: { ...reviews, totalCount: 120 } }).commentCount).toBeUndefined()
 		}
 	})
 	test("direct review or assignment wins over team membership", () => {

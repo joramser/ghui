@@ -1,5 +1,4 @@
 import { useEffect } from "react"
-import type { PullRequestItem } from "../domain.js"
 import type { CloseModalState, LabelModalState, MergeModalState, PullRequestStateModalState, SubmitReviewModalState } from "../ui/modals/types.js"
 import type { PullRequestDiffState } from "../ui/diff.js"
 import type { DetailHydrationState } from "../ui/pullRequests/useDetailHydration.js"
@@ -35,8 +34,6 @@ export interface UseLoadingStatusInput {
 	readonly isInitialLoading: boolean
 	readonly startupLoadComplete: boolean
 	readonly setStartupLoadComplete: (next: boolean) => void
-	readonly selectedPullRequest: PullRequestItem | null
-	readonly loadPullRequestComments: (pr: PullRequestItem) => void
 }
 
 export interface LoadingStatus {
@@ -50,12 +47,8 @@ export interface LoadingStatus {
 }
 
 /**
- * Derives the four cross-cutting "is something loading?" booleans plus
- * the spinner frame the footer and headers consult. Also pumps the
- * one-shot startup completion flag and the per-PR comments load. The
- * inputs are wide because loading state is collated from a dozen
- * independent sources; the seam is worth it because callers read a
- * tight bundle instead of recomputing the union inline.
+ * Combines loading indicators for the active surface and its modals,
+ * and records the first completed startup load.
  */
 export const useLoadingStatus = ({
 	selectedPullRequestDetailKey,
@@ -78,8 +71,6 @@ export const useLoadingStatus = ({
 	isInitialLoading,
 	startupLoadComplete,
 	setStartupLoadComplete,
-	selectedPullRequest,
-	loadPullRequestComments,
 }: UseLoadingStatusInput): LoadingStatus => {
 	const selectedPullRequestDetailHydrationState = selectedPullRequestDetailKey ? (detailHydrationState[selectedPullRequestDetailKey] ?? null) : null
 	const selectedPullRequestDetailError = selectedPullRequestDetailHydrationState?._tag === "Error" ? (selectedPullRequestDetailHydrationState.message ?? null) : null
@@ -108,12 +99,6 @@ export const useLoadingStatus = ({
 		if (startupLoadComplete || pullRequestStatus === "loading") return
 		setStartupLoadComplete(true)
 	}, [startupLoadComplete, pullRequestStatus, setStartupLoadComplete])
-
-	useEffect(() => {
-		if (pullRequestStatus !== "ready" || !selectedPullRequest) return
-		loadPullRequestComments(selectedPullRequest)
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [pullRequestStatus, selectedPullRequest?.url, selectedPullRequest?.headRefOid, selectedPullRequest?.repository, selectedPullRequest?.number])
 
 	return {
 		selectedPullRequestDetailError,

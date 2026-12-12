@@ -15,7 +15,7 @@ import { activePullRequestViews, initialPullRequestView, type PullRequestView, v
 import { CacheService } from "../../services/CacheService.js"
 import { GitHubService } from "../../services/GitHubService.js"
 import { githubRuntime, pullRequestPageSize } from "../../services/runtime.js"
-import { pullRequestTab, workspaceTabs } from "../../workspaceSurfaces.js"
+import { workspaceTabs } from "../../workspaceSurfaces.js"
 import { effectiveFilterQueryAtom } from "../filter/atoms.js"
 import { filterByScore, pullRequestFilterScore } from "../filter/scoring.js"
 import { initialRetryProgress, RetryProgress } from "../FooterHints.js"
@@ -50,7 +50,7 @@ const trimQueueLoadCache = (cache: Partial<Record<string, PullRequestLoad>>) => 
 }
 
 // === View / queue state atoms ===
-export const retryProgressAtom = Atom.make<RetryProgress>(initialRetryProgress).pipe(Atom.keepAlive)
+export const retryProgressFor = Atom.family((_view: PullRequestView) => Atom.make<RetryProgress>(initialRetryProgress))
 export const activeViewAtom = Atom.make<PullRequestView>(initialPullRequestView(null)).pipe(Atom.keepAlive)
 export const queueLoadCacheAtom = Atom.make<Partial<Record<string, PullRequestLoad>>>({}).pipe(Atom.keepAlive)
 export const queueSelectionAtom = Atom.make<Partial<Record<string, number>>>({}).pipe(Atom.keepAlive)
@@ -73,7 +73,7 @@ const loadPullRequestQueue = Effect.fnUntraced(function* (view: PullRequestView,
 				const listInput = viewToListInput(queueView, null, Math.min(pullRequestPageSize, config.prFetchLimit))
 				devLog("pullRequestsAtom:fetch", { cacheKey, listInput, query: searchQualifier(listInput) })
 				const fetch = github.listPullRequestPage(listInput)
-				return yield* foreground ? retryItemQueueFirstPage(fetch, retryProgressAtom) : fetch
+				return yield* foreground ? retryItemQueueFirstPage(fetch, retryProgressFor(view)) : fetch
 			}),
 		freshLoad: (queueView, page, existing) => freshPullRequestLoad(queueView, page, existing, config.prFetchLimit),
 		trimCache: trimQueueLoadCache,
@@ -87,67 +87,32 @@ const loadPullRequestQueue = Effect.fnUntraced(function* (view: PullRequestView,
 	return load
 })
 
-export const pullRequestsAtom = githubRuntime.atom(
-	Effect.fnUntraced(function* (get) {
-		return yield* loadPullRequestQueue(get(activeViewAtom), true)
-	}),
+// A count and an open tab share one request for the same view. The family
+// keys include repository scope, so a response cannot land in another queue.
+export const pullRequestQueueFor = Atom.family((view: PullRequestView) =>
+	githubRuntime.atom(
+		Effect.fnUntraced(function* (get) {
+			return yield* loadPullRequestQueue(view, viewCacheKey(get.once(activeViewAtom)) === viewCacheKey(view))
+		}),
+	),
 )
+export const pullRequestsAtom = Atom.make((get) => get(pullRequestQueueFor(get(activeViewAtom))))
 
-export const prefetchPullRequestTabsAtom = githubRuntime.atom(
-	Effect.fnUntraced(function* (get) {
-		const activeView = get(activeViewAtom)
-		const cache = yield* Atom.get(queueLoadCacheAtom)
-		const activeKey = viewCacheKey(activeView)
-		for (const view of activePullRequestViews(activeView)) {
-			const key = viewCacheKey(view)
-			if (key === activeKey || cache[key] || !workspaceTabs.includes(pullRequestTab(view))) continue
-			yield* loadPullRequestQueue(view, false).pipe(Effect.catch(() => Effect.void))
-		}
-	}),
-)
+// Keep both inbox queues mounted while changing tabs. Secondary queues only
+// stay mounted while active.
+export const prefetchPullRequestTabsAtom = Atom.make((get) => {
+	const { repository } = get(activeViewAtom)
+	for (const mode of workspaceTabs) get.mount(pullRequestQueueFor({ _tag: "Queue", mode, repository }))
+})
 
 export const usernameAtom = githubRuntime.atom(GitHubService.use((github) => github.getAuthenticatedUser())).pipe(Atom.keepAlive)
 
 export const listOpenPullRequestPageAtom = githubRuntime.fn<ItemListInput<"pullRequest">>()((input) => GitHubService.use((github) => github.listPullRequestPage(input)))
 
-// Family of one atom per repository. The empty string is a sentinel "no
-// selection" — the atom resolves to null without hitting the service, so the
-// caller can read it unconditionally from React.
-//
 // These are singleton imperative actions; repository is their input value.
 export const readCachedRepositoryDetailsAtom = githubRuntime.fn<string>()((repository) => CacheService.use((cache) => cache.readRepositoryDetails(repository)))
 export const writeRepositoryDetailsAtom = githubRuntime.fn<RepositoryDetails>()((details) => CacheService.use((cache) => cache.writeRepositoryDetails(details)))
 export const fetchRepositoryDetailsAtom = githubRuntime.fn<string>()((repository) => GitHubService.use((github) => github.getRepositoryDetails(repository)))
-
-// Background hydration of `repository_details` for the user's set of repos
-// (favorites + recents + cwd). Skips fetches for repos whose cached row is
-// younger than `REPO_DETAILS_PREWARM_TTL_MS`. Errors are swallowed — this is
-// an opportunistic warm-up, not a critical path.
-const REPO_DETAILS_PREWARM_TTL_MS = 6 * 60 * 60 * 1000
-const REPO_DETAILS_PREWARM_CONCURRENCY = 4
-
-export const prewarmRepositoryDetailsAtom = githubRuntime.fn<readonly string[]>()((repositories) =>
-	Effect.forEach(
-		repositories,
-		(repository) =>
-			Effect.gen(function* () {
-				const cache = yield* CacheService
-				// Seed the in-memory atom from SQLite first so RepoDetailPane can
-				// render stats on the first frame — without this, useRepositoryDetails
-				// has to wait one async hop before it can fill the cache itself.
-				const cached = yield* cache.readRepositoryDetails(repository).pipe(Effect.catch(() => Effect.succeed(null)))
-				if (cached) {
-					yield* Atom.update(repositoryDetailsCacheAtom, (current) => (current[repository] ? current : { ...current, [repository]: cached }))
-				}
-				const fetchedAt = yield* cache.readRepositoryDetailsFetchedAt(repository).pipe(Effect.catch(() => Effect.succeed(null)))
-				if (fetchedAt && Date.now() - fetchedAt.getTime() < REPO_DETAILS_PREWARM_TTL_MS) return
-				const fresh = yield* GitHubService.use((github) => github.getRepositoryDetails(repository))
-				yield* cache.writeRepositoryDetails(fresh)
-				yield* Atom.update(repositoryDetailsCacheAtom, (current) => ({ ...current, [repository]: fresh }))
-			}).pipe(Effect.catch(() => Effect.void)),
-		{ concurrency: REPO_DETAILS_PREWARM_CONCURRENCY, discard: true },
-	),
-)
 
 const applyPullRequestDetail = (loads: Partial<Record<string, PullRequestLoad>>, detail: PullRequestItem) => {
 	let changed = false

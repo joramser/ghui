@@ -81,7 +81,7 @@ export const useRepoSurface = (input: UseRepoSurfaceInput): RepoSurfaceShell => 
 		[activeWorkspaceSurface, allRepositoryItems, visibleFilterText],
 	)
 	const selectedRepositoryItem = repositoryItems[Math.max(0, Math.min(selectedRepositoryIndex, repositoryItems.length - 1))] ?? null
-	const selectedRepositoryDetails = useRepositoryDetails(selectedRepositoryItem?.repository ?? null)
+	const selectedRepositoryDetails = useRepositoryDetails(activeWorkspaceSurface === "repos" ? (selectedRepositoryItem?.repository ?? null) : null)
 
 	useClampedIndex(repositoryItems.length, setSelectedRepositoryIndex)
 

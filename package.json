@@ -1,17 +1,17 @@
 {
-	"name": "@kitlangton/ghui",
-	"version": "0.9.1",
+	"name": "@joramser/ghui",
+	"version": "0.10.0",
 	"description": "Terminal UI for GitHub pull requests",
 	"type": "module",
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/kitlangton/ghui.git"
+		"url": "git+https://github.com/joramser/ghui.git"
 	},
 	"bugs": {
-		"url": "https://github.com/kitlangton/ghui/issues"
+		"url": "https://github.com/joramser/ghui/issues"
 	},
-	"homepage": "https://github.com/kitlangton/ghui#readme",
+	"homepage": "https://github.com/joramser/ghui#readme",
 	"keywords": [
 		"github",
 		"pull-requests",
@@ -19,40 +19,18 @@
 		"tui",
 		"bun"
 	],
-	"files": [
-		"bin",
-		"dist",
-		"README.md",
-		".env.example",
-		"LICENSE"
-	],
-	"publishConfig": {
-		"access": "public",
-		"provenance": true,
-		"registry": "https://registry.npmjs.org/"
-	},
-	"bin": {
-		"ghui": "bin/ghui.js"
-	},
 	"scripts": {
-		"build:cli": "bun run dev/build-cli.ts",
-		"build:npm-packages": "bun run dev/build-npm-packages.ts",
 		"build:standalone": "bun run dev/build-standalone.ts",
-		"changeset": "npm exec --package @changesets/cli@2.31.0 -- changeset",
-		"changeset:status": "npm exec --package @changesets/cli@2.31.0 -- changeset status",
-		"changeset:version": "npm exec --package @changesets/cli@2.31.0 -- changeset version",
-		"dev": "GHUI_FORCE_FULL_REPAINT_ON_START=1 GHUI_MOTEL_PORT=${GHUI_MOTEL_PORT:-27686} GHUI_DEBUG_LOG=${GHUI_DEBUG_LOG:-/tmp/ghui-debug.log} bun --watch src/index.tsx",
+		"dev": "GHUI_FORCE_FULL_REPAINT_ON_START=1 bun --watch src/index.tsx",
 		"dev:mock": "GHUI_FORCE_FULL_REPAINT_ON_START=1 GHUI_MOCK_PR_COUNT=200 GHUI_MOCK_REPO_COUNT=4 bun --watch src/index.tsx",
-		"start": "bun run src/index.tsx",
-		"test": "bun test test",
+		"start": "bun run src/standalone.ts",
+		"test": "bun test ./test/ ./packages/keymap/test/",
 		"test:keymap": "bun run --cwd=packages/keymap test",
-		"typecheck": "tsc --noEmit",
-		"lint": "oxlint --tsconfig tsconfig.json src/ test/",
-		"format": "oxfmt src/ test/ dev/",
-		"format:check": "oxfmt --check src/ test/ dev/",
-		"package:smoke": "bun run dev/package-smoke.ts",
-		"prepublishOnly": "printf '%s\n' 'Publish dist/npm/main, not the source checkout.' && exit 1",
-		"prepack": "bun run build:cli"
+		"typecheck": "tsc --noEmit && tsc --noEmit -p packages/keymap",
+		"lint": "oxlint --tsconfig tsconfig.json src/ test/ dev/ packages/keymap/src/ packages/keymap/test/",
+		"format": "oxfmt src/ test/ dev/ packages/keymap/src/ packages/keymap/test/",
+		"format:check": "oxfmt --check src/ test/ dev/ packages/keymap/src/ packages/keymap/test/",
+		"smoke": "bun run dev/smoke.ts"
 	},
 	"workspaces": [
 		".",
@@ -75,5 +53,7 @@
 		"oxfmt": "0.82.0",
 		"oxlint": "1.97.0",
 		"typescript": "7.0.2"
-	}
+	},
+	"private": true,
+	"packageManager": "bun@1.4.5"
 }

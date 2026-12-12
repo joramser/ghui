@@ -15,7 +15,9 @@ class FakeClock implements Clock {
 	private readonly timers = new Map<number, { fireAt: number; fn: () => void }>()
 	private current = 0
 
-	now() { return this.current }
+	now() {
+		return this.current
+	}
 
 	setTimeout(fn: () => void, ms: number) {
 		const handle = this.nextHandle++
@@ -29,7 +31,7 @@ class FakeClock implements Clock {
 
 	advance(ms: number) {
 		this.current += ms
-		const due = [...this.timers].filter(([_, t]) => t.fireAt <= this.current)
+		const due = [...this.timers].filter(([, t]) => t.fireAt <= this.current)
 		for (const [handle, { fn }] of due) {
 			this.timers.delete(handle)
 			fn()
@@ -38,11 +40,14 @@ class FakeClock implements Clock {
 }
 
 let ctx: Ctx
-const setCtx = (next: Partial<Ctx>) => { ctx = { ...ctx, ...next } }
-beforeEach(() => { ctx = { modal: false, enabledMerge: true, log: [] } })
+const setCtx = (next: Partial<Ctx>) => {
+	ctx = { ...ctx, ...next }
+}
+beforeEach(() => {
+	ctx = { modal: false, enabledMerge: true, log: [] }
+})
 
-const press = (dispatcher: ReturnType<typeof createDispatcher<Ctx>>, key: string) =>
-	dispatcher.dispatch(parseKey(key))
+const press = (dispatcher: ReturnType<typeof createDispatcher<Ctx>>, key: string) => dispatcher.dispatch(parseKey(key))
 
 describe("createDispatcher — basic", () => {
 	test("dispatches a bound binding and runs its action", () => {
@@ -62,7 +67,7 @@ describe("createDispatcher — basic", () => {
 			id: "merge",
 			title: "Merge",
 			keys: ["m"],
-			enabled: (s) => s.enabledMerge ? true : "Select first.",
+			enabled: (s) => (s.enabledMerge ? true : "Select first."),
 			run: (s) => s.log.push("ran"),
 		})
 		const dispatcher = createDispatcher(km, () => ctx)
@@ -106,7 +111,7 @@ describe("createDispatcher — runById", () => {
 			id: "merge",
 			title: "Merge",
 			keys: ["m"],
-			enabled: (s) => s.enabledMerge ? true : "Select first.",
+			enabled: (s) => (s.enabledMerge ? true : "Select first."),
 			run: (s) => s.log.push("ran"),
 		})
 		const dispatcher = createDispatcher(km, () => ctx)

@@ -62,7 +62,7 @@ describe("integration — compositional API", () => {
 			command({ id: "diff.down", title: "Down", keys: ["j", "down"], run: (s) => s.scrollBy(1) }),
 		)
 
-		const appKm: Keymap<AppCtx> = diffKm.contramapMaybe((a) => a.view === "diff" ? a.diff : null)
+		const appKm: Keymap<AppCtx> = diffKm.contramapMaybe((a) => (a.view === "diff" ? a.diff : null))
 
 		let appCtx = makeAppCtx({ view: "list" })
 		const dispatcher = createDispatcher(appKm, () => appCtx)
@@ -82,8 +82,8 @@ describe("integration — compositional API", () => {
 		const detailKm: Keymap<DetailState> = command({ id: "x", title: "X", keys: ["k"], run: (s) => s.scrollDetailBy(-1) })
 
 		const appKm = Keymap.union(
-			diffKm.contramapMaybe<AppCtx>((a) => a.view === "diff" ? a.diff : null),
-			detailKm.contramapMaybe<AppCtx>((a) => a.view === "detail" ? a.detail : null),
+			diffKm.contramapMaybe<AppCtx>((a) => (a.view === "diff" ? a.diff : null)),
+			detailKm.contramapMaybe<AppCtx>((a) => (a.view === "detail" ? a.detail : null)),
 		)
 
 		const collisions: number[] = []
@@ -95,7 +95,7 @@ describe("integration — compositional API", () => {
 		dispatcher.dispatch(parseKey("k"))
 		expect(appCtx.diff.lines).toEqual(["scroll:-1"])
 		expect(appCtx.detail.log).toEqual([])
-		expect(collisions).toEqual([])  // when conditions disambiguate
+		expect(collisions).toEqual([]) // when conditions disambiguate
 
 		appCtx = makeAppCtx({ view: "detail" })
 		dispatcher.dispatch(parseKey("k"))
@@ -109,7 +109,7 @@ describe("integration — compositional API", () => {
 				id: "pull.merge",
 				title: "Merge",
 				keys: ["m"],
-				enabled: (s) => s.hasSelection ? true : "Select a pull request first.",
+				enabled: (s) => (s.hasSelection ? true : "Select a pull request first."),
 				run: (s) => s.merge(),
 			}),
 		)
@@ -153,15 +153,14 @@ describe("integration — compositional API", () => {
 				id: "needs-selection",
 				title: "Merge",
 				keys: ["m"],
-				enabled: (s) => s.hasSelection ? true : "Select first.",
+				enabled: (s) => (s.hasSelection ? true : "Select first."),
 				run: () => {},
 			}),
 		)
 
 		expect(km.active(makeAppCtx()).map((b) => b.meta!.id)).toEqual(["global"])
 		expect(km.active(makeAppCtx({ modal: true })).map((b) => b.meta!.id)).toEqual(["global", "modal-only"])
-		expect(km.active(makeAppCtx({ hasSelection: true })).map((b) => b.meta!.id))
-			.toEqual(["global", "needs-selection"])
+		expect(km.active(makeAppCtx({ hasSelection: true })).map((b) => b.meta!.id)).toEqual(["global", "needs-selection"])
 	})
 
 	test("prefix builds leader-key sub-keymaps", () => {

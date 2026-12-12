@@ -57,7 +57,7 @@ const buildPullRequest = (index: number, options: Required<MockOptions>): PullRe
 
 	return {
 		repository,
-		inbox: { direct: index % 2 === 0, assignees: index % 2 === 0 ? [options.username] : [], reviewers: index % 2 === 0 ? [] : ["mock-org/team"], feedback: "yes" },
+		inbox: { direct: index % 2 === 0, assignees: index % 2 === 0 ? [options.username] : [], reviewers: index % 2 === 0 ? [] : ["mock-org/team"], feedback: "yes", commentCount: 3 },
 		author: index % 4 === 0 ? options.username : mockAuthor(index),
 		headRefOid: `deadbeef${index.toString(16).padStart(8, "0")}`,
 		headRefName: mockPullRequestBranch(index),
@@ -395,16 +395,6 @@ export const MockGitHubService = {
 					return Effect.succeed(slicePage(filtered, input.cursor, input.pageSize))
 				},
 				listIssuePage: (input: ItemListInput<"issue">) => Effect.succeed(slicePage(filterIssuesByMode(input.mode, input.repository, issues), input.cursor, input.pageSize)),
-				listAllPullRequests: (input: {
-					readonly kind: "pullRequest"
-					readonly mode: "all" | "authored" | "review" | "assigned" | "mentioned"
-					readonly repository: string | null
-				}) => {
-					const queueMode = queueModeForListMode(input.mode)
-					return Effect.succeed(filterByView(queueMode, input.repository, pullRequestSource(queueMode, input.repository), username, strictUserScope))
-				},
-				listAllIssues: (input: { readonly kind: "issue"; readonly mode: "all" | "authored" | "assigned" | "mentioned"; readonly repository: string | null }) =>
-					Effect.succeed(filterIssuesByMode(input.mode, input.repository, issues)),
 			}),
 		)
 	},

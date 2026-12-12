@@ -1,9 +1,6 @@
 // Append-only JSONL trace logger for diagnosing live bugs in `bun run dev`.
 //
-// Enabled by setting `GHUI_DEBUG_LOG=<path>`. The `dev` script in
-// `package.json` defaults this to `/tmp/ghui-debug.log` so developers get
-// a trace by default; production binaries never set the env var so this
-// module is a no-op there.
+// Set GHUI_DEBUG_LOG=<path> to opt in. Logging is off by default.
 //
 // Truncates the log at the first call per process so each session is
 // self-contained. Every call is `appendFileSync` to keep ordering stable
