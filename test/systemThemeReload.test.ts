@@ -291,6 +291,16 @@ describe("createSystemThemeReloader", () => {
 		expect(skip?.kind === "skipped" && skip.reason).toBe("disabled")
 	})
 
+	test("primeBaseline skips palette read when auto-reload is disabled", async () => {
+		const h = setupHarness({ initialReads: [A], enabled: false })
+
+		await h.reloader.primeBaseline()
+
+		expect(h.applied).toEqual([])
+		expect(h.notifyCount.value).toBe(0)
+		expect(h.reads.value).toBe(0)
+	})
+
 	test("primeBaseline does not apply or notify", async () => {
 		const h = setupHarness({ initialReads: [A] })
 

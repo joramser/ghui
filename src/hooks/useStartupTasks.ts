@@ -9,9 +9,14 @@ export interface UseStartupTasksInput {
 	readonly setQueueSelection: (next: (prev: Partial<Record<string, number>>) => Partial<Record<string, number>>) => void
 }
 
+const STARTUP_PRUNE_DELAY_MS = 5_000
+
 export const useStartupTasks = ({ currentQueueCacheKey, selectedIndex, persistQueueSelection, pruneCache, setQueueSelection }: UseStartupTasksInput): void => {
 	useEffect(() => {
-		void pruneCache().catch((cause) => devLog("useStartupTasks:pruneCacheFailed", { cause: String(cause) }))
+		const timer = globalThis.setTimeout(() => {
+			void pruneCache().catch((cause) => devLog("useStartupTasks:pruneCacheFailed", { cause: String(cause) }))
+		}, STARTUP_PRUNE_DELAY_MS)
+		return () => globalThis.clearTimeout(timer)
 	}, [pruneCache])
 
 	useEffect(() => {

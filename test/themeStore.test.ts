@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Effect } from "effect"
-import { loadStoredEditorConfig, loadStoredShowScrollbars, loadStoredSystemThemeAutoReload } from "../src/themeStore.js"
+import { loadStoredEditorConfig, loadStoredShowScrollbars, loadStoredStartupConfig, loadStoredSystemThemeAutoReload } from "../src/themeStore.js"
 
 const originalConfigDir = process.env.GHUI_CONFIG_DIR
 const tempDirs: string[] = []
@@ -31,6 +31,30 @@ const useTempConfig = async (content?: string) => {
 
 const loadSystemThemeAutoReload = () => Effect.runPromise(loadStoredSystemThemeAutoReload)
 const loadShowScrollbars = () => Effect.runPromise(loadStoredShowScrollbars)
+
+describe("loadStoredStartupConfig", () => {
+	test("loads defaults when config is absent", async () => {
+		await useTempConfig()
+
+		expect(await Effect.runPromise(loadStoredStartupConfig)).toEqual({
+			themeConfig: { mode: "fixed", theme: "tokyo-night" },
+			showScrollbars: false,
+			diffWhitespaceMode: "ignore",
+			systemThemeAutoReload: false,
+		})
+	})
+
+	test("reads all startup settings from one config payload", async () => {
+		await useTempConfig('{"theme":"nord","showScrollbars":true,"diffWhitespaceMode":"show","systemThemeAutoReload":true}')
+
+		expect(await Effect.runPromise(loadStoredStartupConfig)).toEqual({
+			themeConfig: { mode: "fixed", theme: "nord" },
+			showScrollbars: true,
+			diffWhitespaceMode: "show",
+			systemThemeAutoReload: true,
+		})
+	})
+})
 
 describe("loadStoredSystemThemeAutoReload", () => {
 	test("defaults to disabled", async () => {

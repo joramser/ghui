@@ -18,6 +18,7 @@ When a plan ships, leave the file in place and update the **Status** line so we 
 ## Current inbox
 
 - [`pr-inbox.md`](./pr-inbox.md) — personal assignments, team reviews and feedback.
+- [`initial-load-performance.md`](./initial-load-performance.md) — cache-first boot, parallel queue fetches, and deferred cold-cache / HTTP transport follow-ups.
 
 ## Earlier designs and implementation history
 

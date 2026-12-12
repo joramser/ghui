@@ -325,6 +325,11 @@ const pruneSql = (sql: SqlClient.SqlClient) => {
 }
 
 const liveCacheService = (sql: SqlClient.SqlClient) => {
+	const readLastViewer = (): Effect.Effect<string | null, CacheError> =>
+		sql<{ readonly viewer: string }>`SELECT viewer FROM queue_snapshots WHERE viewer != 'anonymous' ORDER BY fetched_at DESC LIMIT 1`.pipe(
+			Effect.map((rows) => rows[0]?.viewer ?? null),
+			Effect.mapError((cause) => toCacheError("readLastViewer", cause)),
+		)
 	const readQueue = (viewer: string, view: PullRequestView): Effect.Effect<PullRequestLoad | null, CacheError> =>
 		Effect.gen(function* () {
 			const rows =
@@ -418,6 +423,7 @@ const liveCacheService = (sql: SqlClient.SqlClient) => {
 	})
 
 	return {
+		readLastViewer,
 		readQueue,
 		writeQueue,
 		readPullRequest,
@@ -429,6 +435,7 @@ const liveCacheService = (sql: SqlClient.SqlClient) => {
 export class CacheService extends Context.Service<
 	CacheService,
 	{
+		readonly readLastViewer: () => Effect.Effect<string | null, CacheError>
 		readonly readQueue: (viewer: string, view: PullRequestView) => Effect.Effect<PullRequestLoad | null, CacheError>
 		readonly writeQueue: (viewer: string, load: PullRequestLoad) => Effect.Effect<void>
 		readonly readPullRequest: (key: PullRequestCacheKey) => Effect.Effect<PullRequestItem | null, CacheError>
@@ -439,6 +446,7 @@ export class CacheService extends Context.Service<
 	static readonly disabledLayer = Layer.succeed(
 		CacheService,
 		CacheService.of({
+			readLastViewer: () => Effect.succeed(null),
 			readQueue: () => Effect.succeed(null),
 			writeQueue: () => Effect.void,
 			readPullRequest: () => Effect.succeed(null),

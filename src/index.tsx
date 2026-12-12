@@ -68,6 +68,23 @@ const StartupLogo = ({ hint }: { readonly hint: string }) => {
 	)
 }
 
+addGhUiParsers()
+
+let resolvedAppBundle: AppBundle | null = null
+let resolvedAppBundleError: unknown = null
+const appBundlePromise: Promise<AppBundle> = Promise.all([import("@effect/atom-react"), import("./App.js")]).then(
+	([{ RegistryProvider }, { App }]) => {
+		const bundle = { RegistryProvider, App }
+		resolvedAppBundle = bundle
+		return bundle
+	},
+	(error) => {
+		resolvedAppBundleError = error
+		throw error
+	},
+)
+void appBundlePromise.catch(() => {})
+
 const renderer = await createCliRenderer({
 	exitOnCtrlC: false,
 	screenMode: "alternate-screen",
@@ -118,35 +135,29 @@ process.on("SIGUSR2", () => {
 })
 
 const Bootstrap = () => {
-	const [appBundle, setAppBundle] = useState<AppBundle | null>(null)
-	const [bootHint, setBootHint] = useState("Starting ghui")
+	const [appBundle, setAppBundle] = useState<AppBundle | null>(resolvedAppBundle)
+	const [bootHint, setBootHint] = useState(() => (resolvedAppBundleError ? errorMessage(resolvedAppBundleError) : "Loading ghui app"))
 	const [systemThemeGeneration, setSystemThemeGeneration] = useState(0)
 
 	useEffect(() => {
 		let cancelled = false
 		notifySystemThemeReload = () => setSystemThemeGeneration((current) => current + 1)
-		const timer = globalThis.setTimeout(() => {
-			setBootHint("Registering syntax parsers")
-			addGhUiParsers()
-
-			setBootHint("Loading ghui app")
-			void Promise.all([import("@effect/atom-react"), import("./App.js")]).then(
-				([{ RegistryProvider }, { App }]) => {
+		if (!resolvedAppBundle && !resolvedAppBundleError) {
+			void appBundlePromise.then(
+				(bundle) => {
 					if (cancelled) return
-					setBootHint("Mounting ghui app")
-					setAppBundle({ RegistryProvider, App })
+					setAppBundle(bundle)
 				},
 				(error) => {
 					if (cancelled) return
 					setBootHint(errorMessage(error))
 				},
 			)
-		}, 0)
+		}
 
 		return () => {
 			cancelled = true
 			notifySystemThemeReload = () => {}
-			globalThis.clearTimeout(timer)
 		}
 	}, [])
 

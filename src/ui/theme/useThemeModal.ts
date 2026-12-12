@@ -95,6 +95,13 @@ export const useThemeModal = ({ themeModal, setThemeModal, closeActiveModal, fla
 		const systemConfig = themeConfig.mode === "system" ? themeConfig : systemThemeConfigForTheme(themeConfig.theme)
 		const initialTone = themeConfig.mode === "system" ? systemAppearance : themeToneForThemeId(themeId)
 		const tone: ThemeTone = filterThemeDefinitions("", initialTone).length > 0 ? initialTone : "dark"
+		if (themeConfig.mode !== "system") {
+			void detectSystemAppearance().then((appearance) => {
+				if (appearance === systemAppearanceRef.current) return
+				systemAppearanceRef.current = appearance
+				setSystemAppearance(appearance)
+			})
+		}
 		setThemeModal({
 			query: "",
 			filterMode: false,

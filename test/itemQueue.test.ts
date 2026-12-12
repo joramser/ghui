@@ -181,6 +181,44 @@ describe("Item Queue", () => {
 		expect(Object.keys(registry.get(cacheAtom))).toEqual(["repo:newest", "repo:oldest"])
 	})
 
+	test("publishes cached user queue and starts fetching before authentication settles", async () => {
+		const active = view("user:authored", false)
+		const cached = load(active, [item("1", "hydrated")])
+		const cacheAtom = Atom.make<ItemLoadCache<View, Item>>({})
+		const events: string[] = []
+		let resolveAuth!: (viewer: string) => void
+		let cacheSeenByFetch: ItemLoadCache<View, Item> = {}
+		const persisted: { viewer: string | null } = { viewer: null }
+
+		const authPending = new Promise<string>((resolve) => {
+			resolveAuth = resolve
+		})
+
+		const runPromise = runQueue(active, cacheAtom, {
+			keyOfView: (queueView) => queueView.key,
+			readCachedViewer: Effect.sync(() => (events.push("cachedViewer"), "alice")),
+			getAuthenticatedUser: Effect.promise(() => authPending).pipe(Effect.tap(() => Effect.sync(() => void events.push("auth")))),
+			readCached: (viewer) => Effect.sync(() => (events.push(`read:${viewer}`), cached)),
+			writeCached: (viewer) => Effect.sync(() => void ((persisted.viewer = viewer), events.push(`write:${viewer}`))),
+			fetchFirstPage: () =>
+				Effect.gen(function* () {
+					events.push("fetch")
+					cacheSeenByFetch = yield* Atom.get(cacheAtom)
+					resolveAuth("alice")
+					return { items: [item("1")], endCursor: null, hasNextPage: false }
+				}),
+			freshLoad: (queueView, page, existing) =>
+				freshItemLoad(queueView, page, (items) => items.map((entry) => existing?.data.find((cachedItem) => cachedItem.id === entry.id) ?? entry), 10),
+			trimCache,
+		})
+
+		const { result } = await runPromise
+		expect(events).toEqual(["cachedViewer", "read:alice", "fetch", "auth", "write:alice"])
+		expect(cacheSeenByFetch[active.key]).toBe(cached)
+		expect(result.data).toEqual([item("1", "hydrated")])
+		expect(persisted.viewer).toBe("alice")
+	})
+
 	test("keeps the published cached load available when the fresh fetch fails", async () => {
 		const active = view("repo:active")
 		const cached = load(active, [item("cached")])

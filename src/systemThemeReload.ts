@@ -124,6 +124,7 @@ export const createSystemThemeReloader = (deps: SystemThemeReloadDeps): SystemTh
 
 	return {
 		async primeBaseline() {
+			if (!(await deps.isAutoReloadEnabled())) return
 			const palette = await deps.readPalette(config.readTimeoutMs)
 			if (hasCompletePalette(palette)) {
 				lastAppliedSignature = paletteSignature(palette)

@@ -55,6 +55,7 @@ const loadPullRequestQueue = Effect.fnUntraced(function* (view: PullRequestView,
 	const load = yield* loadItemQueue(view, queueLoadCacheAtom, {
 		keyOfView: viewCacheKey,
 		getAuthenticatedUser: github.getAuthenticatedUser(),
+		readCachedViewer: cacheService.readLastViewer(),
 		readCached: (viewer, queueView) => cacheService.readQueue(viewer, queueView),
 		writeCached: (viewer, queueLoad) => cacheService.writeQueue(viewer, queueLoad),
 		fetchFirstPage: (queueView) =>

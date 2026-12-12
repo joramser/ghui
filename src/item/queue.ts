@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Effect, Exit, Fiber } from "effect"
 import * as Atom from "effect/reactivity/Atom"
 import type { ItemPage } from "../item.js"
 import type { ItemLoad } from "./load.js"
@@ -12,6 +12,7 @@ export interface ItemQueueView {
 export interface ItemQueueAdapter<View extends ItemQueueView, Item, Requirements> {
 	readonly keyOfView: (view: View) => string
 	readonly getAuthenticatedUser: Effect.Effect<string, unknown, Requirements>
+	readonly readCachedViewer?: Effect.Effect<string | null, unknown, Requirements>
 	readonly readCached: (viewer: string, view: View) => Effect.Effect<ItemLoad<View, Item> | null, unknown, Requirements>
 	readonly writeCached: (viewer: string, load: ItemLoad<View, Item>) => Effect.Effect<void, never, Requirements>
 	readonly fetchFirstPage: (view: View) => Effect.Effect<ItemPage<Item>, unknown, Requirements>
@@ -40,20 +41,35 @@ export const loadItemQueue = <View extends ItemQueueView, Item, Requirements>(
 	Effect.gen(function* () {
 		const cacheKey = adapter.keyOfView(view)
 		const anonymousViewer = itemQueueCacheViewer(view, null)
-		const viewer = anonymousViewer ?? itemQueueCacheViewer(view, yield* adapter.getAuthenticatedUser.pipe(Effect.catch(() => Effect.succeed(null))))
+		const publishCached = (viewer: string) =>
+			Effect.gen(function* () {
+				const cached = yield* adapter.readCached(viewer, view).pipe(Effect.catch(() => Effect.succeed(null)))
+				if (cached) {
+					yield* Atom.update(cacheAtom, (cache) => (cache[cacheKey] ? cache : adapter.trimCache(touchCacheEntry(cache, cacheKey, cached))))
+				}
+			})
 
-		if (viewer) {
-			const cached = yield* adapter.readCached(viewer, view).pipe(Effect.catch(() => Effect.succeed(null)))
-			if (cached) {
-				yield* Atom.update(cacheAtom, (cache) => (cache[cacheKey] ? cache : adapter.trimCache(touchCacheEntry(cache, cacheKey, cached))))
-			}
+		let viewerFiber: Fiber.Fiber<string | null> | null = null
+		if (anonymousViewer) {
+			yield* publishCached(anonymousViewer)
+		} else {
+			const cachedViewer = adapter.readCachedViewer ? itemQueueCacheViewer(view, yield* adapter.readCachedViewer.pipe(Effect.catch(() => Effect.succeed(null)))) : null
+			if (cachedViewer) yield* publishCached(cachedViewer)
+			viewerFiber = yield* Effect.forkChild(
+				Effect.gen(function* () {
+					const resolved = itemQueueCacheViewer(view, yield* adapter.getAuthenticatedUser.pipe(Effect.catch(() => Effect.succeed(null))))
+					if (resolved && !cachedViewer) yield* publishCached(resolved)
+					return resolved
+				}),
+			)
 		}
 
-		const page = yield* adapter.fetchFirstPage(view)
+		const page = yield* adapter.fetchFirstPage(view).pipe(Effect.onExit((exit) => (viewerFiber && Exit.isFailure(exit) ? Fiber.interrupt(viewerFiber) : Effect.void)))
 		const load = yield* Atom.modify(cacheAtom, (cache) => {
 			const next = adapter.freshLoad(view, page, cache[cacheKey])
 			return [next, adapter.trimCache(touchCacheEntry(cache, cacheKey, next))]
 		})
+		const viewer = anonymousViewer ?? (viewerFiber ? yield* Fiber.join(viewerFiber) : null)
 		if (viewer) yield* adapter.writeCached(viewer, load)
 		return load
 	})

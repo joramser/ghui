@@ -1,10 +1,9 @@
-import { Effect } from "effect"
 import * as Atom from "effect/reactivity/Atom"
 import type { DiffCommentSide, PullRequestReviewComment } from "../../domain.js"
-import { loadStoredDiffWhitespaceMode } from "../../themeStore.js"
 import { GitHubService } from "../../services/GitHubService.js"
 import { githubRuntime } from "../../services/runtime.js"
 import { parsePullRequestRevisionAtomKey, selectedPullRequestAtom } from "../pullRequests/atoms.js"
+import { initialDiffWhitespaceMode } from "../theme/atoms.js"
 import {
 	type DiffFilePatch,
 	type DiffView,
@@ -15,7 +14,7 @@ import {
 	pullRequestDiffKey,
 } from "../diff.js"
 
-export const initialDiffWhitespaceMode = await Effect.runPromise(loadStoredDiffWhitespaceMode)
+export { initialDiffWhitespaceMode }
 
 // === UI state atoms ===
 export const diffFileIndexAtom = Atom.make(0)

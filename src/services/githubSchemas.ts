@@ -133,6 +133,22 @@ export const SearchResponseSchema = <Item extends Schema.Top>(item: Item) =>
 		}),
 	})
 
+export const SearchEdgesResponseSchema = <Item extends Schema.Top>(item: Item) =>
+	Schema.Struct({
+		data: Schema.Struct({
+			search: Schema.Struct({
+				edges: Schema.Array(
+					Schema.NullOr(
+						Schema.Struct({
+							cursor: Schema.String,
+							node: Schema.NullOr(item),
+						}),
+					),
+				),
+				pageInfo: PageInfoSchema,
+			}),
+		}),
+	})
 export const ViewerSchema = Schema.Struct({ login: Schema.String })
 
 export const RepositoryMergeMethodsResponseSchema = Schema.Struct({
@@ -353,6 +369,20 @@ query PullRequests($searchQuery: String!, $first: Int!, $after: String) {
   search(query: $searchQuery, type: ISSUE_ADVANCED, first: $first, after: $after) {
     nodes {
       ... on PullRequest {${SUMMARY_FIELDS_FRAGMENT}
+      }
+    }
+    pageInfo { hasNextPage endCursor }
+  }
+}
+`
+export const pullRequestSummarySearchEdgesQuery = `
+query PullRequests($searchQuery: String!, $first: Int!, $after: String) {
+  search(query: $searchQuery, type: ISSUE_ADVANCED, first: $first, after: $after) {
+    edges {
+      cursor
+      node {
+        ... on PullRequest {${SUMMARY_FIELDS_FRAGMENT}
+        }
       }
     }
     pageInfo { hasNextPage endCursor }

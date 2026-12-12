@@ -110,7 +110,18 @@ describe("GitHubService list queries", () => {
 	test("assigned pagination switches from direct requests to team requests", async () => {
 		const recorder: RecordedCall[] = []
 		const search = JSON.parse(repositoryPullRequestListResponse).data.repository.pullRequests
-		const layer = GitHubService.layerNoDeps.pipe(Layer.provide(fakeCommandRunner(JSON.stringify({ data: { search } }), recorder)))
+		const teamEdgesSearch = {
+			edges: search.nodes.map((node: unknown, index: number) => ({ cursor: `team-cursor-${index + 1}`, node })),
+			pageInfo: search.pageInfo,
+		}
+		const layer = GitHubService.layerNoDeps.pipe(
+			Layer.provide(
+				fakeCommandRunner((args) => {
+					const query = args.find((arg) => arg.startsWith("query=")) ?? ""
+					return JSON.stringify({ data: { search: query.includes("edges {") ? teamEdgesSearch : search } })
+				}, recorder),
+			),
+		)
 		const page = (cursor: string | null) =>
 			runWith(
 				GitHubService.use((github) => github.listPullRequestPage({ kind: "pullRequest", mode: "assigned", repository: null, cursor, pageSize: 1 })),
@@ -118,14 +129,85 @@ describe("GitHubService list queries", () => {
 			)
 		const first = await page(null)
 		expect(first.hasNextPage).toBe(true)
+		expect(first.endCursor).toBe("team:")
 		const second = await page(first.endCursor)
 		expect(second.hasNextPage).toBe(false)
 		const calls = recorder.filter((call) => call.args[1] === "graphql")
 		expect(calls.map((call) => call.args.find((arg) => arg.startsWith("searchQuery=")))).toEqual([
 			"searchQuery=is:pr (assignee:@me OR user-review-requested:@me) is:open archived:false sort:updated-desc",
 			"searchQuery=is:pr review-requested:@me -user-review-requested:@me -assignee:@me is:open archived:false sort:updated-desc",
+			"searchQuery=is:pr review-requested:@me -user-review-requested:@me -assignee:@me is:open archived:false sort:updated-desc",
 		])
-		expect(calls[1]?.args.some((arg) => arg.startsWith("after="))).toBe(false)
+		expect(calls[2]?.args.some((arg) => arg.startsWith("after="))).toBe(false)
+	})
+
+	test("assigned page 1 merges concurrent direct and team searches with an exact sliced team cursor", async () => {
+		const recorder: RecordedCall[] = []
+		const baseNode = JSON.parse(repositoryPullRequestListResponse).data.repository.pullRequests.nodes[0]
+		const prNode = (number: number) => ({ ...baseNode, number, url: `https://github.com/owner/repo/pull/${number}` })
+		const layer = GitHubService.layerNoDeps.pipe(
+			Layer.provide(
+				fakeCommandRunner((args) => {
+					const query = args.find((arg) => arg.startsWith("query=")) ?? ""
+					if (query.includes("edges {")) {
+						return JSON.stringify({
+							data: {
+								search: {
+									edges: [
+										{ cursor: "c1", node: prNode(101) },
+										{ cursor: "c2", node: prNode(102) },
+										{ cursor: "c3", node: prNode(103) },
+									],
+									pageInfo: { hasNextPage: false, endCursor: "c3" },
+								},
+							},
+						})
+					}
+					return JSON.stringify({
+						data: {
+							search: {
+								nodes: [prNode(1)],
+								pageInfo: { hasNextPage: false, endCursor: "d1" },
+							},
+						},
+					})
+				}, recorder),
+			),
+		)
+
+		const page = await runWith(
+			GitHubService.use((github) => github.listPullRequestPage({ kind: "pullRequest", mode: "assigned", repository: null, cursor: null, pageSize: 3 })),
+			layer,
+		)
+
+		expect(page.items.map((item) => item.number)).toEqual([1, 101, 102])
+		expect(page.hasNextPage).toBe(true)
+		expect(page.endCursor).toBe("team:c2")
+	})
+
+	test("assigned page 1 ignores a speculative team error when direct already fills the page", async () => {
+		const baseNode = JSON.parse(repositoryPullRequestListResponse).data.repository.pullRequests.nodes[0]
+		const runner = Layer.succeed(
+			CommandRunner,
+			CommandRunner.of({
+				run: () => Effect.die("unused"),
+				runSchema: <S extends Schema.Top>(schema: S, _command: string, args: readonly string[]) => {
+					const query = args.find((arg) => arg.startsWith("query=")) ?? ""
+					if (query.includes("edges {")) return Effect.fail("team search failed") as never
+					const payload = { data: { search: { nodes: [baseNode], pageInfo: { hasNextPage: true, endCursor: "d1" } } } }
+					return Schema.decodeUnknownEffect(schema)(payload) as Effect.Effect<S["Type"], never, S["DecodingServices"]>
+				},
+			}),
+		)
+
+		const page = await runWith(
+			GitHubService.use((github) => github.listPullRequestPage({ kind: "pullRequest", mode: "assigned", repository: null, cursor: null, pageSize: 1 })),
+			GitHubService.layerNoDeps.pipe(Layer.provide(runner)),
+		)
+
+		expect(page.items).toHaveLength(1)
+		expect(page.hasNextPage).toBe(true)
+		expect(page.endCursor).toBe("d1")
 	})
 
 	test("PR list query omits expensive status checks", async () => {

@@ -43,6 +43,32 @@ const writeStoredConfig = async (config: StoredConfig) => {
 	await Bun.write(path, `${JSON.stringify(config, null, "\t")}\n`)
 }
 
+export interface StoredStartupConfig {
+	readonly themeConfig: ThemeConfig
+	readonly showScrollbars: boolean
+	readonly diffWhitespaceMode: DiffWhitespaceMode
+	readonly systemThemeAutoReload: boolean
+}
+
+export const loadStoredStartupConfig: Effect.Effect<StoredStartupConfig> = Effect.catchCause(
+	Effect.tryPromise(async () => {
+		const config = await readStoredConfig()
+		return {
+			themeConfig: normalizeThemeConfig(config),
+			showScrollbars: typeof config.showScrollbars === "boolean" ? config.showScrollbars : false,
+			diffWhitespaceMode: Schema.is(DiffWhitespaceMode)(config.diffWhitespaceMode) ? config.diffWhitespaceMode : "ignore",
+			systemThemeAutoReload: typeof config.systemThemeAutoReload === "boolean" ? config.systemThemeAutoReload : false,
+		}
+	}),
+	() =>
+		Effect.succeed({
+			themeConfig: normalizeThemeConfig({}),
+			showScrollbars: false,
+			diffWhitespaceMode: "ignore",
+			systemThemeAutoReload: false,
+		} satisfies StoredStartupConfig),
+)
+
 export const loadStoredThemeId: Effect.Effect<ThemeId> = Effect.catchCause(
 	Effect.tryPromise(async () => {
 		const config = await readStoredConfig()

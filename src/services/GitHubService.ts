@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Schema } from "effect"
+import { Context, Effect, Layer, Result, Schema } from "effect"
 import { config } from "../config.js"
 import {
 	type CreatePullRequestCommentInput,
@@ -44,10 +44,12 @@ import {
 	pullRequestDetailQuery,
 	PullRequestDetailResponseSchema,
 	PullRequestFilesResponseSchema,
+	pullRequestSummarySearchEdgesQuery,
 	pullRequestSummarySearchQuery,
 	RawPullRequestSummaryNodeSchema,
 	RepoLabelsResponseSchema,
 	RepositoryMergeMethodsResponseSchema,
+	SearchEdgesResponseSchema,
 	SearchResponseSchema,
 	type SearchResponse,
 	ViewerSchema,
@@ -135,17 +137,64 @@ export class GitHubService extends Context.Service<
 					return itemPage(response.data.search, parsePullRequestSummary)
 				})
 
+			const pullRequestSearchEdgesResponseSchema = SearchEdgesResponseSchema(RawPullRequestSummaryNodeSchema)
+			const searchPullRequestEdgesPage = (input: ItemListInput<"pullRequest">, assignmentPhase: "team") =>
+				Effect.gen(function* () {
+					const args = [
+						"api",
+						"graphql",
+						"-f",
+						`query=${pullRequestSummarySearchEdgesQuery}`,
+						"-F",
+						`searchQuery=${searchQualifier(input, assignmentPhase)}`,
+						"-F",
+						`first=${input.pageSize}`,
+						...(input.cursor ? ["-F", `after=${input.cursor}`] : []),
+					] as const
+					const response = yield* ghJson("listPullRequestSearchPage", pullRequestSearchEdgesResponseSchema, args)
+					const connection = response.data.search
+					return {
+						edges: connection.edges.flatMap((edge) => (edge?.node ? [{ cursor: edge.cursor, item: parsePullRequestSummary(edge.node) }] : [])),
+						endCursor: connection.pageInfo.endCursor,
+						hasNextPage: connection.pageInfo.hasNextPage && connection.pageInfo.endCursor !== null,
+					}
+				})
 			const listPullRequestPage = Effect.fn("GitHubService.listPullRequestPage")(function* (input: ItemListInput<"pullRequest">) {
 				const pageSize = Math.max(1, Math.min(100, input.pageSize))
 				if (input.mode !== "assigned") return yield* searchPullRequestPage({ ...input, pageSize })
 				// Finish direct assignments before spending any of the page budget on teams.
 				const teamPrefix = "team:"
-				const teamOnly = input.cursor?.startsWith(teamPrefix)
+				if (input.cursor === null) {
+					// On page 1, run direct and team searches concurrently so the common case
+					// (direct.length < pageSize) pays max(direct, team) instead of direct + team.
+					const [direct, teamOutcome] = yield* Effect.all(
+						[searchPullRequestPage({ ...input, pageSize }, "direct"), Effect.result(searchPullRequestEdgesPage({ ...input, pageSize }, "team"))],
+						{ concurrency: "unbounded" },
+					)
+					if (direct.hasNextPage) return direct
+					const items = direct.items
+					if (items.length === pageSize) {
+						const hasTeamItems = Result.isSuccess(teamOutcome) ? teamOutcome.success.edges.length > 0 || teamOutcome.success.hasNextPage : true
+						return { items, hasNextPage: hasTeamItems, endCursor: hasTeamItems ? teamPrefix : null }
+					}
+					if (Result.isFailure(teamOutcome)) return yield* Effect.fail(teamOutcome.failure)
+					const team = teamOutcome.success
+					const remaining = pageSize - items.length
+					const sliced = team.edges.slice(0, remaining)
+					const hasMoreTeam = team.edges.length > remaining || team.hasNextPage
+					const teamEndCursor = team.edges.length > remaining ? (sliced.at(-1)?.cursor ?? null) : team.endCursor
+					return {
+						items: [...items, ...sliced.map((edge) => edge.item)],
+						hasNextPage: hasMoreTeam && teamEndCursor !== null,
+						endCursor: teamEndCursor ? teamPrefix + teamEndCursor : null,
+					}
+				}
+				const teamOnly = input.cursor.startsWith(teamPrefix)
 				const direct = teamOnly ? null : yield* searchPullRequestPage({ ...input, pageSize }, "direct")
 				if (direct?.hasNextPage) return direct
 				const items = direct?.items ?? []
 				if (items.length === pageSize) return { items, hasNextPage: true, endCursor: teamPrefix }
-				const team = yield* searchPullRequestPage({ ...input, pageSize: pageSize - items.length, cursor: teamOnly ? input.cursor?.slice(teamPrefix.length) || null : null }, "team")
+				const team = yield* searchPullRequestPage({ ...input, pageSize: pageSize - items.length, cursor: teamOnly ? input.cursor.slice(teamPrefix.length) || null : null }, "team")
 				return { ...team, items: [...items, ...team.items], endCursor: team.endCursor ? teamPrefix + team.endCursor : null }
 			})
 

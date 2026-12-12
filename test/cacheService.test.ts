@@ -218,6 +218,47 @@ describe("CacheService", () => {
 		expect(cached).toBeNull()
 	})
 
+	test("readLastViewer ignores anonymous snapshots and returns the most recent viewer", async () => {
+		const filename = await tempCachePath()
+		const pr = pullRequest(1)
+
+		const emptyViewer = await runCache(
+			filename,
+			CacheService.use((cache) => cache.readLastViewer()),
+		)
+		expect(emptyViewer).toBeNull()
+
+		const now = Date.now()
+		await runCache(
+			filename,
+			Effect.gen(function* () {
+				const cache = yield* CacheService
+				yield* cache.writeQueue("anonymous", { view, data: [pr], fetchedAt: new Date(now - 500), endCursor: null, hasNextPage: false })
+			}),
+		)
+		expect(
+			await runCache(
+				filename,
+				CacheService.use((cache) => cache.readLastViewer()),
+			),
+		).toBeNull()
+
+		await runCache(
+			filename,
+			Effect.gen(function* () {
+				const cache = yield* CacheService
+				yield* cache.writeQueue("alice", { view, data: [pr], fetchedAt: new Date(now - 2_000), endCursor: null, hasNextPage: false })
+				yield* cache.writeQueue("bob", { view, data: [pr], fetchedAt: new Date(now - 1_000), endCursor: null, hasNextPage: false })
+			}),
+		)
+		expect(
+			await runCache(
+				filename,
+				CacheService.use((cache) => cache.readLastViewer()),
+			),
+		).toBe("bob")
+	})
+
 	test("layerFromPath falls back to disabled cache when startup fails", async () => {
 		const dir = await mkdtemp(join(tmpdir(), "ghui-cache-fallback-"))
 		tempDirs.push(dir)
