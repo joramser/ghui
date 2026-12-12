@@ -48,6 +48,7 @@ for (const target of targets) {
 		"--bytecode",
 		"--format=esm",
 		`--target=${target.bunTarget}`,
+		...(target.id.startsWith("linux-") ? ['--define=process.env.OPENTUI_LIBC="glibc"'] : []),
 		...(releaseVersion ? [`--define=__GHUI_VERSION__=${JSON.stringify(releaseVersion)}`] : []),
 		`--outfile=${binaryPath}`,
 		"src/standalone.ts",
