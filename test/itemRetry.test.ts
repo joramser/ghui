@@ -45,4 +45,44 @@ describe("Item queue first-page retry", () => {
 			expect(registry.get(retryProgressAtom)).toEqual({ _tag: "Idle" })
 		})
 	}
+
+	test("retries when a background fetch becomes foreground mid-flight, and skips retries while still in background", async () => {
+		const registry = AtomRegistry.make()
+		const retryProgressAtom = makeRetryProgressAtom()
+
+		let backgroundAttempts = 0
+		const backgroundExit = await Effect.runPromiseExit(
+			retryItemQueueFirstPage(
+				Effect.suspend(() => {
+					backgroundAttempts += 1
+					return Effect.fail("offline")
+				}),
+				retryProgressAtom,
+				() => false,
+			).pipe(Effect.provideService(AtomRegistry.AtomRegistry, registry)),
+		)
+		expect(backgroundExit._tag).toBe("Failure")
+		expect(backgroundAttempts).toBe(1)
+		expect(registry.get(retryProgressAtom)).toEqual({ _tag: "Idle" })
+
+		let foreground = false
+		let promotedAttempts = 0
+		const result = await Effect.runPromise(
+			retryItemQueueFirstPage(
+				Effect.suspend(() => {
+					promotedAttempts += 1
+					if (promotedAttempts === 1) {
+						foreground = true
+						return Effect.fail("offline")
+					}
+					return Effect.succeed("recovered")
+				}),
+				retryProgressAtom,
+				() => foreground,
+			).pipe(Effect.provideService(AtomRegistry.AtomRegistry, registry)),
+		)
+		expect(result).toBe("recovered")
+		expect(promotedAttempts).toBe(2)
+		expect(registry.get(retryProgressAtom)).toEqual({ _tag: "Idle" })
+	})
 })

@@ -14,7 +14,7 @@ import type { ThemeId } from "../ui/colors.js"
 import { colors } from "../ui/colors.js"
 import { ActiveFilterBar, ACTIVE_FILTER_BAR_HEIGHT } from "../ui/ActiveFilterBar.js"
 import { CommentsPane, type OrderedComment } from "../ui/CommentsPane.js"
-import type { CommentLoadState } from "../ui/comments/loadState.js"
+import { hasCachedComments, type CommentLoadState } from "../ui/comments/loadState.js"
 import {
 	DETAIL_BODY_SCROLL_LIMIT,
 	ChecksSection,
@@ -168,6 +168,8 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 		onLinkOpen,
 	} = props
 
+	const commentsCached = hasCachedComments(selectedCommentsLoadState)
+
 	const fullscreenHeaderProps = (pullRequest: PullRequestItem): ComponentProps<typeof DetailHeader> => ({
 		pullRequest,
 		contentWidth: fullscreenContentWidth,
@@ -175,6 +177,7 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 		loadingIndicator,
 		comments: selectedComments,
 		commentsStatus: selectedCommentsStatus,
+		commentsCached,
 	})
 
 	const withDetailHeader = (pullRequest: PullRequestItem, renderBody: (height: number) => ReactNode) => {
@@ -449,6 +452,7 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 								showChecks={false}
 								comments={selectedComments}
 								commentsStatus={selectedCommentsStatus}
+								commentsCached={commentsCached}
 							/>
 							<PlainLine text="- Could not load pull request details." fg={colors.error} />
 							<PlainLine text={`- ${selectedPullRequestDetailError ?? ""}`} fg={colors.muted} />
@@ -463,6 +467,7 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 								loadingIndicator={loadingIndicator}
 								comments={selectedComments}
 								commentsStatus={selectedCommentsStatus}
+								commentsCached={commentsCached}
 							/>
 							<DetailBody
 								pullRequest={selectedPullRequest}
@@ -482,6 +487,7 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 								loadingIndicator={loadingIndicator}
 								comments={selectedComments}
 								commentsStatus={selectedCommentsStatus}
+								commentsCached={commentsCached}
 							/>
 							<scrollbox ref={detailPreviewScrollRef} flexGrow={1} verticalScrollbarOptions={{ visible: showScrollbars && wideDetailBodyScrollable }}>
 								<DetailBody
@@ -544,6 +550,7 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 							showChecks={false}
 							comments={selectedComments}
 							commentsStatus={selectedCommentsStatus}
+							commentsCached={commentsCached}
 						/>
 						<PlainLine text="- Could not load pull request details." fg={colors.error} />
 						<PlainLine text={`- ${selectedPullRequestDetailError ?? ""}`} fg={colors.muted} />
@@ -557,6 +564,7 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 							loadingIndicator={loadingIndicator}
 							comments={selectedComments}
 							commentsStatus={selectedCommentsStatus}
+							commentsCached={commentsCached}
 						/>
 						<DetailBody
 							pullRequest={selectedPullRequest}

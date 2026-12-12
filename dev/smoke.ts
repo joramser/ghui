@@ -13,18 +13,70 @@ const run = (...cmd: string[]) => {
 	assert.equal(result.exitCode, 0, result.stderr.toString())
 	return result.stdout.toString().trim()
 }
-const check = (executable: string) => {
+const checkBoot = async (executable: string) => {
+	const proc = Bun.spawn({
+		cmd: [executable],
+		cwd: dir,
+		env: {
+			...process.env,
+			COLUMNS: "100",
+			LINES: "30",
+			TERM: process.env.TERM || "xterm-256color",
+			GHUI_MOCK_PR_COUNT: "1",
+			GHUI_MOCK_REPO_COUNT: "1",
+			GHUI_MOCK_FIXTURE_PATH: "off",
+			GHUI_CONFIG_DIR: join(dir, "config"),
+			GHUI_CACHE_PATH: "off",
+		},
+		stdin: "pipe",
+		stdout: "pipe",
+		stderr: "pipe",
+	})
+	let stdout = ""
+	let stderr = ""
+	let timedOut = false
+	const stderrDone = new Response(proc.stderr).text().then((text) => {
+		stderr = text
+	})
+	const reader = proc.stdout.getReader()
+	const decoder = new TextDecoder()
+	const timeout = setTimeout(() => {
+		timedOut = true
+		proc.kill("SIGKILL")
+	}, 10_000)
+	try {
+		while (true) {
+			const { value, done } = await reader.read()
+			if (done) break
+			stdout += decoder.decode(value, { stream: true })
+			if (stdout.includes("MY PRs") && stdout.includes("ASSIGNED")) {
+				proc.kill("SIGTERM")
+				break
+			}
+		}
+	} finally {
+		clearTimeout(timeout)
+		await reader.cancel().catch(() => {})
+		await proc.exited
+		await stderrDone
+	}
+	assert.equal(timedOut, false, `Timed out waiting for ${executable} to render. stderr:\n${stderr}`)
+	assert.match(stdout, /MY PRs/, `Expected ${executable} to render MY PRs. stderr:\n${stderr}`)
+	assert.match(stdout, /ASSIGNED/, `Expected ${executable} to render ASSIGNED. stderr:\n${stderr}`)
+}
+const check = async (executable: string) => {
 	assert.equal(run(executable, "--version"), manifest.version)
 	assert.match(run(executable, "--help"), /joramser\/ghui/)
+	await checkBoot(executable)
 }
 try {
-	check(join(import.meta.dir, "../bin/ghui"))
+	await check(join(import.meta.dir, "../bin/ghui"))
 	const target = Bun.argv[2]
 	if (target) {
 		assert.equal(target, currentReleaseTargetId())
 		const archive = join(import.meta.dir, "../dist/release", `ghui-${target}.tar.gz`)
 		run("tar", "-xzf", archive, "ghui")
-		check(join(dir, "ghui"))
+		await check(join(dir, "ghui"))
 	}
 	const cached = await Effect.runPromise(
 		CacheService.use((cache) => cache.readQueue("smoke", { _tag: "Queue", mode: "authored", repository: null })).pipe(

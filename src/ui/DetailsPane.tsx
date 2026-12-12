@@ -548,6 +548,13 @@ export const getDetailsPaneHeight = ({
 		? getDetailHeaderHeight(pullRequest, paneWidth, showChecks, comments, commentsStatus) + getDetailBodyHeight(pullRequest, contentWidth, bodyLines)
 		: bodyLines + DETAIL_PLACEHOLDER_ROWS + 1
 
+export const detailHeaderCommentCount = (
+	pullRequest: PullRequestItem,
+	comments: readonly PullRequestComment[],
+	commentsStatus: DetailCommentsStatus,
+	commentsCached = false,
+): number | undefined => (commentsStatus === "ready" || commentsCached ? comments.length : pullRequest.inbox?.commentCount)
+
 export const DetailHeader = ({
 	pullRequest,
 	contentWidth,
@@ -556,6 +563,7 @@ export const DetailHeader = ({
 	showChecks = false,
 	comments = [],
 	commentsStatus = "idle",
+	commentsCached = false,
 }: {
 	pullRequest: PullRequestItem
 	contentWidth: number
@@ -564,12 +572,13 @@ export const DetailHeader = ({
 	showChecks?: boolean
 	comments?: readonly PullRequestComment[]
 	commentsStatus?: DetailCommentsStatus
+	commentsCached?: boolean
 }) => {
 	const wrappedTitle = wrapText(pullRequest.title, Math.max(1, paneWidth - 2))
 	const layout = computeDetailHeaderLayout(pullRequest, paneWidth, showChecks)
 	const { checksHeight, bottomDividerHeight, labelRows } = layout
 	const statsText = diffStatText(pullRequest, loadingIndicator)
-	const count = commentsStatus === "ready" ? comments.length : pullRequest.inbox?.commentCount
+	const count = detailHeaderCommentCount(pullRequest, comments, commentsStatus, commentsCached)
 	const commentsText = count ? commentCountText(count) : null
 	const opened = formatRelativeDate(pullRequest.createdAt)
 	const target = pullRequest.baseRefName && pullRequest.baseRefName !== pullRequest.defaultBranchName ? ` → ${pullRequest.baseRefName}` : ""

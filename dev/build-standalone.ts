@@ -6,8 +6,8 @@ const root = process.cwd()
 const requestedTargetId = process.argv[2]
 const releaseDir = join(root, "dist", "release")
 
-const run = (cmd: readonly string[]) => {
-	const proc = Bun.spawnSync({ cmd: [...cmd], cwd: root, stdout: "inherit", stderr: "inherit" })
+const run = (cmd: readonly string[], env?: Record<string, string | undefined>) => {
+	const proc = Bun.spawnSync({ cmd: [...cmd], cwd: root, env: env ? { ...process.env, ...env } : process.env, stdout: "inherit", stderr: "inherit" })
 	if (proc.exitCode !== 0) throw new Error(`Command failed (${proc.exitCode}): ${cmd.join(" ")}`)
 }
 
@@ -48,7 +48,8 @@ for (const target of targets) {
 		if (version.exitCode !== 0) throw new Error(`Standalone smoke failed for ${target.id}: ${version.stderr.toString()}`)
 	}
 
-	run(["tar", "-czf", assetPath, "-C", stageDir, "ghui"])
+	// Prevent BSD tar on macOS from embedding AppleDouble/xattr metadata in release archives.
+	run(["tar", "-czf", assetPath, "-C", stageDir, "ghui"], { COPYFILE_DISABLE: "1" })
 	const checksumLine = `${await sha256(assetPath)}  ${assetName}`
 	checksums.push(checksumLine)
 	await writeFile(join(releaseDir, `${assetName}.sha256`), `${checksumLine}\n`)

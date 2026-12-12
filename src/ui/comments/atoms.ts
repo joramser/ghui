@@ -47,14 +47,13 @@ export const selectedOrderedCommentAtom = Atom.make((get): PullRequestComment | 
 export const selectedItemLabelsAtom = Atom.make((get) => get(selectedCommentSubjectAtom)?.labels ?? [])
 
 // === Data-fetching atoms ===
+// Key comment fetches by target so concurrent requests for different PRs have
+// independent Effect lifetimes and cannot resolve into each other's cache slots.
 export const pullRequestCommentsFor = Atom.family((key: string) => {
 	const [repository = "", rawNumber = "0"] = key.split("\u0000")
 	const number = Number.parseInt(rawNumber, 10)
 	return githubRuntime.atom(GitHubService.use((github) => github.listPullRequestComments(repository, number))).pipe(Atom.setIdleTTL(0))
 })
-export const listPullRequestCommentsAtom = githubRuntime.fn<{ readonly repository: string; readonly number: number }>()((input) =>
-	GitHubService.use((github) => github.listPullRequestComments(input.repository, input.number)),
-)
 export const createPullRequestCommentAtom = githubRuntime.fn<CreatePullRequestCommentInput>()((input) => GitHubService.use((github) => github.createPullRequestComment(input)))
 export const createPullRequestIssueCommentAtom = githubRuntime.fn<{ readonly repository: string; readonly number: number; readonly body: string }>()((input) =>
 	GitHubService.use((github) => github.createPullRequestIssueComment(input.repository, input.number, input.body)),

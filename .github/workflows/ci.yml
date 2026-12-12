@@ -24,7 +24,7 @@ jobs:
       - name: Test app and keymap
         run: |
           bun run test 2>&1 | tee "$RUNNER_TEMP/tests.log"
-          grep -q '^test/.*\.test\.tsx*:' "$RUNNER_TEMP/tests.log"
-          grep -q '^packages/keymap/test/.*\.test\.ts:' "$RUNNER_TEMP/tests.log"
+          grep -Eq '^(::group::)?test/.*\.test\.tsx?:' "$RUNNER_TEMP/tests.log"
+          grep -Eq '^(::group::)?packages/keymap/test/.*\.test\.ts:' "$RUNNER_TEMP/tests.log"
         shell: bash
       - run: bun run smoke

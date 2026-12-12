@@ -10,9 +10,10 @@ export const idleCommentLoadState: CommentLoadState = { status: "idle" }
 
 export type CommentsPaneMode = "loading" | "comments" | "error"
 
+export const hasCachedComments = (state: CommentLoadState): boolean => state.status === "ready" || ((state.status === "loading" || state.status === "error") && state.cached)
+
 export const commentsPaneMode = (state: CommentLoadState): CommentsPaneMode => {
-	if (state.status === "ready") return "comments"
-	if ((state.status === "loading" || state.status === "error") && state.cached) return "comments"
+	if (hasCachedComments(state)) return "comments"
 	return state.status === "error" ? "error" : "loading"
 }
 

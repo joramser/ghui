@@ -155,4 +155,31 @@ describe("item view atoms", () => {
 		const stdout = await runIsolatedProbe(probe)
 		expect(stdout).toBe("kitlangton|1")
 	})
+
+	test("concurrent comment fetches stay isolated across pull requests", async () => {
+		const probe = `
+			import { Effect, Layer } from "effect"
+			import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+			import { GitHubService } from "./src/services/GitHubService.ts"
+			import { CacheService } from "./src/services/CacheService.ts"
+			import { githubRuntime } from "./src/services/runtime.ts"
+			import { pullRequestCommentsFor } from "./src/ui/comments/atoms.ts"
+			const layer = Layer.merge(CacheService.disabledLayer, Layer.succeed(GitHubService, {
+				listPullRequestComments: (repository, number) =>
+					Effect.sleep(number === 1 ? "60 millis" : "10 millis").pipe(
+						Effect.as([{ _tag: "comment", id: repository + "#" + number, author: "a", body: "b", createdAt: null, url: null }]),
+					),
+			}))
+			const registry = AtomRegistry.make({ initialValues: [[githubRuntime.layer, layer]] })
+			const fetchComments = (repository, number) => {
+				const atom = pullRequestCommentsFor(repository + "\\u0000" + number)
+				registry.refresh(atom)
+				return Effect.runPromise(AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }))
+			}
+			const [first, second] = await Promise.all([fetchComments("owner/repo", 1), fetchComments("owner/repo", 2)])
+			console.log([first[0]?.id, second[0]?.id].join(","))
+			registry.dispose()
+		`
+		expect(await runIsolatedProbe(probe, { GHUI_MOCK_PR_COUNT: "1" })).toBe("owner/repo#1,owner/repo#2")
+	})
 })

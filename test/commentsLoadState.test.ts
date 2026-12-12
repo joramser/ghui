@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { PullRequestComment, PullRequestItem } from "../src/domain.js"
 import { useCommentsLoader } from "../src/hooks/useCommentsLoader.js"
-import { commentsHeaderStatus, commentsPaneMode, type StoredCommentLoadState } from "../src/ui/comments/loadState.js"
+import { commentsHeaderStatus, commentsPaneMode, hasCachedComments, type StoredCommentLoadState } from "../src/ui/comments/loadState.js"
 import { pullRequestDiffKey } from "../src/ui/diff.js"
 
 const pullRequest = { repository: "owner/repo", number: 42, headRefOid: "abc123" } as PullRequestItem
@@ -113,6 +113,11 @@ describe("comments load state", () => {
 		expect(commentsPaneMode({ status: "loading", cached: true })).toBe("comments")
 		expect(commentsPaneMode({ status: "error", error: "nope", cached: false })).toBe("error")
 		expect(commentsPaneMode({ status: "error", error: "nope", cached: true })).toBe("comments")
+		expect(hasCachedComments({ status: "idle" })).toBe(false)
+		expect(hasCachedComments({ status: "loading", cached: false })).toBe(false)
+		expect(hasCachedComments({ status: "loading", cached: true })).toBe(true)
+		expect(hasCachedComments({ status: "ready" })).toBe(true)
+		expect(hasCachedComments({ status: "error", error: "nope", cached: true })).toBe(true)
 	})
 
 	test("uses the header loading indicator during cached refresh", () => {

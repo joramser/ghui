@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test"
 import type { CheckItem, PullRequestComment, PullRequestItem } from "../src/domain.ts"
-import { bodyPreview, getDetailHeaderHeight, getDetailJunctionRows, getPreviewChecks, getScrollableDetailBodyHeight, truncateConversationPath } from "../src/ui/DetailsPane.tsx"
+import {
+	bodyPreview,
+	detailHeaderCommentCount,
+	getDetailHeaderHeight,
+	getDetailJunctionRows,
+	getPreviewChecks,
+	getScrollableDetailBodyHeight,
+	truncateConversationPath,
+} from "../src/ui/DetailsPane.tsx"
 import { diffStatText } from "../src/ui/diff.ts"
 
 const pullRequest = (body: string): PullRequestItem => ({
@@ -135,4 +143,16 @@ test("preview checks prioritize failures before applying the cap and available h
 	const short = getPreviewChecks(pr, 3)
 	expect(short?.checks.map((check) => check.name)).toEqual(["failed-a", "failed-b"])
 	expect(short?.height).toBe(2)
+})
+
+test("detailHeaderCommentCount keeps cached comment count during background refreshes", () => {
+	const pr = {
+		...pullRequest("Description"),
+		inbox: { assignees: [], reviewers: [], direct: false, feedback: "yes" as const, commentCount: 5 },
+	}
+	expect(detailHeaderCommentCount(pr, [], "idle", false)).toBe(5)
+	expect(detailHeaderCommentCount(pr, [], "loading", false)).toBe(5)
+	expect(detailHeaderCommentCount(pr, comments, "loading", true)).toBe(1)
+	expect(detailHeaderCommentCount(pr, comments, "error", true)).toBe(1)
+	expect(detailHeaderCommentCount(pr, comments, "ready", false)).toBe(1)
 })

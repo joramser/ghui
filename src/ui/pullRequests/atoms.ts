@@ -47,7 +47,7 @@ export const queueSelectionAtom = Atom.make<Partial<Record<string, number>>>({})
 // === Data-fetching atoms ===
 //
 
-const loadPullRequestQueue = Effect.fnUntraced(function* (view: PullRequestView, foreground: boolean) {
+const loadPullRequestQueue = Effect.fnUntraced(function* (view: PullRequestView, isForeground: () => boolean) {
 	const github = yield* GitHubService
 	const cacheService = yield* CacheService
 	const cacheKey = viewCacheKey(view)
@@ -62,7 +62,7 @@ const loadPullRequestQueue = Effect.fnUntraced(function* (view: PullRequestView,
 				const listInput = viewToListInput(queueView, null, Math.min(pullRequestPageSize, config.prFetchLimit))
 				devLog("pullRequestsAtom:fetch", { cacheKey, listInput, query: searchQualifier(listInput) })
 				const fetch = github.listPullRequestPage(listInput)
-				return yield* foreground ? retryItemQueueFirstPage(fetch, retryProgressFor(view)) : fetch
+				return yield* retryItemQueueFirstPage(fetch, retryProgressFor(view), isForeground)
 			}),
 		freshLoad: (queueView, page, existing) => freshPullRequestLoad(queueView, page, existing, config.prFetchLimit),
 		trimCache: (cache) => cache,
@@ -81,7 +81,7 @@ const loadPullRequestQueue = Effect.fnUntraced(function* (view: PullRequestView,
 export const pullRequestQueueFor = Atom.family((view: PullRequestView) =>
 	githubRuntime.atom(
 		Effect.fnUntraced(function* (get) {
-			return yield* loadPullRequestQueue(view, viewCacheKey(get.once(activeViewAtom)) === viewCacheKey(view))
+			return yield* loadPullRequestQueue(view, () => viewCacheKey(get.once(activeViewAtom)) === viewCacheKey(view))
 		}),
 	),
 )
