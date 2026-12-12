@@ -9,8 +9,8 @@
 ## Releases
 
 - This fork distributes standalone executables via GitHub Releases and mise. The package is private.
-- Pushing to `main` automatically runs [the release workflow](.github/workflows/release.yml): it executes CI, computes a monotonic `v<major>.<minor>.<run_number>` version from `package.json`, builds and smoke-tests standalone archives for macOS and Linux on arm64 and x64, and publishes a GitHub Release with `checksums.txt`.
-- No manual tagging or changelog ceremony is required for routine updates — verify `mise upgrade github:joramser/ghui` (or `mise exec github:joramser/ghui@latest -- ghui --version`) after a push to `main`. Bump `package.json` `major.minor` only when you intentionally want to advance the version prefix.
+- Pushing to `main` automatically runs [the release workflow](.github/workflows/release.yml): it executes CI, computes a date-based `v<YYYY>.<M>.<D>.<run_number>` version (UTC), builds and smoke-tests standalone archives for macOS and Linux on arm64 and x64, and publishes a GitHub Release with `checksums.txt`.
+- No manual tagging, `package.json` version bumps, or changelog ceremony is required — verify `mise upgrade github:joramser/ghui` (or `mise exec github:joramser/ghui@latest -- ghui --version`) after a push to `main`.
 
 ## UI Conventions
 

@@ -23,11 +23,9 @@ jobs:
       version: ${{ steps.compute.outputs.version }}
       tag: ${{ steps.compute.outputs.tag }}
     steps:
-      - uses: actions/checkout@v6
       - id: compute
         run: |
-          base="$(jq -r '.version | split(".")[0:2] | join(".")' package.json)"
-          version="${base}.${GITHUB_RUN_NUMBER}"
+          version="$(date -u +'%Y.%-m.%-d').${GITHUB_RUN_NUMBER}"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "tag=v${version}" >> "$GITHUB_OUTPUT"
 
