@@ -17,11 +17,11 @@ Pull request headers and multi-author comment threads are faster to scan when ea
 
 ## API / architecture mapping
 
-- `src/domain.ts`: add optional `authorAvatarUrl?: string` on `PullRequestItem`, `PullRequestReviewComment`, and `PullRequestComment`; define `AvatarMode`.
-- `src/services/githubSchemas.ts` & `src/services/githubNormalize.ts`: request `avatarUrl(size: 64)` in `SUMMARY_FIELDS_FRAGMENT` (`RawAuthorSchema`), parse optional `user.avatar_url` in `PullRequestCommentSchema`, and thread `authorAvatarUrl` through normalization.
+- `src/features/pullRequests/model/domain.ts` defines the optional `authorAvatarUrl` for pull requests and comments.
+- `src/services/github/githubSchemas.ts` and `src/services/github/githubNormalize.ts` request `avatarUrl(size: 64)`, parse optional `user.avatar_url`, and carry `authorAvatarUrl` into the PR model.
 - `src/services/CacheService.ts`: persist optional `authorAvatarUrl` in `CachedPullRequestItemSchema`.
-- `src/config.ts`: resolve `avatarCacheDir` alongside `cachePath` (honoring `GHUI_CACHE_PATH=off`).
-- `src/themeStore.ts`, `src/ui/theme/atoms.ts`, `src/commands/builtins.ts`: load/save `avatarMode`, expose `avatarModeAtom`, and register `ui.toggle-avatars`.
+- `src/services/config.ts` resolves `avatarCacheDir` alongside `cachePath` and honors `GHUI_CACHE_PATH=off`.
+- `src/preferences/avatarMode.ts`, `src/preferences/themeStore.ts`, and `src/preferences/themeAtoms.ts` define, persist, and expose `avatarMode`. `src/app/commands/builtins.ts` registers `ui.toggle-avatars`.
 - `src/ui/avatars.tsx`: capability listener, `createIdenticonPixels`, disk-backed + `ResourceContext`-scoped `NativeImage` cache, `useAvatarSupport`, and `AvatarImage`.
 
 ## Open questions

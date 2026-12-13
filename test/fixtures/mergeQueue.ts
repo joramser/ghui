@@ -1,5 +1,5 @@
 import { Effect, Layer, Schema } from "effect"
-import type { PullRequestItem } from "../../src/domain.ts"
+import type { PullRequestItem } from "../../src/features/pullRequests/model/domain.ts"
 import { CommandError, CommandRunner } from "../../src/services/CommandRunner.ts"
 
 export const mergeQueuePullRequest: PullRequestItem = {

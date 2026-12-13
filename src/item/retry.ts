@@ -1,17 +1,19 @@
-import { Effect, Schedule } from "effect"
+import { Data, Effect, Schedule } from "effect"
 import * as Atom from "effect/reactivity/Atom"
-import { isCommandTimeoutError } from "../services/CommandRunner.js"
-import { isGitHubRateLimitError } from "../services/GitHubService.js"
-import { initialRetryProgress, RetryProgress } from "../ui/FooterHints.js"
+
+export type RetryProgress = Data.TaggedEnum<{
+	Idle: {}
+	Retrying: { readonly attempt: number; readonly max: number }
+}>
+
+export const RetryProgress = Data.taggedEnum<RetryProgress>()
+export const initialRetryProgress: RetryProgress = RetryProgress.Idle()
 
 export const ITEM_QUEUE_FETCH_RETRIES = 6
 
-export const shouldRetryItemQueueFetch = (error: unknown): boolean => !isGitHubRateLimitError(error) && !isCommandTimeoutError(error)
-
-export const retryItemQueueFirstPage = <A, E, R>(effect: Effect.Effect<A, E, R>, retryProgressAtom: Atom.Writable<RetryProgress>, canRetry: () => boolean = () => true) =>
+export const retryItemQueueFirstPage = <A, E, R>(effect: Effect.Effect<A, E, R>, retryProgressAtom: Atom.Writable<RetryProgress>, shouldRetry: (error: E) => boolean) =>
 	Effect.gen(function* () {
 		yield* Atom.set(retryProgressAtom, initialRetryProgress)
-		const shouldRetry = (error: unknown) => canRetry() && shouldRetryItemQueueFetch(error)
 		return yield* effect.pipe(
 			Effect.tapError((error) =>
 				shouldRetry(error)

@@ -1,6 +1,6 @@
 import { Effect, Exit, Fiber } from "effect"
 import * as Atom from "effect/reactivity/Atom"
-import type { ItemPage } from "../item.js"
+import type { ItemPage } from "./load.js"
 import type { ItemLoad } from "./load.js"
 
 export type ItemLoadCache<View, Item> = Partial<Record<string, ItemLoad<View, Item>>>

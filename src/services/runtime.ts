@@ -1,13 +1,13 @@
 import { Layer } from "effect"
 import * as Atom from "effect/reactivity/Atom"
-import { config } from "../config.js"
-import { Observability } from "../observability.js"
+import { config } from "./config.js"
+import { Observability } from "./observability.js"
 import { BrowserOpener } from "./BrowserOpener.js"
 import { CacheService } from "./CacheService.js"
 import { Clipboard } from "./Clipboard.js"
 import { EditorOpener } from "./EditorOpener.js"
 import { CommandRunner } from "./CommandRunner.js"
-import { GitHubService } from "./GitHubService.js"
+import { GitHubService } from "./github/GitHubService.js"
 
 const parseOptionalPositiveInt = (value: string | undefined, fallback: number | null) => {
 	if (value === undefined) return fallback
@@ -23,7 +23,7 @@ export const pullRequestPageSize = Math.min(100, parseOptionalPositiveInt(proces
 
 const githubServiceLayer =
 	mockPrCount !== null
-		? (await import("./MockGitHubService.js")).MockGitHubService.layer({
+		? (await import("./github/MockGitHubService.js")).MockGitHubService.layer({
 				prCount: mockPrCount,
 				repoCount: parseOptionalPositiveInt(process.env.GHUI_MOCK_REPO_COUNT, 4) ?? 4,
 				repository: mockRepository,

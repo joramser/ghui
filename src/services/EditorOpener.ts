@@ -1,7 +1,7 @@
 import { Context, Effect, Layer } from "effect"
-import type { PullRequestItem } from "../domain.js"
-import { commandNeedsRepoPath, type EditorCommandFields, renderEditorCommand, resolveRepoPath } from "../editorCommand.js"
-import { loadStoredEditorConfig } from "../themeStore.js"
+import type { PullRequestItem } from "../features/pullRequests/model/domain.js"
+import { commandNeedsRepoPath, type EditorCommandFields, renderEditorCommand, resolveRepoPath } from "../preferences/editorCommand.js"
+import { loadStoredEditorConfig } from "../preferences/themeStore.js"
 import { withTuiSuspended } from "../tuiSuspension.js"
 import { CommandError } from "./CommandRunner.js"
 

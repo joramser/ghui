@@ -1,5 +1,11 @@
-import type { ItemPage } from "../item.js"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
+
+// One page of items returned by the service seam.
+export interface ItemPage<T> {
+	readonly items: readonly T[]
+	readonly endCursor: string | null
+	readonly hasNextPage: boolean
+}
 
 export interface ItemLoad<View, Item> {
 	readonly view: View

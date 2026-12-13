@@ -1,6 +1,6 @@
 import { TextAttributes, type MouseEvent } from "@opentui/core"
 import type React from "react"
-import { colors } from "./colors.js"
+import { colors } from "../preferences/colors.js"
 
 export const fitCell = (text: string, width: number, align: "left" | "right" = "left") => {
 	const trimmed = text.length > width ? `${text.slice(0, Math.max(0, width - 1))}…` : text

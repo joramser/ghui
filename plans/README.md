@@ -23,8 +23,9 @@ When a plan ships, leave the file in place and update the **Status** line so we 
 
 ## Earlier designs and implementation history
 
-These plans record the upstream design. The two inbox tabs supersede the repository home and surface tabs. Repository details, comments and diffs now load on demand. Older proposals may describe behavior that never shipped.
+These plans record repository changes and upstream designs. The two inbox tabs supersede the repository home and surface tabs. Repository details, comments and diffs now load on demand. Older proposals may describe behavior that never shipped.
 
+- [`project-structure.md`](./project-structure.md) — organize the application around the shell, PR workflows, and shared services.
 - [`queued-reviews.md`](./queued-reviews.md) — pending diff-comment reviews and the submit/discard flow.
 - [`edit-delete-comments.md`](./edit-delete-comments.md) — edit your own comments in place, delete with confirm.
 - [`sqlite-cache.md`](./sqlite-cache.md) — persistent SQLite cache for queues, hydrated details, comments, and optional diffs.

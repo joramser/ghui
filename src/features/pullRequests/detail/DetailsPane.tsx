@@ -1,0 +1,770 @@
+import { STATUS_CARD_ROWS, StatusCard, type StatusPaneContent } from "../../../ui/statusPane.js"
+import { TextAttributes, type BoxRenderable, type MouseEvent } from "@opentui/core"
+import { useRenderer } from "@opentui/react"
+import { Fragment, useEffect, useMemo, useState } from "react"
+import { formatRelativeDate } from "../date.js"
+import type { CheckItem, PullRequestComment, PullRequestItem, PullRequestLabel } from "../model/domain.js"
+import { colors, type ThemeId } from "../../../preferences/colors.js"
+import { AvatarImage, useAvatarSupport } from "../../../ui/avatars.js"
+import { commentCountText, CommentSegmentsLine, type CommentSegment } from "../comments/commentDisplay.js"
+import { diffStatText } from "../diffStatistics.js"
+import { DiffStats } from "../diffStats.js"
+import { collectUrlPositions, findUrlAt, inlineSegments, type InlinePalette } from "../inlineSegments.js"
+import { LabelChips, labelChipRows } from "./LabelChips.js"
+import { centerCell, Divider, Filler, fitCell, PaddedRow, PlainLine, TextLine, trimCell } from "../../../ui/primitives.js"
+import { pullRequestStatusTokens } from "../presentation.js"
+import { SubjectMetaLine } from "./SubjectMetaLine.js"
+
+const inlinePalette = (): InlinePalette => ({ text: colors.text, inlineCode: colors.inlineCode, link: colors.link, count: colors.count })
+
+// Pixel-column conversion accounts for the body box's paddingLeft={1}.
+const BODY_PADDING_LEFT = 1
+
+interface PreviewLine {
+	readonly segments: readonly CommentSegment[]
+}
+
+export const DETAIL_BODY_LINES = 6
+export const DETAIL_BODY_SCROLL_LIMIT = 1_000
+
+export type DetailCommentsStatus = "idle" | "loading" | "ready" | "error"
+
+const codeFencePattern = /^```\s*([a-zA-Z0-9_-]+)?/
+const codeTokenPattern =
+	/(\/\/.*|`(?:\\.|[^`])*`|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|\b(?:async|await|break|case|catch|class|const|continue|default|else|export|extends|finally|for|from|function|if|import|interface|let|new|return|switch|throw|try|type|var|while|yield)\b|\b(?:true|false|null|undefined)\b|\b\d+(?:\.\d+)?\b)/g
+const codeFenceLine = (line: string) => line.trim().replace(/\\`/g, "`").match(codeFencePattern)
+
+export const wrapText = (text: string, width: number): string[] => {
+	if (text.length === 0 || width <= 0) return [""]
+	const words = text.split(/\s+/)
+	const lines: string[] = []
+	let current = ""
+	for (const word of words) {
+		const next = current.length > 0 ? `${current} ${word}` : word
+		if (next.length > width && current.length > 0) {
+			lines.push(current)
+			current = word
+		} else {
+			current = next
+		}
+	}
+	if (current.length > 0) lines.push(current)
+	return lines.length > 0 ? lines : [""]
+}
+
+const parseInlineSegments = (text: string, fg: string, bold = false, repository?: string | null): readonly CommentSegment[] =>
+	inlineSegments(text, fg, bold, inlinePalette(), { issueReferenceRepository: repository })
+
+const parseCodeSegments = (text: string): PreviewLine["segments"] => {
+	const segments: Array<PreviewLine["segments"][number]> = []
+	let index = 0
+	for (const match of text.matchAll(codeTokenPattern)) {
+		const start = match.index ?? 0
+		if (start > index) segments.push({ text: text.slice(index, start), fg: colors.text })
+		const token = match[0]
+		const fg = token.startsWith("//")
+			? colors.muted
+			: token.startsWith("`") || token.startsWith('"') || token.startsWith("'")
+				? colors.inlineCode
+				: /^\d/.test(token)
+					? colors.status.review
+					: token === "true" || token === "false" || token === "null" || token === "undefined"
+						? colors.status.review
+						: colors.accent
+		segments.push({ text: token, fg, bold: fg === colors.accent })
+		index = start + token.length
+	}
+	if (index < text.length) segments.push({ text: text.slice(index), fg: colors.text })
+	return segments.length > 0 ? segments : [{ text: "", fg: colors.muted }]
+}
+
+const wrapPreviewSegments = (segments: PreviewLine["segments"], width: number, indent = ""): Array<PreviewLine> => {
+	const tokens = segments.flatMap((segment) =>
+		segment.text
+			.split(/(\s+)/)
+			.filter((token) => token.length > 0)
+			.map((token) => ({ ...segment, text: token })),
+	)
+
+	const lines: Array<PreviewLine> = []
+	let current: Array<PreviewLine["segments"][number]> = []
+	let currentLength = 0
+
+	const pushLine = () => {
+		lines.push({ segments: current.length > 0 ? current : [{ text: "", fg: colors.muted }] })
+		current = indent.length > 0 ? [{ text: indent, fg: colors.muted }] : []
+		currentLength = indent.length
+	}
+
+	for (const token of tokens) {
+		const tokenLength = token.text.length
+		if (currentLength > 0 && currentLength + tokenLength > width) {
+			pushLine()
+		}
+		current.push(token)
+		currentLength += tokenLength
+	}
+
+	if (current.length > 0) {
+		lines.push({ segments: current })
+	}
+
+	return lines
+}
+
+const TABLE_SEPARATOR_CELL = /^:?-{3,}:?$/
+
+const splitTableCells = (line: string): readonly string[] | null => {
+	let text = line.trim()
+	if (!text.includes("|")) return null
+	if (text.startsWith("|")) text = text.slice(1)
+	if (text.endsWith("|")) text = text.slice(0, -1)
+	const cells = text.split("|").map((cell) => cell.trim())
+	return cells.length >= 2 ? cells : null
+}
+
+const isSeparatorCells = (cells: readonly string[] | null, columnCount: number) =>
+	cells !== null && cells.length === columnCount && cells.every((cell) => TABLE_SEPARATOR_CELL.test(cell))
+
+const markdownTableAt = (lines: readonly string[], index: number) => {
+	const headerLine = lines[index] ?? ""
+	if (!headerLine.includes("|")) return null
+	const header = splitTableCells(headerLine)
+	if (!header) return null
+	const separatorCells = splitTableCells(lines[index + 1] ?? "")
+	if (!isSeparatorCells(separatorCells, header.length)) return null
+	const rows: string[][] = [Array.from(header)]
+	let cursor = index + 2
+	while (cursor < lines.length) {
+		const cells = splitTableCells(lines[cursor] ?? "")
+		if (!cells || isSeparatorCells(cells, header.length)) break
+		const padded = cells.length === header.length ? cells.slice() : Array.from({ length: header.length }, (_, cellIndex) => cells[cellIndex] ?? "")
+		rows.push(padded)
+		cursor += 1
+	}
+	return { rows, nextIndex: cursor }
+}
+
+const segmentWidth = (segments: readonly CommentSegment[]) => segments.reduce((width, segment) => width + segment.text.length, 0)
+
+const BLANK_PREVIEW_LINE: PreviewLine = { segments: [{ text: "", fg: colors.muted }] }
+
+const padSegments = (segments: readonly CommentSegment[], width: number): readonly CommentSegment[] => {
+	const padding = Math.max(0, width - segmentWidth(segments))
+	return padding > 0 ? [...segments, { text: " ".repeat(padding), fg: colors.muted }] : segments
+}
+
+const tableColumnWidths = (rows: readonly (readonly string[])[], width: number) => {
+	const columns = rows[0]?.length ?? 0
+	const separatorWidth = Math.max(0, columns - 1) * 3
+	const available = Math.max(columns, width - separatorWidth)
+	const base = Math.max(1, Math.floor(available / columns))
+	let remainder = Math.max(0, available - base * columns)
+	return Array.from({ length: columns }, () => {
+		const extra = remainder > 0 ? 1 : 0
+		remainder -= extra
+		return base + extra
+	})
+}
+
+const tableDivider = (columnWidths: readonly number[]): PreviewLine => ({
+	segments: columnWidths.flatMap((columnWidth, index) => [
+		...(index === 0 ? [] : [{ text: "─┼─", fg: colors.separator }]),
+		{ text: "─".repeat(columnWidth), fg: colors.separator },
+	]),
+})
+
+type TableRenderMode = "wrap" | "truncate"
+
+const tableRows = (rows: readonly (readonly string[])[], width: number, mode: TableRenderMode, repository?: string | null): Array<PreviewLine> => {
+	const columnWidths = tableColumnWidths(rows, width)
+	const output: Array<PreviewLine> = []
+	rows.forEach((row, rowIndex) => {
+		const isHeader = rowIndex === 0
+		if (mode === "truncate") {
+			output.push({
+				segments: row.flatMap((cell, cellIndex) => [
+					...(cellIndex === 0 ? [] : [{ text: " │ ", fg: colors.separator }]),
+					{ text: fitCell(cell, columnWidths[cellIndex] ?? 1), fg: isHeader ? colors.count : colors.text, bold: isHeader },
+				]),
+			})
+			if (isHeader) output.push(tableDivider(columnWidths))
+			return
+		}
+		const wrappedCells = row.map((cell, cellIndex) =>
+			wrapPreviewSegments(parseInlineSegments(cell, isHeader ? colors.count : colors.text, isHeader, repository), Math.max(1, columnWidths[cellIndex] ?? 1)),
+		)
+		const rowHeight = Math.max(1, ...wrappedCells.map((cell) => cell.length))
+		for (let lineIndex = 0; lineIndex < rowHeight; lineIndex++) {
+			output.push({
+				segments: wrappedCells.flatMap((cell, cellIndex) => [
+					...(cellIndex === 0 ? [] : [{ text: " │ ", fg: colors.separator }]),
+					...padSegments(cell[lineIndex]?.segments ?? [], columnWidths[cellIndex] ?? 1),
+				]),
+			})
+		}
+		if (isHeader) output.push(tableDivider(columnWidths))
+	})
+	return output
+}
+
+export const bodyPreview = (
+	body: string,
+	width: number,
+	limit = DETAIL_BODY_LINES,
+	options: { readonly tableMode?: TableRenderMode; readonly issueReferenceRepository?: string | null } = {},
+): Array<PreviewLine> => {
+	const sourceLines = body.replace(/\r/g, "").split("\n")
+	const preview: Array<PreviewLine> = []
+	let inCodeBlock = false
+	const tableMode = options.tableMode ?? "wrap"
+	const repository = options.issueReferenceRepository ?? null
+
+	for (let index = 0; index < sourceLines.length; index++) {
+		if (preview.length >= limit) break
+		const rawLine = sourceLines[index] ?? ""
+
+		const fence = codeFenceLine(rawLine)
+		if (fence) {
+			inCodeBlock = !inCodeBlock
+			continue
+		}
+
+		const line = inCodeBlock ? rawLine.replace(/\t/g, "  ") : rawLine.trim()
+		if (line.length === 0) continue
+
+		if (!inCodeBlock && rawLine.includes("|")) {
+			const table = markdownTableAt(sourceLines, index)
+			if (table) {
+				const previousIsBlank = segmentWidth(preview.at(-1)?.segments ?? []) === 0
+				if (preview.length > 0 && !previousIsBlank && preview.length < limit) {
+					preview.push(BLANK_PREVIEW_LINE)
+				}
+				if (preview.length >= limit) break
+				preview.push(...tableRows(table.rows, Math.max(16, width), tableMode, repository).slice(0, limit - preview.length))
+				if (preview.length < limit) {
+					preview.push(BLANK_PREVIEW_LINE)
+				}
+				index = table.nextIndex - 1
+				continue
+			}
+		}
+
+		let text = line
+		let fg: string = colors.text
+		let bold = false
+		let indent = ""
+
+		if (!inCodeBlock && /^#{1,6}\s+/.test(line)) {
+			if (preview.length > 0) {
+				preview.push(BLANK_PREVIEW_LINE)
+				if (preview.length >= limit) break
+			}
+			text = line.replace(/^#{1,6}\s+/, "")
+			fg = colors.count
+			bold = true
+		} else if (!inCodeBlock && /^[-*+]\s+\[(x|X| )\]\s+/.test(line)) {
+			const checked = /^[-*+]\s+\[(x|X)\]\s+/.test(line)
+			text = `${checked ? "☑" : "☐"} ${line.replace(/^[-*+]\s+\[(x|X| )\]\s+/, "")}`
+			fg = checked ? colors.status.passing : colors.text
+			indent = "  "
+		} else if (!inCodeBlock && /^\[(x|X| )\]\s+/.test(line)) {
+			const checked = /^\[(x|X)\]\s+/.test(line)
+			text = `${checked ? "☑" : "☐"} ${line.replace(/^\[(x|X| )\]\s+/, "")}`
+			fg = checked ? colors.status.passing : colors.text
+			indent = "  "
+		} else if (!inCodeBlock && /^[-*+]\s+/.test(line)) {
+			text = `• ${line.replace(/^[-*+]\s+/, "")}`
+			indent = "  "
+		} else if (!inCodeBlock && /^\d+\.\s+/.test(line)) {
+			text = line
+			indent = "   "
+		} else if (!inCodeBlock && /^>\s+/.test(line)) {
+			text = `> ${line.replace(/^>\s+/, "")}`
+			fg = colors.muted
+			indent = "  "
+		}
+
+		const wrapped = wrapPreviewSegments(inCodeBlock ? parseCodeSegments(text) : parseInlineSegments(text, fg, bold, repository), Math.max(16, width), indent)
+		for (const wrappedLine of wrapped) {
+			preview.push(wrappedLine)
+			if (preview.length >= limit) break
+		}
+	}
+
+	if (preview.length === 0) {
+		return [{ segments: [{ text: "No description.", fg: colors.muted }] }]
+	}
+
+	return preview.slice(0, limit)
+}
+
+const deduplicateChecks = (checks: readonly CheckItem[]): CheckItem[] => {
+	const seen = new Map<string, CheckItem>()
+	for (const check of checks) {
+		const existing = seen.get(check.name)
+		if (!existing || (check.status === "completed" && existing.status !== "completed")) {
+			seen.set(check.name, check)
+		}
+	}
+	return [...seen.values()]
+}
+
+type CheckKind = "passing" | "failing" | "in-progress" | "queued" | "missing"
+
+const CHECK_DISPLAY: Record<CheckKind, { icon: string; color: string }> = {
+	passing: { icon: "✓", color: colors.status.passing },
+	failing: { icon: "✗", color: colors.status.failing },
+	"in-progress": { icon: "●", color: colors.status.pending },
+	queued: { icon: "○", color: colors.muted },
+	missing: { icon: "·", color: colors.muted },
+}
+
+const checkKind = (check: CheckItem): CheckKind => {
+	if (check.status === "completed") {
+		if (check.conclusion === "success" || check.conclusion === "neutral" || check.conclusion === "skipped") return "passing"
+		if (check.conclusion === "failure") return "failing"
+		return "missing"
+	}
+	if (check.status === "in_progress") return "in-progress"
+	return "queued"
+}
+
+const checkIcon = (check: CheckItem) => CHECK_DISPLAY[checkKind(check)].icon
+
+const checkColor = (check: CheckItem) => CHECK_DISPLAY[checkKind(check)].color
+
+const CHECK_COLUMNS = 2
+const PREVIEW_CHECK_LIMIT = 8
+const checksRowCount = (checkCount: number) => Math.max(1, Math.ceil(checkCount / CHECK_COLUMNS))
+
+export const ChecksSection = ({ checks, contentWidth, totalChecks }: { checks: readonly CheckItem[]; contentWidth: number; totalChecks?: number }) => {
+	const unique = deduplicateChecks(checks)
+	if (unique.length === 0) {
+		return (
+			<box flexDirection="column">
+				<TextLine>
+					<span fg={colors.count} attributes={TextAttributes.BOLD}>
+						Checks
+					</span>
+				</TextLine>
+				<TextLine>
+					<span fg={colors.muted}>{fitCell("No checks reported", contentWidth)}</span>
+				</TextLine>
+			</box>
+		)
+	}
+
+	const colWidth = Math.floor((contentWidth - 1) / CHECK_COLUMNS)
+	const nameCol = Math.max(4, colWidth - 2)
+	const heading = totalChecks !== undefined && unique.length < totalChecks ? `Checks (${unique.length} of ${totalChecks})` : "Checks"
+
+	return (
+		<box flexDirection="column">
+			<TextLine>
+				<span fg={colors.count} attributes={TextAttributes.BOLD}>
+					{heading}
+				</span>
+			</TextLine>
+			{Array.from({ length: checksRowCount(unique.length) }, (_, rowIndex) => {
+				return (
+					<TextLine key={rowIndex}>
+						{Array.from({ length: CHECK_COLUMNS }, (_, columnIndex) => {
+							const check = unique[rowIndex * CHECK_COLUMNS + columnIndex]
+							return (
+								<Fragment key={columnIndex}>
+									{columnIndex > 0 ? <span fg={colors.muted}> </span> : null}
+									{check ? (
+										<>
+											<span fg={checkColor(check)}>{checkIcon(check)} </span>
+											<span fg={colors.text}>{fitCell(check.name, nameCol)}</span>
+										</>
+									) : (
+										<span>{" ".repeat(colWidth)}</span>
+									)}
+								</Fragment>
+							)
+						})}
+					</TextLine>
+				)
+			})}
+		</box>
+	)
+}
+
+export const getDetailChecksHeight = (pullRequest: PullRequestItem | null) => {
+	if (!pullRequest) return 0
+	const checkCount = deduplicateChecks(pullRequest.checks).length
+	return checkCount > 0 || pullRequest.detailLoaded ? 1 + checksRowCount(checkCount) : 0
+}
+
+export const getPreviewChecks = (pullRequest: PullRequestItem | null, availableRows: number) => {
+	if (!pullRequest?.detailLoaded || availableRows < 3) return null
+	const showDivider = availableRows >= 5
+	const descriptionRows = availableRows === 3 ? 1 : 2
+	const chromeRows = showDivider ? 2 : 1
+	const limit = Math.min(PREVIEW_CHECK_LIMIT, (availableRows - descriptionRows - chromeRows) * CHECK_COLUMNS)
+	const checks = deduplicateChecks(pullRequest.checks)
+	const totalChecks = checks.length
+	checks.sort((left, right) => Number(checkKind(right) === "failing") - Number(checkKind(left) === "failing"))
+	const visibleChecks = checks.slice(0, limit)
+	return { checks: visibleChecks, totalChecks, height: chromeRows + checksRowCount(visibleChecks.length), showDivider }
+}
+
+const assignmentLines = (pr: PullRequestItem, width: number) => {
+	if (!pr.inbox) return []
+	const { assignees, reviewers } = pr.inbox
+	const names = (people: readonly string[]) => people.map((name) => "@" + name).join(", ")
+	if (!assignees.length && !reviewers.length) return ["Unassigned"]
+	return [
+		...(assignees.length ? wrapText("Assigned to " + names(assignees), width) : []),
+		...(reviewers.length ? wrapText("Review requested from " + names(reviewers), width) : []),
+	]
+}
+
+interface DetailHeaderLayout {
+	readonly assignments: readonly string[]
+	readonly titleLines: number
+	readonly labelRows: readonly (readonly PullRequestLabel[])[]
+	readonly checksHeight: number
+	readonly bottomDividerHeight: number
+	readonly headerDividerRow: number
+	readonly bottomDividerRow: number
+	readonly headerHeight: number
+}
+
+const computeDetailHeaderLayout = (pullRequest: PullRequestItem, paneWidth: number, showChecks: boolean): DetailHeaderLayout => {
+	const titleLines = wrapText(pullRequest.title, Math.max(1, paneWidth - 2)).length
+	const labelRows = pullRequest.detailLoaded ? labelChipRows(pullRequest.labels, Math.max(1, paneWidth - 2)) : []
+	const checksHeight = showChecks ? getDetailChecksHeight(pullRequest) : 0
+	const bottomDividerHeight = checksHeight > 0 ? 1 : 0
+	const assignments = assignmentLines(pullRequest, paneWidth - 2)
+	const headerDividerRow = titleLines + assignments.length + 2 + labelRows.length
+	const bottomDividerRow = bottomDividerHeight === 1 ? headerDividerRow + checksHeight + 1 : -1
+	const headerHeight = headerDividerRow + 1 + checksHeight + bottomDividerHeight
+	return {
+		assignments,
+		titleLines,
+		labelRows,
+		checksHeight,
+		bottomDividerHeight,
+		headerDividerRow,
+		bottomDividerRow,
+		headerHeight,
+	}
+}
+
+export const getDetailJunctionRows = ({
+	pullRequest,
+	paneWidth,
+	showChecks = false,
+	comments: _comments = [],
+	commentsStatus: _commentsStatus = "idle",
+}: {
+	readonly pullRequest: PullRequestItem | null
+	readonly paneWidth: number
+	readonly showChecks?: boolean
+	readonly comments?: readonly PullRequestComment[]
+	readonly commentsStatus?: DetailCommentsStatus
+}): readonly number[] => {
+	if (!pullRequest) return [STATUS_CARD_ROWS]
+	const layout = computeDetailHeaderLayout(pullRequest, paneWidth, showChecks)
+	return [layout.headerDividerRow, layout.bottomDividerRow].filter((row) => row >= 0)
+}
+
+export const getDetailHeaderHeight = (
+	pullRequest: PullRequestItem | null,
+	paneWidth: number,
+	showChecks = false,
+	_comments: readonly PullRequestComment[] = [],
+	_commentsStatus: DetailCommentsStatus = "idle",
+) => {
+	if (!pullRequest) return STATUS_CARD_ROWS + 1
+	return computeDetailHeaderLayout(pullRequest, paneWidth, showChecks).headerHeight
+}
+
+export const getDetailBodyHeight = (pullRequest: PullRequestItem | null, contentWidth: number, bodyLines = DETAIL_BODY_LINES) => {
+	if (!pullRequest) return bodyLines
+	if (!pullRequest.detailLoaded) return bodyLines
+	return bodyPreview(pullRequest.body, contentWidth, bodyLines).length
+}
+
+export const getScrollableDetailBodyHeight = (pullRequest: PullRequestItem | null, contentWidth: number) => {
+	return getDetailBodyHeight(pullRequest, contentWidth, DETAIL_BODY_SCROLL_LIMIT)
+}
+
+export const getDetailsPaneHeight = ({
+	pullRequest,
+	contentWidth,
+	bodyLines = DETAIL_BODY_LINES,
+	paneWidth = contentWidth + 2,
+	showChecks = false,
+	comments = [],
+	commentsStatus = "idle",
+}: {
+	pullRequest: PullRequestItem | null
+	contentWidth: number
+	bodyLines?: number
+	paneWidth?: number
+	showChecks?: boolean
+	comments?: readonly PullRequestComment[]
+	commentsStatus?: DetailCommentsStatus
+}) =>
+	pullRequest
+		? getDetailHeaderHeight(pullRequest, paneWidth, showChecks, comments, commentsStatus) + getDetailBodyHeight(pullRequest, contentWidth, bodyLines)
+		: bodyLines + STATUS_CARD_ROWS + 1
+
+export const detailHeaderCommentCount = (
+	pullRequest: PullRequestItem,
+	comments: readonly PullRequestComment[],
+	commentsStatus: DetailCommentsStatus,
+	commentsCached = false,
+): number | undefined => (commentsStatus === "ready" || commentsCached ? comments.length : pullRequest.inbox?.commentCount)
+
+export const DetailHeader = ({
+	pullRequest,
+	contentWidth,
+	paneWidth,
+	loadingIndicator,
+	showChecks = false,
+	comments = [],
+	commentsStatus = "idle",
+	commentsCached = false,
+}: {
+	pullRequest: PullRequestItem
+	contentWidth: number
+	paneWidth: number
+	loadingIndicator: string
+	showChecks?: boolean
+	comments?: readonly PullRequestComment[]
+	commentsStatus?: DetailCommentsStatus
+	commentsCached?: boolean
+}) => {
+	const wrappedTitle = wrapText(pullRequest.title, Math.max(1, paneWidth - 2))
+	const layout = computeDetailHeaderLayout(pullRequest, paneWidth, showChecks)
+	const { checksHeight, bottomDividerHeight, labelRows } = layout
+	const statsText = diffStatText(pullRequest, loadingIndicator)
+	const count = detailHeaderCommentCount(pullRequest, comments, commentsStatus, commentsCached)
+	const commentsText = count ? commentCountText(count) : null
+	const statusTokens = pullRequestStatusTokens(pullRequest)
+	const opened = formatRelativeDate(pullRequest.createdAt)
+	const avatarSupport = useAvatarSupport()
+	const showAvatar = avatarSupport.enabled && contentWidth >= 24
+	const metaWidth = showAvatar ? contentWidth - 5 : contentWidth
+	const target = pullRequest.baseRefName && pullRequest.baseRefName !== pullRequest.defaultBranchName ? ` → ${pullRequest.baseRefName}` : ""
+	const branchBudget = Math.max(0, metaWidth - statsText.length - target.length - 2)
+	const branch = pullRequest.headRefName && branchBudget >= 4 ? `${trimCell(pullRequest.headRefName, branchBudget)}${target}` : ""
+	const diffGap = Math.max(2, metaWidth - branch.length - statsText.length)
+
+	const metaRow = (
+		<TextLine>
+			<SubjectMetaLine number={pullRequest.number} author={pullRequest.author} dateText={opened} statusTokens={statusTokens} commentsText={commentsText} contentWidth={metaWidth} />
+		</TextLine>
+	)
+	const branchRow = (
+		<TextLine>
+			{branch ? <span fg={colors.muted}>{branch}</span> : null}
+			<span fg={colors.muted}>{" ".repeat(diffGap)}</span>
+			<DiffStats pullRequest={pullRequest} loadingIndicator={loadingIndicator} />
+		</TextLine>
+	)
+
+	return (
+		<>
+			<box height={wrappedTitle.length} flexDirection="column" paddingLeft={1} paddingRight={1}>
+				{wrappedTitle.map((line, index) => (
+					<PlainLine key={index} text={line} bold />
+				))}
+			</box>
+			{layout.assignments.map((line, index) => (
+				<PaddedRow key={index}>
+					<PlainLine text={line} fg={colors.count} />
+				</PaddedRow>
+			))}
+			{showAvatar ? (
+				<box height={2} flexDirection="row" paddingLeft={1} paddingRight={1}>
+					<AvatarImage login={pullRequest.author} avatarUrl={pullRequest.authorAvatarUrl} width={4} height={2} protocol={avatarSupport.protocol} />
+					<box width={1} height={2} />
+					<box width={metaWidth} height={2} flexDirection="column">
+						{metaRow}
+						{branchRow}
+					</box>
+				</box>
+			) : (
+				<>
+					<PaddedRow>{metaRow}</PaddedRow>
+					<PaddedRow>{branchRow}</PaddedRow>
+				</>
+			)}
+			{labelRows.map((row, index) => (
+				<PaddedRow key={index}>
+					<TextLine>
+						<LabelChips labels={row} />
+					</TextLine>
+				</PaddedRow>
+			))}
+			<Divider width={paneWidth} />
+			{checksHeight > 0 ? (
+				<box height={checksHeight} paddingLeft={1} paddingRight={1}>
+					<ChecksSection checks={pullRequest.checks} contentWidth={contentWidth} />
+				</box>
+			) : null}
+			{bottomDividerHeight === 1 ? <Divider width={paneWidth} /> : null}
+		</>
+	)
+}
+
+export const DetailBody = ({
+	pullRequest,
+	contentWidth,
+	bodyLines = DETAIL_BODY_LINES,
+	bodyLineLimit = bodyLines,
+	loadingIndicator,
+	themeId,
+	themeGeneration,
+	onLinkOpen,
+}: {
+	pullRequest: PullRequestItem
+	contentWidth: number
+	bodyLines?: number
+	bodyLineLimit?: number
+	loadingIndicator: string
+	themeId: ThemeId
+	themeGeneration: number
+	onLinkOpen?: (url: string) => void
+}) => {
+	const renderer = useRenderer()
+	const [hoveredUrl, setHoveredUrl] = useState<string | null>(null)
+
+	const previewLines = useMemo(
+		() => bodyPreview(pullRequest.body, contentWidth, bodyLineLimit, { issueReferenceRepository: pullRequest.repository }),
+		// oxlint-disable-next-line react-hooks/exhaustive-deps -- themeId/themeGeneration invalidate module-level theme colors
+		[pullRequest, contentWidth, bodyLineLimit, themeId, themeGeneration],
+	)
+
+	const urlPositions = useMemo(() => collectUrlPositions(previewLines), [previewLines])
+
+	useEffect(() => {
+		if (hoveredUrl === null) return
+		renderer.setMousePointer("pointer")
+		return () => renderer.setMousePointer("default")
+	}, [hoveredUrl, renderer])
+
+	if (!pullRequest.detailLoaded) {
+		const topRows = Math.max(0, Math.floor((bodyLines - 1) / 2))
+		const bottomRows = Math.max(0, bodyLines - topRows - 1)
+		return (
+			<box flexDirection="column" paddingLeft={1} paddingRight={1} height={bodyLines}>
+				<Filler rows={topRows} prefix="top" />
+				<PlainLine text={centerCell(diffStatText(pullRequest, loadingIndicator), contentWidth)} fg={colors.muted} />
+				<Filler rows={bottomRows} prefix="bottom" />
+			</box>
+		)
+	}
+
+	const handleMouseMove = function (this: BoxRenderable, event: MouseEvent) {
+		if (urlPositions.length === 0) return
+		const localX = event.x - this.x - BODY_PADDING_LEFT
+		const localY = event.y - this.y
+		const next = findUrlAt(urlPositions, localY, localX)
+		if (next !== hoveredUrl) setHoveredUrl(next)
+	}
+
+	const handleMouseOut = () => {
+		if (hoveredUrl !== null) setHoveredUrl(null)
+	}
+
+	const handleMouseDown = function (this: BoxRenderable, event: MouseEvent) {
+		if (!onLinkOpen || event.button !== 0) return
+		const localX = event.x - this.x - BODY_PADDING_LEFT
+		const localY = event.y - this.y
+		const url = findUrlAt(urlPositions, localY, localX)
+		if (url === null) return
+		event.stopPropagation()
+		onLinkOpen(url)
+	}
+
+	return (
+		<box flexDirection="column" height={previewLines.length} onMouseMove={handleMouseMove} onMouseOut={handleMouseOut} onMouseDown={handleMouseDown}>
+			{previewLines.map((line, index) => (
+				<PaddedRow key={`${pullRequest.url}-${index}`}>
+					<CommentSegmentsLine segments={line.segments} hoveredUrl={hoveredUrl} />
+				</PaddedRow>
+			))}
+		</box>
+	)
+}
+
+export const DetailPlaceholder = ({ content, paneWidth }: { content: StatusPaneContent; paneWidth: number }) => (
+	<box flexDirection="column">
+		<StatusCard content={content} width={paneWidth} />
+		<Divider width={paneWidth} />
+	</box>
+)
+
+export const DetailsPane = ({
+	pullRequest,
+	contentWidth,
+	bodyLines = DETAIL_BODY_LINES,
+	bodyLineLimit = bodyLines,
+	paneWidth = contentWidth + 2,
+	showChecks = false,
+	comments = [],
+	commentsStatus = "idle",
+	placeholderContent,
+	loadingIndicator,
+	themeId,
+	themeGeneration,
+	onLinkOpen,
+}: {
+	pullRequest: PullRequestItem | null
+	contentWidth: number
+	bodyLines?: number
+	bodyLineLimit?: number
+	paneWidth?: number
+	showChecks?: boolean
+	comments?: readonly PullRequestComment[]
+	commentsStatus?: DetailCommentsStatus
+	placeholderContent: StatusPaneContent
+	loadingIndicator: string
+	themeId: ThemeId
+	themeGeneration: number
+	onLinkOpen?: (url: string) => void
+}) => {
+	const contentHeight = getDetailsPaneHeight({ pullRequest, contentWidth, bodyLines: bodyLineLimit, paneWidth, showChecks, comments, commentsStatus })
+
+	return (
+		<box flexDirection="column" height={contentHeight}>
+			{pullRequest ? (
+				<>
+					<DetailHeader
+						pullRequest={pullRequest}
+						contentWidth={contentWidth}
+						paneWidth={paneWidth}
+						loadingIndicator={loadingIndicator}
+						showChecks={showChecks}
+						comments={comments}
+						commentsStatus={commentsStatus}
+					/>
+					<DetailBody
+						pullRequest={pullRequest}
+						contentWidth={contentWidth}
+						bodyLines={bodyLines}
+						bodyLineLimit={bodyLineLimit}
+						loadingIndicator={loadingIndicator}
+						themeId={themeId}
+						themeGeneration={themeGeneration}
+						{...(onLinkOpen ? { onLinkOpen } : {})}
+					/>
+				</>
+			) : (
+				<>
+					<DetailPlaceholder content={placeholderContent} paneWidth={paneWidth} />
+					<box flexDirection="column" paddingLeft={1} paddingRight={1}>
+						<Filler rows={bodyLines} prefix="empty" />
+					</box>
+				</>
+			)}
+		</box>
+	)
+}

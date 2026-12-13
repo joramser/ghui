@@ -1,10 +1,9 @@
 import { TextAttributes } from "@opentui/core"
-import { colors, mixHex } from "./colors.js"
-import type { DetailPlaceholderContent } from "./DetailsPane.js"
+import { colors, mixHex } from "../preferences/colors.js"
 import { centerCell, Filler, PlainLine, TextLine } from "./primitives.js"
 import { SPINNER_FRAMES } from "./spinner.js"
 
-type LoadingLogoContent = Pick<DetailPlaceholderContent, "hint">
+type LoadingLogoContent = { readonly hint: string }
 
 const GHUI_LOGO = ["█▀▀▀ █  █ █  █ ▀█▀", "█ ▀█ █▀▀█ █  █  █ ", "▀▀▀▀ ▀  ▀ ▀▀▀▀ ▀▀▀"] as const
 

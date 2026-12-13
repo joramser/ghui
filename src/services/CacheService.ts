@@ -5,10 +5,18 @@ import { Array as Arr, Context, Effect, Layer, Schema } from "effect"
 import * as Migrator from "effect/sql/Migrator"
 import * as SqlClient from "effect/sql/SqlClient"
 import type { SqlError } from "effect/sql/SqlError"
-import { checkConclusions, checkRollupStatuses, checkRunStatuses, pullRequestQueueModes, pullRequestStates, reviewStatuses, type PullRequestItem } from "../domain.js"
-import { mergeCachedDetails } from "../pullRequestCache.js"
-import type { PullRequestLoad } from "../pullRequestLoad.js"
-import { type PullRequestView, viewCacheKey } from "../pullRequestViews.js"
+import {
+	checkConclusions,
+	checkRollupStatuses,
+	checkRunStatuses,
+	pullRequestQueueModes,
+	pullRequestStates,
+	reviewStatuses,
+	type PullRequestItem,
+} from "../features/pullRequests/model/domain.js"
+import { mergeCachedDetails } from "../features/pullRequests/model/pullRequestCache.js"
+import type { PullRequestLoad } from "../features/pullRequests/model/pullRequestLoad.js"
+import { type PullRequestView, viewCacheKey } from "../features/pullRequests/model/pullRequestViews.js"
 
 export interface PullRequestCacheKey {
 	readonly repository: string

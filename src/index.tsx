@@ -6,10 +6,10 @@ import { Effect } from "effect"
 import { appendFile } from "node:fs/promises"
 import { useEffect, useState } from "react"
 import { errorMessage } from "./errors.js"
-import { createSystemThemeReloader, type SystemThemeReloadEvent } from "./systemThemeReload.js"
+import { createSystemThemeReloader, type SystemThemeReloadEvent } from "./preferences/systemThemeReload.js"
 import { setTuiSuspender } from "./tuiSuspension.js"
-import { loadStoredSystemThemeAutoReload } from "./themeStore.js"
-import { colors, getActiveThemeId, setSystemThemeColors } from "./ui/colors.js"
+import { loadStoredSystemThemeAutoReload } from "./preferences/themeStore.js"
+import { colors, getActiveThemeId, setSystemThemeColors } from "./preferences/colors.js"
 import { LoadingLogoPane } from "./ui/LoadingLogo.js"
 import { SPINNER_INTERVAL_MS } from "./ui/spinner.js"
 
@@ -35,7 +35,7 @@ const FULL_SCREEN_REPAINT = "\x1b[2J\x1b[3J\x1b[H"
 
 type AppBundle = {
 	readonly RegistryProvider: (typeof import("@effect/atom-react"))["RegistryProvider"]
-	readonly App: (typeof import("./App.js"))["App"]
+	readonly App: (typeof import("./app/App.js"))["App"]
 }
 
 let notifySystemThemeReload = () => {}
@@ -74,7 +74,7 @@ addGhUiParsers()
 
 let resolvedAppBundle: AppBundle | null = null
 let resolvedAppBundleError: unknown = null
-const appBundlePromise: Promise<AppBundle> = Promise.all([import("@effect/atom-react"), import("./App.js")]).then(
+const appBundlePromise: Promise<AppBundle> = Promise.all([import("@effect/atom-react"), import("./app/App.js")]).then(
 	([{ RegistryProvider }, { App }]) => {
 		const bundle = { RegistryProvider, App }
 		resolvedAppBundle = bundle

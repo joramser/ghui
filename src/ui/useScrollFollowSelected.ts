@@ -1,6 +1,6 @@
 import type { ScrollBoxRenderable } from "@opentui/core"
 import { useLayoutEffect, type RefObject } from "react"
-import { scrollTopForVisibleLine } from "./diff.js"
+import { scrollTopForVisibleLine } from "./scrollPosition.js"
 
 const DEFAULT_STICKY_HEADER = 2
 

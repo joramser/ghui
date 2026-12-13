@@ -12,9 +12,9 @@ import {
 } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
 import { useEffect, useState } from "react"
-import { config } from "../config.js"
-import type { AvatarMode } from "../domain.js"
-import { avatarModeAtom } from "./theme/atoms.js"
+import { config } from "../services/config.js"
+import type { AvatarMode } from "../preferences/avatarMode.js"
+import { avatarModeAtom } from "../preferences/themeAtoms.js"
 
 export interface AvatarSupport {
 	readonly enabled: boolean

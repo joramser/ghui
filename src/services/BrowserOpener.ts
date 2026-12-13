@@ -1,5 +1,5 @@
 import { Context, Effect, Layer } from "effect"
-import type { PullRequestItem } from "../domain.js"
+import type { PullRequestItem } from "../features/pullRequests/model/domain.js"
 import { CommandRunner, type CommandError } from "./CommandRunner.js"
 
 // `open` ships on macOS; `xdg-open` is the Linux/BSD convention; `start` is the
