@@ -78,6 +78,27 @@ const luminance = (hex: string) => {
 	return 0.299 * r + 0.587 * g + 0.114 * b
 }
 
+const srgbChannel = (channel: number) => {
+	const normalized = channel / 255
+	return normalized <= 0.03928 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4
+}
+
+const relativeLuminance = (hex: string) => {
+	const { r, g, b } = hexToRgb(hex)
+	return 0.2126 * srgbChannel(r) + 0.7152 * srgbChannel(g) + 0.0722 * srgbChannel(b)
+}
+
+const contrastRatio = (left: string, right: string) => {
+	const l1 = relativeLuminance(left)
+	const l2 = relativeLuminance(right)
+	return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+}
+
+const chroma = (hex: string) => {
+	const { r, g, b } = hexToRgb(hex)
+	return Math.max(r, g, b) - Math.min(r, g, b)
+}
+
 const rgbToHex = ({ r, g, b }: { readonly r: number; readonly g: number; readonly b: number }) =>
 	`#${[r, g, b]
 		.map((component) =>
@@ -99,55 +120,59 @@ export const mixHex = (base: string, overlay: string, amount: number) => {
 
 export const rowHoverBackground = () => mixHex(colors.modalBackground, colors.selectedBg, 0.38)
 
-const grayscaleRamp = (background: string) => {
-	const bg = hexToRgb(background)
-	const bgLum = luminance(background)
-	const isDark = bgLum < 128
-	const grays: Record<number, string> = {}
-
-	for (let i = 1; i <= 12; i++) {
-		const factor = i / 12
-		let r: number
-		let g: number
-		let b: number
-
-		if (isDark) {
-			if (bgLum < 10) {
-				const value = Math.floor(factor * 0.4 * 255)
-				r = value
-				g = value
-				b = value
-			} else {
-				const nextLum = bgLum + (255 - bgLum) * factor * 0.4
-				const ratio = nextLum / bgLum
-				r = Math.min(bg.r * ratio, 255)
-				g = Math.min(bg.g * ratio, 255)
-				b = Math.min(bg.b * ratio, 255)
-			}
-		} else if (bgLum > 245) {
-			const value = Math.floor(255 - factor * 0.4 * 255)
-			r = value
-			g = value
-			b = value
-		} else {
-			const nextLum = bgLum * (1 - factor * 0.4)
-			const ratio = nextLum / bgLum
-			r = Math.max(bg.r * ratio, 0)
-			g = Math.max(bg.g * ratio, 0)
-			b = Math.max(bg.b * ratio, 0)
-		}
-
-		grays[i] = rgbToHex({ r, g, b })
+const pickReadableAnsi = (background: string, normalCandidate: string | null | undefined, brightCandidate: string | null | undefined, fallback: string, minContrast = 4.2) => {
+	const normal = readableHex(normalCandidate, fallback)
+	const bright = readableHex(brightCandidate, normal)
+	const normalContrast = contrastRatio(background, normal)
+	const brightContrast = contrastRatio(background, bright)
+	// Prefer the higher-contrast ANSI slot unless the bright slot is a desaturated
+	// neutral (e.g., Solarized Dark maps bright ANSI slots to gray base tones).
+	const brightPreservesHue = chroma(bright) >= 24 || chroma(bright) >= chroma(normal) * 0.5
+	const preferBright = (brightContrast > normalContrast + 0.35 && brightPreservesHue) || (normalContrast < 3 && brightContrast > normalContrast)
+	const chosen = preferBright ? bright : normal
+	if (contrastRatio(background, chosen) >= minContrast) return chosen
+	const liftTarget = contrastText(background)
+	for (const amount of [0.15, 0.3, 0.45]) {
+		const lifted = mixHex(chosen, liftTarget, amount)
+		if (contrastRatio(background, lifted) >= minContrast) return lifted
 	}
-
-	return grays
+	return mixHex(chosen, liftTarget, 0.45)
 }
 
-const mutedTextColor = (background: string) => {
+const deriveMutedTextColor = (background: string, foreground: string, brightBlackCandidate: string | null | undefined) => {
+	const textContrast = contrastRatio(background, foreground)
 	const bgLum = luminance(background)
+	const fgLum = luminance(foreground)
+	const lumSpan = fgLum - bgLum
+
+	if (isHexColor(brightBlackCandidate)) {
+		const bbContrast = contrastRatio(background, brightBlackCandidate)
+		const bbPos = Math.abs(lumSpan) > 1 ? (luminance(brightBlackCandidate) - bgLum) / lumSpan : 0.5
+		if (bbContrast >= 3.3 && bbPos >= 0.38 && bbPos <= 0.64 && bbContrast <= textContrast * 0.68) {
+			return brightBlackCandidate
+		}
+	}
+
 	const isDark = bgLum < 128
-	const value = isDark ? (bgLum < 10 ? 180 : Math.min(Math.floor(160 + bgLum * 0.3), 200)) : bgLum > 245 ? 75 : Math.max(Math.floor(100 - (255 - bgLum) * 0.2), 60)
-	return rgbToHex({ r: value, g: value, b: value })
+	const minContrast = Math.min(3.8, textContrast * 0.55)
+	const maxContrast = Math.max(minContrast, Math.min(4.8, textContrast * 0.62))
+	let amount = isDark ? 0.52 : 0.62
+	let candidate = mixHex(background, foreground, amount)
+
+	for (let step = 0; step < 8; step++) {
+		const cr = contrastRatio(background, candidate)
+		if (cr < minContrast && amount < 0.72) {
+			amount = Math.min(0.72, amount + 0.04)
+			candidate = mixHex(background, foreground, amount)
+		} else if (cr > maxContrast && amount > 0.38) {
+			amount = Math.max(0.38, amount - 0.04)
+			candidate = mixHex(background, foreground, amount)
+		} else {
+			break
+		}
+	}
+
+	return candidate
 }
 
 const contrastText = (background: string) => (luminance(background) > 128 ? "#000000" : "#ffffff")
@@ -163,62 +188,59 @@ const makeSystemColors = (terminal?: TerminalThemeColors): ColorPalette => {
 	const palette = terminal?.palette ?? []
 	const terminalBackground = readableHex(terminal?.defaultBackground, readableHex(palette[0], "#000000"))
 	const text = readableHex(terminal?.defaultForeground, readableHex(palette[7], "#ffffff"))
-	const grays = grayscaleRamp(terminalBackground)
 	const isDark = luminance(terminalBackground) < 128
-	const red = readableHex(palette[1], "#cc0000")
-	const green = readableHex(palette[2], "#4e9a06")
-	const yellow = readableHex(palette[3], "#c4a000")
-	const blue = readableHex(palette[4], "#3465a4")
-	const magenta = readableHex(palette[5], "#75507b")
-	const brightBlack = readableHex(palette[8], mutedTextColor(terminalBackground))
-	const brightGreen = readableHex(palette[10], green)
-	const brightBlue = readableHex(palette[12], blue)
-	const brightMagenta = readableHex(palette[13], magenta)
-	const primary = brightBlue
-	const selectedBg = mixHex(terminalBackground, primary, isDark ? 0.32 : 0.22)
-	const panel = grays[2] ?? mixHex(terminalBackground, text, isDark ? 0.07 : 0.08)
-	const element = grays[3] ?? mixHex(terminalBackground, text, isDark ? 0.1 : 0.1)
-	const border = grays[7] ?? mixHex(terminalBackground, text, isDark ? 0.24 : 0.24)
-	const borderSubtle = grays[6] ?? border
+	const muted = deriveMutedTextColor(terminalBackground, text, palette[8])
+	const red = pickReadableAnsi(terminalBackground, palette[1], palette[9], "#f7768e")
+	const green = pickReadableAnsi(terminalBackground, palette[2], palette[10], "#9ece6a")
+	const yellow = pickReadableAnsi(terminalBackground, palette[3], palette[11], "#e0af68")
+	const blue = pickReadableAnsi(terminalBackground, palette[4], palette[12], "#7aa2f7")
+	const magenta = pickReadableAnsi(terminalBackground, palette[5], palette[13], "#bb9af7")
+	const cyan = pickReadableAnsi(terminalBackground, palette[6], palette[14], "#7dcfff")
+	const accent = blue
+	const selectionTint = mixHex(text, accent, 0.45)
+	const selectedBg = mixHex(terminalBackground, selectionTint, isDark ? 0.2 : 0.16)
+	const panel = mixHex(terminalBackground, text, isDark ? 0.08 : 0.06)
+	const border = mixHex(terminalBackground, text, isDark ? 0.26 : 0.24)
+	const lineNumberBg = isDark ? mixHex(terminalBackground, "#000000", 0.22) : mixHex(terminalBackground, text, 0.05)
 	const diffAlpha = isDark ? 0.22 : 0.14
 
 	return {
 		background: "transparent",
 		modalBackground: panel,
 		text,
-		muted: mutedTextColor(terminalBackground),
+		muted,
 		separator: border,
-		accent: primary,
-		link: brightBlue,
-		inlineCode: brightGreen,
+		accent,
+		link: cyan,
+		inlineCode: magenta,
 		error: red,
 		selectedBg,
 		selectedText: contrastText(selectedBg),
-		count: primary,
+		count: yellow,
 		status: {
-			draft: mutedTextColor(terminalBackground),
+			draft: muted,
 			approved: green,
 			changes: red,
-			review: primary,
-			none: brightBlack,
+			review: cyan,
+			none: muted,
 			passing: green,
 			pending: yellow,
 			failing: red,
 		},
 		repos: {
-			opencode: primary,
+			opencode: accent,
 			"effect-smol": green,
-			"opencode-console": brightMagenta,
+			"opencode-console": magenta,
 			opencontrol: yellow,
-			default: blue,
+			default: cyan,
 		},
 		diff: {
 			addedBg: mixHex(terminalBackground, green, diffAlpha),
 			removedBg: mixHex(terminalBackground, red, diffAlpha),
-			contextBg: panel,
-			lineNumberBg: borderSubtle,
-			addedLineNumberBg: mixHex(element, green, diffAlpha),
-			removedLineNumberBg: mixHex(element, red, diffAlpha),
+			contextBg: terminalBackground,
+			lineNumberBg,
+			addedLineNumberBg: mixHex(lineNumberBg, green, diffAlpha),
+			removedLineNumberBg: mixHex(lineNumberBg, red, diffAlpha),
 		},
 	}
 }
