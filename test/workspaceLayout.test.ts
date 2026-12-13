@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test"
+import type { PullRequestItem } from "../src/domain.js"
+import { computeWorkspaceDerivations } from "../src/workspace/derivations.js"
 import { computeLayout, diffFilePanelWidthFor, isTerminalTooSmall } from "../src/workspace/layout.js"
 
 const noPanel = { showDiffFilePanel: false, diffFilePanelWidth: 0 } as const
@@ -83,5 +85,83 @@ describe("diffFilePanelWidthFor", () => {
 	it("clamps above the upper bound", () => {
 		expect(diffFilePanelWidthFor(300)).toBe(60)
 		expect(diffFilePanelWidthFor(500)).toBe(60)
+	})
+})
+
+describe("computeWorkspaceDerivations detailFullView", () => {
+	it("excludes checks from the fixed header and counts them in scrollable detail content", () => {
+		const layout = computeLayout({ terminalWidth: 120, terminalHeight: 24, showWorkspaceTabs: true, ...noPanel })
+		const prWithManyChecks: PullRequestItem = {
+			repository: "owner/repo",
+			author: "kitlangton",
+			headRefOid: "abc123",
+			headRefName: "feature/checks",
+			baseRefName: "main",
+			defaultBranchName: "main",
+			number: 1,
+			title: "PR with many checks",
+			body: "Short description",
+			labels: [],
+			additions: 1,
+			deletions: 1,
+			changedFiles: 1,
+			state: "open",
+			reviewStatus: "none",
+			checkStatus: "passing",
+			checkSummary: "40/40",
+			checks: Array.from({ length: 40 }, (_, index) => ({
+				name: `check-${index}`,
+				status: "completed",
+				conclusion: "success",
+			})),
+			autoMergeEnabled: false,
+			detailLoaded: true,
+			createdAt: new Date("2026-01-01T00:00:00Z"),
+			updatedAt: new Date("2026-01-01T00:00:00Z"),
+			closedAt: null,
+			url: "https://github.com/owner/repo/pull/1",
+		}
+		const prWithoutChecks: PullRequestItem = { ...prWithManyChecks, checkStatus: "none", checkSummary: null, checks: [] }
+
+		const baseInput = {
+			contentWidth: layout.contentWidth,
+			isWideLayout: layout.isWideLayout,
+			rightPaneWidth: layout.rightPaneWidth,
+			rightContentWidth: layout.rightContentWidth,
+			fullscreenContentWidth: layout.fullscreenContentWidth,
+			wideBodyHeight: layout.wideBodyHeight,
+			dividerJunctionAt: layout.dividerJunctionAt,
+			showWorkspaceTabs: true,
+			detailFullView: true,
+			diffFullView: false,
+			runsFullView: false,
+			commentsViewActive: false,
+			workspaceTabCounts: { authored: 1, assigned: 0 },
+			workspaceTabSurfaces: ["authored"] as const,
+			selectedComments: [],
+			selectedCommentsStatus: "idle" as const,
+			isSelectedPullRequestDetailLoading: false,
+			pullRequestStatus: "ready" as const,
+			pullRequestError: null,
+			showInlinePullRequestAuthor: true,
+			pullRequestListRows: [],
+			visibleGroups: [],
+			pullRequestLoadMoreSlotAvailable: false,
+			isLoadingMorePullRequests: false,
+			loadedPullRequestCount: 1,
+			loadingIndicator: "⠋",
+			visibleFilterText: "",
+			selectPullRequestByUrl: () => {},
+			loadMoreSelected: false,
+			onSelectLoadMore: () => {},
+			diffFilePanelDividerColumn: null,
+		}
+
+		const withMany = computeWorkspaceDerivations({ ...baseInput, selectedPullRequest: prWithManyChecks })
+		const withNone = computeWorkspaceDerivations({ ...baseInput, selectedPullRequest: prWithoutChecks })
+
+		expect(withMany.fullscreenDetailHeaderHeight).toBe(withNone.fullscreenDetailHeaderHeight)
+		expect(withNone.fullscreenDetailBodyScrollable).toBe(false)
+		expect(withMany.fullscreenDetailBodyScrollable).toBe(true)
 	})
 })

@@ -427,9 +427,72 @@ describe("PR list scrolling", () => {
 		expect(loaded).toBe(true)
 		const frame = captureCharFrame()
 		expect(frame.indexOf("comments")).toBeLessThan(frame.indexOf("provider-supported"))
+		expect(frame.indexOf("provider-supported")).toBeLessThan(frame.indexOf("Checks"))
 		expect(frame).not.toContain("Top-level discussion")
 
 		renderer.destroy()
+	})
+
+	test("expanded detail keeps description above checks even with many checks, and scrolls to checks at the bottom", async () => {
+		const { Effect, Layer } = await import("effect")
+		const { githubRuntime } = await import("../src/services/runtime.js")
+		const { GitHubService } = await import("../src/services/GitHubService.js")
+		const { MockGitHubService } = await import("../src/services/MockGitHubService.js")
+		const { CacheService } = await import("../src/services/CacheService.js")
+		const manyChecks = Array.from({ length: 40 }, (_, index) => ({
+			name: `ci-job-${String(index).padStart(2, "0")}`,
+			status: "completed" as const,
+			conclusion: index === 39 ? ("failure" as const) : ("success" as const),
+		}))
+		const manyChecksLayer = Layer.effect(
+			GitHubService,
+			Effect.gen(function* () {
+				const github = yield* GitHubService
+				return GitHubService.of({
+					...github,
+					listPullRequestPage: (input) =>
+						github.listPullRequestPage(input).pipe(
+							Effect.map((page) => ({
+								...page,
+								items: page.items.map((item, idx) => (idx === 0 ? { ...item, checks: manyChecks } : item)),
+							})),
+						),
+					getPullRequestDetails: (repo, number) =>
+						github.getPullRequestDetails(repo, number).pipe(Effect.map((item) => (number === 1000 ? { ...item, checks: manyChecks } : item))),
+				})
+			}),
+		).pipe(Layer.provide(MockGitHubService.layer({ prCount: 80, repoCount: 4, username: "kitlangton" })))
+		const initialValues = [[githubRuntime.layer, Layer.merge(manyChecksLayer, CacheService.disabledLayer)]] as const
+		if (!cached) cached = await loadApp()
+		const { createTestRenderer, createRoot, RegistryProvider, App } = cached
+		const setup = await createTestRenderer({ width: 120, height: 24 })
+		const root = createRoot(setup.renderer)
+		act(() => {
+			root.render(
+				<RegistryProvider initialValues={initialValues}>
+					<App />
+				</RegistryProvider>,
+			)
+		})
+		const ready = await settle(setup.renderOnce, () => setup.captureCharFrame().includes("#1000"))
+		expect(ready, setup.captureCharFrame()).toBe(true)
+
+		try {
+			await press(setup.mockInput, setup.renderOnce, { kind: "enter" })
+			expect(await settle(setup.renderOnce, () => setup.captureCharFrame().includes("provider-supported")), setup.captureCharFrame()).toBe(true)
+			const topFrame = setup.captureCharFrame()
+			expect(topFrame).toContain("provider-supported")
+			expect(topFrame).toContain("Checks")
+			expect(topFrame.indexOf("provider-supported")).toBeLessThan(topFrame.indexOf("Checks"))
+			expect(topFrame).not.toContain("ci-job-39")
+
+			await press(setup.mockInput, setup.renderOnce, { kind: "key", name: "G", shift: true }, 4)
+			expect(await settle(setup.renderOnce, () => setup.captureCharFrame().includes("ci-job-39")), setup.captureCharFrame()).toBe(true)
+			const bottomFrame = setup.captureCharFrame()
+			expect(bottomFrame).toContain("ci-job-39")
+		} finally {
+			setup.renderer.destroy()
+		}
 	})
 
 	test("Comments and Checks keep the expanded PR header", async () => {

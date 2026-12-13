@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react"
 import type { LoadStatus, PullRequestComment, PullRequestItem } from "../domain.js"
 import type { DetailCommentsStatus } from "../ui/DetailsPane.js"
-import { getDetailHeaderHeight, getDetailJunctionRows, getPreviewChecks, getScrollableDetailBodyHeight } from "../ui/DetailsPane.js"
+import { getDetailChecksHeight, getDetailHeaderHeight, getDetailJunctionRows, getPreviewChecks, getScrollableDetailBodyHeight } from "../ui/DetailsPane.js"
 import { type PullRequestGroups, type PullRequestListRow, pullRequestListVisualLineCount } from "../ui/PullRequestList.js"
 import type { PullRequestList } from "../ui/PullRequestList.js"
 import { workspaceTabSeparatorColumns, type WorkspaceTabCounts } from "../ui/WorkspaceTabs.js"
@@ -106,9 +106,11 @@ export const computeWorkspaceDerivations = (input: WorkspaceDerivationsInput): W
 		diffFilePanelDividerColumn,
 	} = input
 
-	const fullscreenDetailHeaderHeight = getDetailHeaderHeight(detailFullView ? selectedPullRequest : null, contentWidth, isWideLayout, selectedComments, selectedCommentsStatus)
+	const fullscreenDetailHeaderHeight = getDetailHeaderHeight(detailFullView ? selectedPullRequest : null, contentWidth, false, selectedComments, selectedCommentsStatus)
 	const fullscreenDetailBodyViewportHeight = Math.max(1, wideBodyHeight - fullscreenDetailHeaderHeight)
-	const fullscreenDetailBodyHeight = getScrollableDetailBodyHeight(detailFullView ? selectedPullRequest : null, fullscreenContentWidth)
+	const fullscreenDetailChecksHeight = detailFullView ? getDetailChecksHeight(selectedPullRequest) : 0
+	const fullscreenDetailBodyHeight =
+		getScrollableDetailBodyHeight(detailFullView ? selectedPullRequest : null, fullscreenContentWidth) + (fullscreenDetailChecksHeight > 0 ? 1 + fullscreenDetailChecksHeight : 0)
 	const fullscreenDetailBodyScrollable = fullscreenDetailBodyHeight > fullscreenDetailBodyViewportHeight
 	const wideDetailHeaderHeight = getDetailHeaderHeight(selectedPullRequest, rightPaneWidth)
 	const widePreviewChecks = getPreviewChecks(selectedPullRequest, wideBodyHeight - wideDetailHeaderHeight)
