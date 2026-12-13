@@ -41,6 +41,10 @@ export type Mergeable = "mergeable" | "conflicting" | "unknown"
 export const DiffCommentSide = Schema.Literals(["LEFT", "RIGHT"])
 export type DiffCommentSide = Schema.Schema.Type<typeof DiffCommentSide>
 
+export const avatarModes = ["auto", "off", "blocks"] as const
+export const AvatarMode = Schema.Literals(avatarModes)
+export type AvatarMode = (typeof avatarModes)[number]
+
 export const pullRequestMergeMethods = ["squash", "merge", "rebase"] as const
 export type PullRequestMergeMethod = (typeof pullRequestMergeMethods)[number]
 
@@ -105,6 +109,7 @@ export interface PullRequestReviewComment {
 	readonly line: number
 	readonly side: DiffCommentSide
 	readonly author: string
+	readonly authorAvatarUrl?: string
 	readonly body: string
 	readonly createdAt: Date | null
 	readonly url: string | null
@@ -116,6 +121,7 @@ export type PullRequestComment =
 			readonly _tag: "comment"
 			readonly id: string
 			readonly author: string
+			readonly authorAvatarUrl?: string
 			readonly body: string
 			readonly createdAt: Date | null
 			readonly url: string | null
@@ -124,6 +130,7 @@ export type PullRequestComment =
 			readonly _tag: "review-body"
 			readonly id: string
 			readonly author: string
+			readonly authorAvatarUrl?: string
 			readonly body: string
 			readonly createdAt: Date | null
 			readonly url: string | null
@@ -143,6 +150,7 @@ export interface PullRequestItem {
 	}
 	readonly repository: string
 	readonly author: string
+	readonly authorAvatarUrl?: string
 	readonly headRefOid: string
 	readonly headRefName: string
 	readonly baseRefName: string

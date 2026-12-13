@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useRef } from "react"
 import { TextAttributes, type ScrollBoxRenderable } from "@opentui/core"
 import type { PullRequestComment } from "../domain.js"
+import { AvatarImage, useAvatarSupport } from "./avatars.js"
 import { colors } from "./colors.js"
 import {
 	commentBodyRows,
 	commentCountText,
-	commentMetaSegments,
+	commentMetaParts,
+	CommentSegments,
 	CommentSegmentsLine,
 	QUOTE_HEADER_RE,
 	stripQuoteHeader,
 	type CommentDisplayLine,
+	type CommentMetaParts,
 	type CommentSegment,
 } from "./comments.js"
 import { truncateConversationPath } from "./DetailsPane.js"
@@ -33,6 +36,7 @@ interface CommentBlock {
 	readonly key: string
 	readonly comment: PullRequestComment | null
 	readonly meta: CommentDisplayLine
+	readonly metaParts?: CommentMetaParts
 	readonly body: readonly CommentDisplayLine[]
 	readonly height: number
 	readonly indent: number
@@ -145,15 +149,16 @@ const buildBlocks = (ordered: readonly OrderedComment[], width: number): readonl
 		// Don't repeat the file path for replies — the thread root carries it.
 		const groups = indent > 0 ? [] : reviewContextGroups(comment, usableWidth)
 		const marker = indent > 0 ? { text: "↳", fg: colors.muted } : undefined
+		const metaParts = commentMetaParts({ item: comment, groups, marker, markerLabel: comment._tag === "review-body" ? "Review" : null })
 		const meta: CommentDisplayLine = {
 			key: `${comment.id}:meta`,
-			segments: commentMetaSegments({ item: comment, groups, marker, markerLabel: comment._tag === "review-body" ? "Review" : null }),
+			segments: [...metaParts.prefix, ...metaParts.suffix],
 		}
 		// When nested, the parent is right above — the quote header becomes noise.
 		const renderedBody = indent > 0 && comment._tag === "comment" ? stripQuoteHeader(comment.body) : comment.body
 		const body = commentBodyRows({ keyPrefix: comment.id, body: renderedBody, width: usableWidth })
 		// Reserve 1 spacer line between blocks for breathing room.
-		return { key: comment.id, comment, meta, body, height: 1 + body.length + 1, indent, isPlaceholder: false }
+		return { key: comment.id, comment, meta, metaParts, body, height: 1 + body.length + 1, indent, isPlaceholder: false }
 	})
 
 const placeholderBlock: CommentBlock = {
@@ -212,6 +217,7 @@ export const CommentsPane = ({
 	const offsets = useMemo(() => blockOffsets(blocks), [blocks])
 	const scrollboxRef = useRef<ScrollBoxRenderable | null>(null)
 	const safeIndex = Math.max(0, Math.min(selectedIndex, blocks.length - 1))
+	const avatarSupport = useAvatarSupport()
 
 	const renderSubjectHeader = () => {
 		const repo = shortRepoName(item.repository)
@@ -265,9 +271,31 @@ export const CommentsPane = ({
 				</TextLine>
 			)
 		}
+		const showAvatar = avatarSupport.enabled && block.comment !== null && block.metaParts !== undefined && contentWidth >= 24
+		const prefixSegments = showAvatar && block.metaParts ? withReplyIndent(block.metaParts.prefix, block.indent) : null
+		const prefixWidth = prefixSegments ? prefixSegments.reduce((total, segment) => total + segment.text.length, 0) : 0
 		return (
 			<box key={block.key} flexDirection="column">
-				<CommentSegmentsLine segments={withReplyIndent(block.meta.segments, block.indent)} selected={isSelected} />
+				{showAvatar && block.comment && block.metaParts && prefixSegments ? (
+					<box height={1} flexDirection="row">
+						<box width={prefixWidth} height={1}>
+							<text wrapMode="none">
+								<CommentSegments segments={prefixSegments} selected={isSelected} />
+							</text>
+						</box>
+						<AvatarImage login={block.comment.author} avatarUrl={block.comment.authorAvatarUrl} width={2} height={1} protocol={avatarSupport.protocol} />
+						<box width={1} height={1}>
+							<text> </text>
+						</box>
+						<box flexGrow={1} height={1}>
+							<text wrapMode="none" truncate>
+								<CommentSegments segments={block.metaParts.suffix} selected={isSelected} />
+							</text>
+						</box>
+					</box>
+				) : (
+					<CommentSegmentsLine segments={withReplyIndent(block.meta.segments, block.indent)} selected={isSelected} />
+				)}
 				{block.body.map((line) => (
 					<CommentSegmentsLine key={line.key} segments={withReplyIndent(line.segments, block.indent)} />
 				))}

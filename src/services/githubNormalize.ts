@@ -177,11 +177,28 @@ export const inboxMetadata = (item: Pick<RawPullRequestSummaryNode, "assignees" 
 	}
 }
 
+const sizedAvatarUrl = (url: string | null | undefined, size = 64): string | undefined => {
+	const trimmed = url?.trim()
+	if (!trimmed) return undefined
+	try {
+		const parsed = new URL(trimmed)
+		if (parsed.hostname === "avatars.githubusercontent.com" && !parsed.searchParams.has("s") && !parsed.searchParams.has("size")) {
+			parsed.searchParams.set("s", String(size))
+			return parsed.toString()
+		}
+		return trimmed
+	} catch {
+		return trimmed
+	}
+}
+
 export const parsePullRequestSummary = (item: RawPullRequestSummaryNode): PullRequestItem => {
 	const checkInfo = getCheckInfoFromContexts(item.statusCheckRollup?.contexts.nodes ?? [])
+	const authorAvatarUrl = sizedAvatarUrl(item.author?.avatarUrl)
 	return {
 		repository: item.repository.nameWithOwner,
 		author: item.author?.login ?? "unknown",
+		...(authorAvatarUrl ? { authorAvatarUrl } : {}),
 		inbox: inboxMetadata(item),
 		headRefOid: item.headRefOid,
 		headRefName: item.headRefName,
@@ -339,13 +356,17 @@ export const restCommentId = (comment: RawPullRequestComment): string | null => 
 	return null
 }
 
-const rawCommentFields = (comment: RawPullRequestComment, fallbackId: string) => ({
-	id: restCommentId(comment) ?? comment.node_id ?? fallbackId,
-	author: comment.user?.login ?? "unknown",
-	body: comment.body ?? "",
-	createdAt: comment.created_at ? new Date(comment.created_at) : null,
-	url: comment.html_url ?? comment.url ?? null,
-})
+const rawCommentFields = (comment: RawPullRequestComment, fallbackId: string) => {
+	const authorAvatarUrl = sizedAvatarUrl(comment.user?.avatar_url)
+	return {
+		id: restCommentId(comment) ?? comment.node_id ?? fallbackId,
+		author: comment.user?.login ?? "unknown",
+		...(authorAvatarUrl ? { authorAvatarUrl } : {}),
+		body: comment.body ?? "",
+		createdAt: comment.created_at ? new Date(comment.created_at) : null,
+		url: comment.html_url ?? comment.url ?? null,
+	}
+}
 
 export const parsePullRequestComment = (comment: RawPullRequestComment): PullRequestReviewComment | null => {
 	const line = comment.line ?? comment.original_line

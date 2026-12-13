@@ -434,3 +434,26 @@ describe("PR inbox metadata", () => {
 		expect(inboxMetadata({ reviewRequests: { nodes: [team] }, assignees: { nodes: [me] } })).toMatchObject({ direct: true, assignees: ["me"] })
 	})
 })
+
+describe("avatar URL normalization", () => {
+	test("preserves sized PR and comment avatar URLs and adds s=64 on unsized GitHub avatar URLs", () => {
+		const unsized = parsePullRequestSummary({
+			...baseSummary,
+			author: { login: "kit", avatarUrl: "https://avatars.githubusercontent.com/u/7?v=4" },
+		})
+		expect(unsized.authorAvatarUrl).toBe("https://avatars.githubusercontent.com/u/7?v=4&s=64")
+
+		const alreadySized = parsePullRequestSummary({
+			...baseSummary,
+			author: { login: "kit", avatarUrl: "https://avatars.githubusercontent.com/u/7?size=64&v=4" },
+		})
+		expect(alreadySized.authorAvatarUrl).toBe("https://avatars.githubusercontent.com/u/7?size=64&v=4")
+
+		const comment = parseIssueComment({
+			id: 12,
+			body: "hello",
+			user: { login: "alex", avatar_url: "https://avatars.githubusercontent.com/u/99?v=4" },
+		})
+		expect(comment.authorAvatarUrl).toBe("https://avatars.githubusercontent.com/u/99?v=4&s=64")
+	})
+})

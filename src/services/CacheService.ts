@@ -49,6 +49,7 @@ const CachedPullRequestItemSchema = Schema.Struct({
 	),
 	repository: Schema.String,
 	author: Schema.String,
+	authorAvatarUrl: Schema.optionalKey(Schema.NullOr(Schema.String)),
 	headRefOid: Schema.String,
 	headRefName: Schema.optionalKey(Schema.String),
 	baseRefName: Schema.optionalKey(Schema.String),
@@ -122,6 +123,7 @@ const cachedPullRequestToDomain = (cached: CachedPullRequestItem): PullRequestIt
 	return {
 		repository: cached.repository,
 		author: cached.author,
+		...(cached.authorAvatarUrl ? { authorAvatarUrl: cached.authorAvatarUrl } : {}),
 		headRefOid: cached.headRefOid,
 		headRefName: cached.headRefName ?? "",
 		baseRefName: cached.baseRefName ?? "main",
@@ -151,6 +153,7 @@ const cachedPullRequestToDomain = (cached: CachedPullRequestItem): PullRequestIt
 const encodePullRequest = (pullRequest: PullRequestItem): CachedPullRequestItem => ({
 	repository: pullRequest.repository,
 	author: pullRequest.author,
+	...(pullRequest.authorAvatarUrl ? { authorAvatarUrl: pullRequest.authorAvatarUrl } : {}),
 	headRefOid: pullRequest.headRefOid,
 	headRefName: pullRequest.headRefName,
 	baseRefName: pullRequest.baseRefName,

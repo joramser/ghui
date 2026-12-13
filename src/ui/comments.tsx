@@ -20,6 +20,7 @@ export interface CommentDisplayLine {
 export interface CommentDisplayItem {
 	readonly id: string
 	readonly author: string
+	readonly authorAvatarUrl?: string
 	readonly body: string
 	readonly createdAt: Date | null
 	readonly side?: DiffCommentSide | null
@@ -82,7 +83,12 @@ const appendMetaGroup = (segments: CommentSegment[], group: readonly CommentSegm
 	segments.push({ text: " · ", fg: colors.muted }, ...group)
 }
 
-export const commentMetaSegments = ({
+export interface CommentMetaParts {
+	readonly prefix: readonly CommentSegment[]
+	readonly suffix: readonly CommentSegment[]
+}
+
+export const commentMetaParts = ({
 	item,
 	markerLabel,
 	groups = [],
@@ -93,19 +99,24 @@ export const commentMetaSegments = ({
 	readonly groups?: readonly (readonly CommentSegment[])[] | undefined
 	// Override the leading glyph + color (e.g. "↳" in muted for a thread reply).
 	readonly marker?: { readonly text: string; readonly fg: string } | undefined
-}): readonly CommentSegment[] => {
+}): CommentMetaParts => {
 	const sideColor = commentSideColor(item.side)
 	const timestamp = commentTimestamp(item.createdAt)
 	const m = marker ?? { text: "●", fg: colors.count }
-	const segments: CommentSegment[] = [
+	const prefix: CommentSegment[] = [
 		{ text: m.text, fg: m.fg, bold: true },
 		...(markerLabel ? [{ text: ` ${markerLabel}`, fg: sideColor, bold: true }] : []),
 		{ text: " ", fg: colors.muted },
-		{ text: item.author, fg: colors.count, bold: true },
 	]
-	if (timestamp) appendMetaGroup(segments, [{ text: timestamp, fg: colors.muted }])
-	for (const group of groups) appendMetaGroup(segments, group)
-	return segments
+	const suffix: CommentSegment[] = [{ text: item.author, fg: colors.count, bold: true }]
+	if (timestamp) appendMetaGroup(suffix, [{ text: timestamp, fg: colors.muted }])
+	for (const group of groups) appendMetaGroup(suffix, group)
+	return { prefix, suffix }
+}
+
+export const commentMetaSegments = (options: Parameters<typeof commentMetaParts>[0]): readonly CommentSegment[] => {
+	const { prefix, suffix } = commentMetaParts(options)
+	return [...prefix, ...suffix]
 }
 
 // Body indent aligns content under the author name in the meta line above.

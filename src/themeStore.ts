@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
 import { Effect, Schema } from "effect"
+import { AvatarMode } from "./domain.js"
 import { isThemeId, type ThemeId } from "./ui/colors.js"
 import { normalizeThemeConfig, type ThemeConfig } from "./themeConfig.js"
 import { DiffWhitespaceMode } from "./ui/diff.js"
@@ -14,6 +15,7 @@ interface StoredConfig {
 	readonly diffWhitespaceMode?: unknown
 	readonly systemThemeAutoReload?: unknown
 	readonly showScrollbars?: unknown
+	readonly avatarMode?: unknown
 	readonly editorCommand?: unknown
 	readonly repoPaths?: unknown
 }
@@ -48,6 +50,7 @@ export interface StoredStartupConfig {
 	readonly showScrollbars: boolean
 	readonly diffWhitespaceMode: DiffWhitespaceMode
 	readonly systemThemeAutoReload: boolean
+	readonly avatarMode: AvatarMode
 }
 
 export const loadStoredStartupConfig: Effect.Effect<StoredStartupConfig> = Effect.catchCause(
@@ -58,6 +61,7 @@ export const loadStoredStartupConfig: Effect.Effect<StoredStartupConfig> = Effec
 			showScrollbars: typeof config.showScrollbars === "boolean" ? config.showScrollbars : false,
 			diffWhitespaceMode: Schema.is(DiffWhitespaceMode)(config.diffWhitespaceMode) ? config.diffWhitespaceMode : "ignore",
 			systemThemeAutoReload: typeof config.systemThemeAutoReload === "boolean" ? config.systemThemeAutoReload : false,
+			avatarMode: Schema.is(AvatarMode)(config.avatarMode) ? config.avatarMode : "auto",
 		}
 	}),
 	() =>
@@ -66,6 +70,7 @@ export const loadStoredStartupConfig: Effect.Effect<StoredStartupConfig> = Effec
 			showScrollbars: false,
 			diffWhitespaceMode: "ignore",
 			systemThemeAutoReload: false,
+			avatarMode: "auto",
 		} satisfies StoredStartupConfig),
 )
 
@@ -156,4 +161,12 @@ export const saveStoredDiffWhitespaceMode = (diffWhitespaceMode: DiffWhitespaceM
 		if (config.diffWhitespaceMode === diffWhitespaceMode) return
 
 		await writeStoredConfig({ ...config, diffWhitespaceMode })
+	})
+
+export const saveStoredAvatarMode = (avatarMode: AvatarMode) =>
+	Effect.tryPromise(async () => {
+		const config = await readStoredConfig()
+		if (config.avatarMode === avatarMode) return
+
+		await writeStoredConfig({ ...config, avatarMode })
 	})

@@ -3,6 +3,7 @@ import { useRenderer } from "@opentui/react"
 import { Fragment, useEffect, useMemo, useState } from "react"
 import { formatRelativeDate } from "../date.js"
 import type { CheckItem, PullRequestComment, PullRequestItem, PullRequestLabel } from "../domain.js"
+import { AvatarImage, useAvatarSupport } from "./avatars.js"
 import { colors, type ThemeId } from "./colors.js"
 import { commentCountText, CommentSegmentsLine, type CommentSegment } from "./comments.js"
 import { diffStatText } from "./diff.js"
@@ -583,10 +584,26 @@ export const DetailHeader = ({
 	const commentsText = count ? commentCountText(count) : null
 	const statusTokens = pullRequestStatusTokens(pullRequest)
 	const opened = formatRelativeDate(pullRequest.createdAt)
+	const avatarSupport = useAvatarSupport()
+	const showAvatar = avatarSupport.enabled && contentWidth >= 24
+	const metaWidth = showAvatar ? contentWidth - 5 : contentWidth
 	const target = pullRequest.baseRefName && pullRequest.baseRefName !== pullRequest.defaultBranchName ? ` → ${pullRequest.baseRefName}` : ""
-	const branchBudget = Math.max(0, contentWidth - statsText.length - target.length - 2)
+	const branchBudget = Math.max(0, metaWidth - statsText.length - target.length - 2)
 	const branch = pullRequest.headRefName && branchBudget >= 4 ? `${trimCell(pullRequest.headRefName, branchBudget)}${target}` : ""
-	const diffGap = Math.max(2, contentWidth - branch.length - statsText.length)
+	const diffGap = Math.max(2, metaWidth - branch.length - statsText.length)
+
+	const metaRow = (
+		<TextLine>
+			<SubjectMetaLine number={pullRequest.number} author={pullRequest.author} dateText={opened} statusTokens={statusTokens} commentsText={commentsText} contentWidth={metaWidth} />
+		</TextLine>
+	)
+	const branchRow = (
+		<TextLine>
+			{branch ? <span fg={colors.muted}>{branch}</span> : null}
+			<span fg={colors.muted}>{" ".repeat(diffGap)}</span>
+			<DiffStats pullRequest={pullRequest} loadingIndicator={loadingIndicator} />
+		</TextLine>
+	)
 
 	return (
 		<>
@@ -600,25 +617,21 @@ export const DetailHeader = ({
 					<PlainLine text={line} fg={colors.count} />
 				</PaddedRow>
 			))}
-			<PaddedRow>
-				<TextLine>
-					<SubjectMetaLine
-						number={pullRequest.number}
-						author={pullRequest.author}
-						dateText={opened}
-						statusTokens={statusTokens}
-						commentsText={commentsText}
-						contentWidth={contentWidth}
-					/>
-				</TextLine>
-			</PaddedRow>
-			<PaddedRow>
-				<TextLine>
-					{branch ? <span fg={colors.muted}>{branch}</span> : null}
-					<span fg={colors.muted}>{" ".repeat(diffGap)}</span>
-					<DiffStats pullRequest={pullRequest} loadingIndicator={loadingIndicator} />
-				</TextLine>
-			</PaddedRow>
+			{showAvatar ? (
+				<box height={2} flexDirection="row" paddingLeft={1} paddingRight={1}>
+					<AvatarImage login={pullRequest.author} avatarUrl={pullRequest.authorAvatarUrl} width={4} height={2} protocol={avatarSupport.protocol} />
+					<box width={1} height={2} />
+					<box width={metaWidth} height={2} flexDirection="column">
+						{metaRow}
+						{branchRow}
+					</box>
+				</box>
+			) : (
+				<>
+					<PaddedRow>{metaRow}</PaddedRow>
+					<PaddedRow>{branchRow}</PaddedRow>
+				</>
+			)}
 			{labelRows.map((row, index) => (
 				<PaddedRow key={index}>
 					<TextLine>

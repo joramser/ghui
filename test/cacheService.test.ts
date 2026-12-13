@@ -64,7 +64,7 @@ const runCache = async <A, E>(filename: string, effect: Effect.Effect<A, E, Cach
 describe("CacheService", () => {
 	test("restores unique PRs in queue order and revives dates", async () => {
 		const filename = await tempCachePath()
-		const first = pullRequest(1)
+		const first = pullRequest(1, { authorAvatarUrl: "https://avatars.githubusercontent.com/u/1?s=64&v=4" })
 		const second = pullRequest(2, { title: "Second" })
 
 		await runCache(
@@ -87,6 +87,7 @@ describe("CacheService", () => {
 		expect(cached?.fetchedAt).toBeInstanceOf(Date)
 		expect(cached?.data[0]?.createdAt).toBeInstanceOf(Date)
 		expect(cached?.data[0]?.labels).toEqual([{ name: "bug", color: "#d73a4a" }])
+		expect(cached?.data[1]?.authorAvatarUrl).toBe("https://avatars.githubusercontent.com/u/1?s=64&v=4")
 		expect(cached?.endCursor).toBe("cursor-1")
 		expect(cached?.hasNextPage).toBe(true)
 	})

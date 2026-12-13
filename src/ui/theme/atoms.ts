@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 import * as Atom from "effect/reactivity/Atom"
+import type { AvatarMode } from "../../domain.js"
 import { detectSystemAppearance } from "../../systemAppearance.js"
 import { resolveThemeId, type ThemeConfig } from "../../themeConfig.js"
 import { loadStoredStartupConfig } from "../../themeStore.js"
@@ -21,3 +22,4 @@ export const themeConfigAtom = Atom.make<ThemeConfig>(startupConfig.themeConfig)
 export const systemAppearanceAtom = Atom.make<ThemeTone>(initialAppearance).pipe(Atom.keepAlive)
 export const themeIdAtom = Atom.make<ThemeId>(initialId).pipe(Atom.keepAlive)
 export const showScrollbarsAtom = Atom.make(startupConfig.showScrollbars).pipe(Atom.keepAlive)
+export const avatarModeAtom = Atom.make<AvatarMode>(startupConfig.avatarMode).pipe(Atom.keepAlive)

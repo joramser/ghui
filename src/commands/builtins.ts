@@ -6,7 +6,8 @@ import { BrowserOpener } from "../services/BrowserOpener.js"
 import { Clipboard } from "../services/Clipboard.js"
 import { EditorOpener } from "../services/EditorOpener.js"
 import { GitHubService } from "../services/GitHubService.js"
-import { saveStoredDiffWhitespaceMode } from "../themeStore.js"
+import { saveStoredAvatarMode, saveStoredDiffWhitespaceMode } from "../themeStore.js"
+import { avatarModeAtom } from "../ui/theme/atoms.js"
 import { selectedCommentKeyAtom } from "../ui/comments/atoms.js"
 import { detailScrollOffsetAtom } from "../ui/detail/atoms.js"
 import { diffCommentRangeStartIndexAtom, diffRenderViewAtom, diffWhitespaceModeAtom, diffWrapModeAtom } from "../ui/diff/atoms.js"
@@ -462,6 +463,20 @@ export const globalCommands: readonly CommandDefinition[] = [
 		subtitle: "Preview and persist a terminal color theme",
 		keywords: ["colors", "appearance"],
 		run: Effect.sync(() => invokeHandoff("openThemeModal")),
+	}),
+	defineCommand({
+		id: "ui.toggle-avatars",
+		title: Atom.make((get) => (get(avatarModeAtom) === "off" ? "Enable terminal avatars" : "Disable terminal avatars")),
+		scope: "Global",
+		subtitle: Atom.make((get) => (get(avatarModeAtom) === "off" ? "Show inline author avatars when supported" : "Hide inline author avatars")),
+		keywords: ["avatar", "avatars", "image", "images", "kitty", "sixel"],
+		run: Effect.gen(function* () {
+			const current = yield* Atom.get(avatarModeAtom)
+			const next = current === "off" ? "auto" : "off"
+			yield* Atom.set(avatarModeAtom, next)
+			yield* saveStoredAvatarMode(next).pipe(Effect.catch(flashErrorEffect))
+			yield* Atom.set(noticeAtom, next === "off" ? "Avatars disabled" : "Avatars enabled (auto)")
+		}),
 	}),
 
 	// === Comments / diff entry points (hook-bound) ===
