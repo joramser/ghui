@@ -18,6 +18,7 @@ export interface UseThemeModalInput {
 	readonly setThemeModal: (next: ThemeModalState | ((prev: ThemeModalState) => ThemeModalState)) => void
 	readonly closeActiveModal: () => void
 	readonly flashNotice: (message: string) => void
+	readonly onRefreshSystemTheme?: (() => void) | undefined
 }
 
 export interface UseThemeModalResult {
@@ -39,7 +40,7 @@ export interface UseThemeModalResult {
  * themeModal) live entirely inside this hook so the preview/confirm protocol
  * is a single seam.
  */
-export const useThemeModal = ({ themeModal, setThemeModal, closeActiveModal, flashNotice }: UseThemeModalInput): UseThemeModalResult => {
+export const useThemeModal = ({ themeModal, setThemeModal, closeActiveModal, flashNotice, onRefreshSystemTheme }: UseThemeModalInput): UseThemeModalResult => {
 	const themeConfig = useAtomValue(themeConfigAtom)
 	const setThemeConfig = useAtomSet(themeConfigAtom)
 	const systemAppearance = useAtomValue(systemAppearanceAtom)
@@ -92,6 +93,7 @@ export const useThemeModal = ({ themeModal, setThemeModal, closeActiveModal, fla
 	}, [enabled])
 
 	const openThemeModal = () => {
+		onRefreshSystemTheme?.()
 		const systemConfig = themeConfig.mode === "system" ? themeConfig : systemThemeConfigForTheme(themeConfig.theme)
 		const initialTone = themeConfig.mode === "system" ? systemAppearance : themeToneForThemeId(themeId)
 		const tone: ThemeTone = filterThemeDefinitions("", initialTone).length > 0 ? initialTone : "dark"
@@ -142,6 +144,7 @@ export const useThemeModal = ({ themeModal, setThemeModal, closeActiveModal, fla
 		themeModalRef.current = next
 		setThemeModal(next)
 		previewActiveTheme(id)
+		if (id === "system") onRefreshSystemTheme?.()
 	}
 
 	const moveThemeSelection = (delta: number) => {

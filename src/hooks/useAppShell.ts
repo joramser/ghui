@@ -59,9 +59,10 @@ import { workspaceTabs, pullRequestTab, type WorkspaceTab } from "../workspaceSu
 
 export interface UseAppShellInput {
 	readonly systemThemeGeneration: number
+	readonly onRefreshSystemTheme?: (() => void) | undefined
 }
 
-export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
+export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: UseAppShellInput) => {
 	const renderer = useRenderer()
 	const { width, height } = useTerminalDimensions()
 	const registry = useContext(RegistryContext)
@@ -181,7 +182,7 @@ export const useAppShell = ({ systemThemeGeneration }: UseAppShellInput) => {
 		renderer.setBackgroundColor(colors.background)
 	}, [renderer, themeId, systemThemeGeneration])
 
-	const themeModalActions = useThemeModal({ themeModal, setThemeModal, closeActiveModal, flashNotice })
+	const themeModalActions = useThemeModal({ themeModal, setThemeModal, closeActiveModal, flashNotice, onRefreshSystemTheme })
 
 	useEffect(
 		() => () => {

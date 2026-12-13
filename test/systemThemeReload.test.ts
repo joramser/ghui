@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { TerminalColors } from "@opentui/core"
-import { createSystemThemeReloader, hasCompletePalette, paletteSignature, type SystemThemeReloadEvent } from "../src/systemThemeReload.js"
+import { createSystemThemeReloader, hasCompletePalette, hasUsablePalette, paletteSignature, type SystemThemeReloadEvent } from "../src/systemThemeReload.js"
 
 const NULL_PALETTE: TerminalColors = {
 	palette: Array.from({ length: 16 }, () => null),
@@ -337,5 +337,71 @@ describe("createSystemThemeReloader", () => {
 
 		expect(h.applied).toEqual([])
 		expect(h.reads.value).toBe(0)
+	})
+
+	test("loadInitial applies and notifies even when auto-reload is disabled", async () => {
+		const h = setupHarness({ initialReads: [A], enabled: false })
+
+		await h.reloader.loadInitial()
+
+		expect(h.applied).toEqual([A])
+		expect(h.notifyCount.value).toBe(1)
+		expect(h.reads.value).toBe(1)
+	})
+
+	test("loadInitial retries incomplete startup reads until complete", async () => {
+		const h = setupHarness({ initialReads: [PARTIAL, B], enabled: false })
+
+		const promise = h.reloader.loadInitial()
+		await h.clock.flush()
+		await h.clock.advance(200)
+		await h.clock.flush()
+		await promise
+
+		expect(h.applied).toEqual([B])
+		expect(h.notifyCount.value).toBe(1)
+		expect(h.reads.value).toBe(2)
+	})
+
+	test("loadInitial falls back to usable partial palette when terminal never sends all 16 slots", async () => {
+		const h = setupHarness({ defaultRead: PARTIAL, enabled: false, config: { maxAttempts: 2 } })
+
+		expect(hasUsablePalette(PARTIAL)).toBe(true)
+		const promise = h.reloader.loadInitial()
+		await h.clock.flush()
+		await h.clock.advance(200)
+		await h.clock.flush()
+		await promise
+
+		expect(h.applied).toEqual([PARTIAL])
+		expect(h.notifyCount.value).toBe(1)
+	})
+
+	test("requestRefresh updates changed palette when auto-reload is disabled and skips unchanged", async () => {
+		const h = setupHarness({ initialReads: [A, A, B], defaultRead: B, enabled: false })
+
+		await h.reloader.loadInitial()
+		h.reloader.requestRefresh({ maxAttempts: 1 })
+		await h.clock.advance(200)
+		await h.clock.flush()
+		expect(h.applied).toEqual([A])
+
+		h.reloader.requestRefresh({ maxAttempts: 1 })
+		await h.clock.advance(200)
+		await h.clock.flush()
+		expect(h.applied).toEqual([A, B])
+		expect(h.notifyCount.value).toBe(2)
+	})
+
+	test("applyExternalPalette applies changed complete palettes and deduplicates repeats", async () => {
+		const h = setupHarness({ initialReads: [A], enabled: false })
+		await h.reloader.loadInitial()
+
+		expect(h.reloader.applyExternalPalette(A)).toBe(false)
+		expect(h.reloader.applyExternalPalette(PARTIAL)).toBe(false)
+		expect(h.reloader.applyExternalPalette(B)).toBe(true)
+		expect(h.reloader.applyExternalPalette(B)).toBe(false)
+		expect(h.applied).toEqual([A, B])
+		expect(h.notifyCount.value).toBe(2)
 	})
 })

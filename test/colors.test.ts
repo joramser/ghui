@@ -4,6 +4,7 @@ import { filterThemeDefinitions, isThemeId, pairedThemeId, themeDefinitions, the
 describe("themeDefinitions", () => {
 	test("ships the curated 10 dark-mode themes", () => {
 		expect(themeDefinitions.map((theme) => theme.id)).toEqual([
+			"system",
 			"tokyo-night",
 			"catppuccin",
 			"rose-pine",
@@ -13,7 +14,6 @@ describe("themeDefinitions", () => {
 			"kanagawa",
 			"one-dark",
 			"everforest",
-			"system",
 		])
 		expect(themeDefinitions.every((theme) => theme.tone === "dark")).toBe(true)
 	})

@@ -1,4 +1,4 @@
-export type ThemeId = "tokyo-night" | "catppuccin" | "rose-pine" | "gruvbox" | "nord" | "dracula" | "kanagawa" | "one-dark" | "everforest" | "system"
+export type ThemeId = "system" | "tokyo-night" | "catppuccin" | "rose-pine" | "gruvbox" | "nord" | "dracula" | "kanagawa" | "one-dark" | "everforest"
 
 export type ThemeTone = "dark" | "light"
 
@@ -589,6 +589,7 @@ const everforestColors: ColorPalette = {
 // Material Palenight - Purple-tinted material theme variant
 // Cursor theme - Deep charcoal base with Anysphere's signature bright blue accents
 export const themeDefinitions: readonly ThemeDefinition[] = [
+	{ id: "system", name: "System", description: "Use the terminal foreground, background, and ANSI palette", tone: "dark", colors: systemColors },
 	{ id: "tokyo-night", name: "Tokyo Night", description: "Cool indigo surfaces with neon editor accents", tone: "dark", colors: tokyoNightColors },
 	{ id: "catppuccin", name: "Catppuccin", description: "Mocha lavender, peach, and soft pastel contrast", tone: "dark", colors: catppuccinColors },
 	{ id: "rose-pine", name: "Rose Pine", description: "Muted rose, pine, and gold on dusky violet", tone: "dark", colors: rosePineColors },
@@ -598,7 +599,6 @@ export const themeDefinitions: readonly ThemeDefinition[] = [
 	{ id: "kanagawa", name: "Kanagawa", description: "Ink-wash indigo, wave blues, and autumn accents", tone: "dark", colors: kanagawaColors },
 	{ id: "one-dark", name: "One Dark", description: "Atom-style charcoal with clean blue and green accents", tone: "dark", colors: oneDarkColors },
 	{ id: "everforest", name: "Everforest", description: "Soft green-gray forest tones with warm highlights", tone: "dark", colors: everforestColors },
-	{ id: "system", name: "System", description: "Use the terminal foreground, background, and ANSI palette", tone: "dark", colors: systemColors },
 ] as const
 
 const pairedThemeIds: Partial<Record<ThemeId, ThemeId>> = {}
@@ -606,6 +606,8 @@ const pairedThemeIds: Partial<Record<ThemeId, ThemeId>> = {}
 let activeTheme = themeDefinitions.find((theme) => theme.id === "tokyo-night") ?? themeDefinitions[0]!
 
 export const colors: ColorPalette = { ...tokyoNightColors }
+
+export const getActiveThemeId = (): ThemeId => activeTheme.id
 
 export const getThemeDefinition = (id: ThemeId) => themeDefinitions.find((theme) => theme.id === id) ?? themeDefinitions[0]!
 

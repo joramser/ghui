@@ -10,6 +10,7 @@ import { useAppShell } from "./hooks/useAppShell.js"
 
 interface AppProps {
 	readonly systemThemeGeneration?: number
+	readonly onRefreshSystemTheme?: (() => void) | undefined
 }
 
 /**
@@ -18,8 +19,8 @@ interface AppProps {
  * `useAppShell`; this component is purely the JSX layout that
  * consumes the shell bundle.
  */
-export const App = ({ systemThemeGeneration = 0 }: AppProps) => {
-	const shell = useAppShell({ systemThemeGeneration })
+export const App = ({ systemThemeGeneration = 0, onRefreshSystemTheme }: AppProps) => {
+	const shell = useAppShell({ systemThemeGeneration, onRefreshSystemTheme })
 
 	if (shell.terminalTooSmall) {
 		const lines = ["Terminal too small", `Need 60x16; current ${shell.terminalWidth}x${shell.terminalHeight}`, "Resize to continue"]

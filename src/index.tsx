@@ -9,7 +9,7 @@ import { errorMessage } from "./errors.js"
 import { createSystemThemeReloader, type SystemThemeReloadEvent } from "./systemThemeReload.js"
 import { setTuiSuspender } from "./tuiSuspension.js"
 import { loadStoredSystemThemeAutoReload } from "./themeStore.js"
-import { colors, setSystemThemeColors } from "./ui/colors.js"
+import { colors, getActiveThemeId, setSystemThemeColors } from "./ui/colors.js"
 import { LoadingLogoPane } from "./ui/LoadingLogo.js"
 import { SPINNER_INTERVAL_MS } from "./ui/spinner.js"
 
@@ -29,6 +29,8 @@ const addGhUiParsers = () =>
 
 const FOCUS_REPORTING_ENABLE = "\x1b[?1004h"
 const FOCUS_REPORTING_DISABLE = "\x1b[?1004l"
+const COLOR_SCHEME_UPDATES_ENABLE = "\x1b[?2031h"
+const COLOR_SCHEME_UPDATES_DISABLE = "\x1b[?2031l"
 const FULL_SCREEN_REPAINT = "\x1b[2J\x1b[3J\x1b[H"
 
 type AppBundle = {
@@ -90,7 +92,8 @@ const renderer = await createCliRenderer({
 	screenMode: "alternate-screen",
 	externalOutputMode: "passthrough",
 	onDestroy: () => {
-		process.stdout.write(FOCUS_REPORTING_DISABLE)
+		systemThemeReloader.dispose()
+		process.stdout.write(COLOR_SCHEME_UPDATES_DISABLE + FOCUS_REPORTING_DISABLE)
 		process.exit(0)
 	},
 })
@@ -99,12 +102,12 @@ const renderer = await createCliRenderer({
 // interactive subprocess (nvim, etc.) can own the terminal, then reacquire it.
 setTuiSuspender({
 	suspend: () => {
-		process.stdout.write(FOCUS_REPORTING_DISABLE)
+		process.stdout.write(COLOR_SCHEME_UPDATES_DISABLE + FOCUS_REPORTING_DISABLE)
 		renderer.suspend()
 	},
 	resume: () => {
 		renderer.resume()
-		process.stdout.write(FOCUS_REPORTING_ENABLE)
+		process.stdout.write(FOCUS_REPORTING_ENABLE + COLOR_SCHEME_UPDATES_ENABLE)
 		process.stdout.write(FULL_SCREEN_REPAINT)
 		renderer.requestRender()
 	},
@@ -128,7 +131,33 @@ const systemThemeReloader = createSystemThemeReloader({
 	onEvent: logReloadEvent,
 })
 
-void systemThemeReloader.primeBaseline().catch(() => {})
+void appBundlePromise
+	.then(() => {
+		if (getActiveThemeId() === "system") {
+			void systemThemeReloader.loadInitial().catch(() => {})
+		}
+	})
+	.catch(() => {})
+
+let terminalBlurred = false
+
+renderer.on("blur", () => {
+	terminalBlurred = true
+})
+
+renderer.on("focus", () => {
+	if (!terminalBlurred) return
+	terminalBlurred = false
+	if (getActiveThemeId() === "system") {
+		systemThemeReloader.requestRefresh({ maxAttempts: 1 })
+	}
+})
+
+renderer.on("palette", (terminalColors) => {
+	if (getActiveThemeId() === "system") {
+		systemThemeReloader.applyExternalPalette(terminalColors)
+	}
+})
 
 process.on("SIGUSR2", () => {
 	systemThemeReloader.requestReload()
@@ -165,7 +194,7 @@ const Bootstrap = () => {
 		const { RegistryProvider, App } = appBundle
 		return (
 			<RegistryProvider>
-				<App systemThemeGeneration={systemThemeGeneration} />
+				<App systemThemeGeneration={systemThemeGeneration} onRefreshSystemTheme={() => systemThemeReloader.requestRefresh({ maxAttempts: 1, debounceMs: 0 })} />
 			</RegistryProvider>
 		)
 	}
@@ -173,7 +202,7 @@ const Bootstrap = () => {
 	return <StartupLogo hint={bootHint} />
 }
 
-process.stdout.write(FOCUS_REPORTING_ENABLE)
+process.stdout.write(FOCUS_REPORTING_ENABLE + COLOR_SCHEME_UPDATES_ENABLE)
 if (process.env.GHUI_FORCE_FULL_REPAINT_ON_START === "1") {
 	process.stdout.write(FULL_SCREEN_REPAINT)
 	renderer.requestRender()
