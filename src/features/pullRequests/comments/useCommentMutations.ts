@@ -11,8 +11,7 @@ import {
 	replyToReviewCommentAtom,
 } from "./atoms.js"
 import { useAtomSet } from "@effect/atom-react"
-import type { CommentModalState, DeleteCommentModalState, FrozenCommentSubject } from "../../../app/modals/types.js"
-import { initialCommentModalState } from "../../../app/modals/types.js"
+import { type CommentModalState, type DeleteCommentModalState, type FrozenCommentSubject, initialCommentModalState } from "../../../app/modals/types.js"
 
 const reviewCommentAsPullRequestComment = (comment: PullRequestReviewComment): PullRequestComment => ({ _tag: "review-comment", ...comment })
 

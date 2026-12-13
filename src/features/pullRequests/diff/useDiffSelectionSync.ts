@@ -1,8 +1,7 @@
 import { useEffect, type RefObject } from "react"
 import type { ScrollBoxRenderable } from "@opentui/core"
 import type { DiffCommentSide } from "../model/domain.js"
-import type { DiffFilePatch, StackedDiffCommentAnchor } from "./diff.js"
-import { safeDiffFileIndex } from "./diff.js"
+import { type DiffFilePatch, type StackedDiffCommentAnchor, safeDiffFileIndex } from "./diff.js"
 
 export interface UseDiffSelectionSyncInput {
 	readonly selectedIndex: number

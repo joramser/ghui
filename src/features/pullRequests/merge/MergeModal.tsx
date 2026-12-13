@@ -27,12 +27,18 @@ const MethodStripLine = ({ allowed, selected }: { allowed: RepositoryMergeMethod
 	return <TokenLine tokens={tokens} separator="" />
 }
 
-const CHECK_STATUS_FG = {
-	failing: colors.status.failing,
-	pending: colors.status.pending,
-	passing: colors.status.passing,
-	none: colors.muted,
-} as const satisfies Record<PullRequestMergeInfo["checkStatus"], string>
+const checkStatusColor = (status: PullRequestMergeInfo["checkStatus"]): string => {
+	switch (status) {
+		case "failing":
+			return colors.status.failing
+		case "pending":
+			return colors.status.pending
+		case "passing":
+			return colors.status.passing
+		case "none":
+			return colors.muted
+	}
+}
 
 const buildStatusBadges = (info: PullRequestMergeInfo | null, repo: string | null): readonly Token[] => {
 	if (info) {
@@ -42,7 +48,7 @@ const buildStatusBadges = (info: PullRequestMergeInfo | null, repo: string | nul
 		if (info.reviewStatus === "changes") tokens.push({ text: "changes requested", fg: colors.status.changes })
 		if (info.reviewStatus === "review") tokens.push({ text: "review pending", fg: colors.status.review })
 		if (info.reviewStatus === "approved" && !info.isDraft) tokens.push({ text: "approved", fg: colors.status.approved })
-		if (info.checkStatus !== "none") tokens.push({ text: `checks ${info.checkSummary ?? info.checkStatus}`, fg: CHECK_STATUS_FG[info.checkStatus] })
+		if (info.checkStatus !== "none") tokens.push({ text: `checks ${info.checkSummary ?? info.checkStatus}`, fg: checkStatusColor(info.checkStatus) })
 		return tokens
 	}
 	return repo ? [{ text: shortRepoName(repo), fg: colors.muted }] : []

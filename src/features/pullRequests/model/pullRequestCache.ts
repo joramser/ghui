@@ -1,6 +1,5 @@
 import type { PullRequestItem } from "./domain.js"
-import type { ItemPage } from "../../../item/load.js"
-import { appendItemPage, freshItemLoad, nextItemLoadAfterPage } from "../../../item/load.js"
+import { type ItemPage, appendItemPage, freshItemLoad, nextItemLoadAfterPage } from "../../../item/load.js"
 import type { PullRequestLoad } from "./pullRequestLoad.js"
 import type { PullRequestView } from "./pullRequestViews.js"
 

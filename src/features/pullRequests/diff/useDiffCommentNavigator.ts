@@ -1,9 +1,16 @@
 import { useEffect, type RefObject } from "react"
 import type { ScrollBoxRenderable } from "@opentui/core"
-import type { DiffCommentSide, PullRequestItem } from "../model/domain.js"
-import type { DiffFilePatch, StackedDiffCommentAnchor, StackedDiffFilePatch } from "./diff.js"
-import { diffAnchorOnSide, diffCommentLocationKey, safeDiffFileIndex, stackedDiffFileIndexAtLine, verticalDiffAnchor } from "./diff.js"
-import { pullRequestDiffKey } from "../model/domain.js"
+import { type DiffCommentSide, type PullRequestItem, pullRequestDiffKey } from "../model/domain.js"
+import {
+	type DiffFilePatch,
+	type StackedDiffCommentAnchor,
+	type StackedDiffFilePatch,
+	diffAnchorOnSide,
+	diffCommentLocationKey,
+	safeDiffFileIndex,
+	stackedDiffFileIndexAtLine,
+	verticalDiffAnchor,
+} from "./diff.js"
 import { scrollTopForVisibleLine } from "../../../ui/scrollPosition.js"
 import { diffCommentRangeSelection, sameDiffCommentTarget } from "./comments.js"
 

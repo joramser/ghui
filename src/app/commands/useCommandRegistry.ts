@@ -1,7 +1,6 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { type RefObject, useEffect, useMemo, useRef } from "react"
-import type { AppCommand } from "./palette.js"
-import { clampCommandIndex, type CommandScope, commandEnabled, filterCommands, sortCommandsByActiveScope } from "./palette.js"
+import { type AppCommand, clampCommandIndex, type CommandScope, commandEnabled, filterCommands, sortCommandsByActiveScope } from "./palette.js"
 import { commandSnapshotsAtom } from "./atoms.js"
 import { dispatchCommandAtom } from "./dispatch.js"
 import { commandRuntimeAtom } from "./runtimeAtom.js"

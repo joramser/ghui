@@ -1,5 +1,4 @@
-import { useKeymap } from "@ghui/keymap/react"
-import type { KeySubscribe } from "@ghui/keymap/react"
+import { useKeymap, type KeySubscribe } from "@ghui/keymap/react"
 import type { WorkspaceTab } from "../workspace/tabs.js"
 import { useLayoutEffect, useMemo } from "react"
 import { appKeymap, inListMode } from "./all.js"

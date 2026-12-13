@@ -3,8 +3,7 @@ import type { ComponentProps, RefObject, ReactNode } from "react"
 import type { DiffCommentSide, PullRequestComment, PullRequestItem, PullRequestReviewComment } from "./model/domain.js"
 import { stackedDiffFileIndexAtLine, type DiffView, type DiffWrapMode, type PullRequestDiffState, type StackedDiffCommentAnchor, type StackedDiffFilePatch } from "./diff/diff.js"
 import { type DiffWhitespaceMode } from "../../preferences/diffWhitespaceMode.js"
-import type { ThemeId } from "../../preferences/colors.js"
-import { colors } from "../../preferences/colors.js"
+import { type ThemeId, colors } from "../../preferences/colors.js"
 import { ActiveFilterBar, ACTIVE_FILTER_BAR_HEIGHT } from "./filter/ActiveFilterBar.js"
 import { CommentsPane, type OrderedComment } from "./comments/CommentsPane.js"
 import { hasCachedComments, type CommentLoadState } from "./comments/loadState.js"
@@ -21,14 +20,13 @@ import {
 	type DetailCommentsStatus,
 } from "./detail/DetailsPane.js"
 import { type StatusPaneContent } from "../../ui/statusPane.js"
-import { DiffFilePanel, diffFilePanelDividerRows } from "./diff/DiffFilePanel.js"
+import { DiffFilePanel, diffFilePanelDividerRows, type DiffFilePanelBundle } from "./diff/DiffFilePanel.js"
 import { SplitPane } from "../../ui/paneLayout.js"
 import { Divider, Filler, PlainLine, SeparatorColumn } from "../../ui/primitives.js"
 import { PullRequestDiffPane } from "./diff/PullRequestDiffPane.js"
 import { PullRequestList } from "./PullRequestList.js"
 import { PullRequestRunsPane } from "./runs/RunsPane.js"
 import type { RunsViewModel } from "./runs/useRunsView.js"
-import type { DiffFilePanelBundle } from "./diff/DiffFilePanel.js"
 
 export interface PullRequestSurfaceProps {
 	readonly showScrollbars: boolean

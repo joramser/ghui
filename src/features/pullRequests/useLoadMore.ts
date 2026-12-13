@@ -3,10 +3,11 @@ import type { RefObject } from "react"
 import { config } from "../../services/config.js"
 import { useItemLoadMore } from "../../item/useItemLoadMore.js"
 import { itemQueueCacheViewer } from "../../item/queue.js"
+import { nextLoadAfterPage } from "./model/pullRequestCache.js"
 import type { PullRequestLoad } from "./model/pullRequestLoad.js"
 import { type PullRequestView, viewToListInput } from "./model/pullRequestViews.js"
 import { pullRequestPageSize } from "../../services/runtime.js"
-import { listOpenPullRequestPageAtom, loadingMoreKeyAtom, nextLoadAfterPage, writeQueueCacheAtom } from "./atoms.js"
+import { listOpenPullRequestPageAtom, loadingMoreKeyAtom, writeQueueCacheAtom } from "./atoms.js"
 
 export interface UseLoadMoreInput {
 	readonly activeView: PullRequestView

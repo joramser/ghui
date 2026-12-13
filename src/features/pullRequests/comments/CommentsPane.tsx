@@ -14,8 +14,8 @@ import {
 	type CommentDisplayLine,
 	type CommentMetaParts,
 	type CommentSegment,
+	truncateConversationPath,
 } from "./commentDisplay.js"
-import { truncateConversationPath } from "./commentDisplay.js"
 import { centerCell, Divider, Filler, PaddedRow, PlainLine, TextLine } from "../../../ui/primitives.js"
 import { shortRepoName } from "../presentation.js"
 import { commentsHeaderStatus, commentsPaneMode, type CommentLoadState } from "./loadState.js"

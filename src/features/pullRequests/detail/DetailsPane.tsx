@@ -312,12 +312,12 @@ const deduplicateChecks = (checks: readonly CheckItem[]): CheckItem[] => {
 
 type CheckKind = "passing" | "failing" | "in-progress" | "queued" | "missing"
 
-const CHECK_DISPLAY: Record<CheckKind, { icon: string; color: string }> = {
-	passing: { icon: "✓", color: colors.status.passing },
-	failing: { icon: "✗", color: colors.status.failing },
-	"in-progress": { icon: "●", color: colors.status.pending },
-	queued: { icon: "○", color: colors.muted },
-	missing: { icon: "·", color: colors.muted },
+const CHECK_ICONS: Record<CheckKind, string> = {
+	passing: "✓",
+	failing: "✗",
+	"in-progress": "●",
+	queued: "○",
+	missing: "·",
 }
 
 const checkKind = (check: CheckItem): CheckKind => {
@@ -330,9 +330,21 @@ const checkKind = (check: CheckItem): CheckKind => {
 	return "queued"
 }
 
-const checkIcon = (check: CheckItem) => CHECK_DISPLAY[checkKind(check)].icon
+const checkIcon = (check: CheckItem) => CHECK_ICONS[checkKind(check)]
 
-const checkColor = (check: CheckItem) => CHECK_DISPLAY[checkKind(check)].color
+const checkColor = (check: CheckItem) => {
+	switch (checkKind(check)) {
+		case "passing":
+			return colors.status.passing
+		case "failing":
+			return colors.status.failing
+		case "in-progress":
+			return colors.status.pending
+		case "queued":
+		case "missing":
+			return colors.muted
+	}
+}
 
 const CHECK_COLUMNS = 2
 const PREVIEW_CHECK_LIMIT = 8

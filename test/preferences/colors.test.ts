@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { filterThemeDefinitions, isThemeId, pairedThemeId, themeDefinitions, themeToneForThemeId } from "../../src/preferences/colors.js"
+import { colors, filterThemeDefinitions, getActiveThemeId, isThemeId, pairedThemeId, setActiveTheme, themeDefinitions, themeToneForThemeId } from "../../src/preferences/colors.js"
+import { submitReviewEventColor } from "../../src/features/pullRequests/comments/reviewOptions.js"
 
 describe("themeDefinitions", () => {
 	test("ships the curated 10 dark-mode themes", () => {
@@ -51,6 +52,20 @@ describe("themeToneForThemeId and pairedThemeId", () => {
 			expect(theme.colors.status.draft).toBe(theme.colors.muted)
 			expect(theme.colors.selectedBg).not.toBe(theme.colors.accent)
 			expect(theme.colors.selectedBg).not.toBe(theme.colors.status.review)
+		}
+	})
+
+	test("resolves theme-dependent review colors dynamically after theme changes", () => {
+		const previous = getActiveThemeId()
+		try {
+			setActiveTheme("tokyo-night")
+			expect(submitReviewEventColor("APPROVE")).toBe(colors.status.passing)
+			setActiveTheme("gruvbox")
+			expect(submitReviewEventColor("APPROVE")).toBe(colors.status.passing)
+			expect(submitReviewEventColor("COMMENT")).toBe(colors.status.review)
+			expect(submitReviewEventColor("REQUEST_CHANGES")).toBe(colors.status.failing)
+		} finally {
+			setActiveTheme(previous)
 		}
 	})
 })

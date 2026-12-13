@@ -3,9 +3,8 @@ import { Effect } from "effect"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { useCallback, useContext } from "react"
 import { addPullRequestLabelAtom, closePullRequestAtom, pruneCacheAtom, removePullRequestLabelAtom, toggleDraftAtom } from "../features/pullRequests/atoms.js"
-import { pullRequestCommentsFor } from "../features/pullRequests/comments/atoms.js"
+import { pullRequestCommentsFor, submitPullRequestReviewAtom } from "../features/pullRequests/comments/atoms.js"
 import { openUrlAtom } from "../services/systemAtoms.js"
-import { submitPullRequestReviewAtom } from "../features/pullRequests/comments/atoms.js"
 
 export const useGitHubActions = () => {
 	const registry = useContext(RegistryContext)

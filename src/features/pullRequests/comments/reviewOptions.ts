@@ -13,10 +13,13 @@ export const submitReviewOptions: readonly SubmitReviewOption[] = [
 	{ event: "REQUEST_CHANGES", title: "Request changes", description: "Block merge until follow-up changes are made" },
 ]
 
-const submitReviewEventColors = {
-	COMMENT: colors.status.review,
-	APPROVE: colors.status.passing,
-	REQUEST_CHANGES: colors.status.failing,
-} satisfies Record<PullRequestReviewEvent, string>
-
-export const submitReviewEventColor = (event: PullRequestReviewEvent): string => submitReviewEventColors[event]
+export const submitReviewEventColor = (event: PullRequestReviewEvent): string => {
+	switch (event) {
+		case "COMMENT":
+			return colors.status.review
+		case "APPROVE":
+			return colors.status.passing
+		case "REQUEST_CHANGES":
+			return colors.status.failing
+	}
+}

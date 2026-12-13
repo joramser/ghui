@@ -1,6 +1,5 @@
 import { useEffect, type RefObject } from "react"
-import type { PullRequestComment, PullRequestItem } from "./model/domain.js"
-import type { LoadStatus } from "./model/domain.js"
+import type { PullRequestComment, PullRequestItem, LoadStatus } from "./model/domain.js"
 import type { StoredCommentLoadState } from "./comments/loadState.js"
 
 interface PullRequestLoadShape {

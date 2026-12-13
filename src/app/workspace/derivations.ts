@@ -1,15 +1,14 @@
 import type { ComponentProps } from "react"
 import type { LoadStatus, PullRequestComment, PullRequestItem } from "../../features/pullRequests/model/domain.js"
-import type { DetailCommentsStatus } from "../../features/pullRequests/detail/DetailsPane.js"
 import {
+	type DetailCommentsStatus,
 	getDetailChecksHeight,
 	getDetailHeaderHeight,
 	getDetailJunctionRows,
 	getPreviewChecks,
 	getScrollableDetailBodyHeight,
 } from "../../features/pullRequests/detail/DetailsPane.js"
-import { type PullRequestGroups, type PullRequestListRow, pullRequestListVisualLineCount } from "../../features/pullRequests/PullRequestList.js"
-import type { PullRequestList } from "../../features/pullRequests/PullRequestList.js"
+import { type PullRequestGroups, type PullRequestListRow, pullRequestListVisualLineCount, type PullRequestList } from "../../features/pullRequests/PullRequestList.js"
 import { workspaceTabSeparatorColumns, type WorkspaceTabCounts } from "./WorkspaceTabs.js"
 import type { WorkspaceTab } from "./tabs.js"
 

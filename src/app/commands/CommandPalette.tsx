@@ -1,7 +1,6 @@
 import { TextAttributes, type MouseEvent } from "@opentui/core"
 import { useEffect, useMemo, useState } from "react"
-import type { AppCommand } from "./palette.js"
-import { clampCommandIndex } from "./palette.js"
+import { type AppCommand, clampCommandIndex } from "./palette.js"
 import { colors } from "../../preferences/colors.js"
 import { scrollTopForVisibleLine } from "../../ui/scrollPosition.js"
 import { centerCell, Filler, fitCell, HintRow, PlainLine, searchModalDims, SearchModalFrame, TextLine, trimCell } from "../../ui/primitives.js"

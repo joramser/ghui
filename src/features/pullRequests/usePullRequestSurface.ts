@@ -10,7 +10,7 @@ import { type PullRequestLoad } from "./model/pullRequestLoad.js"
 import { useDetailHydration, type DetailHydrationState } from "./detail/useDetailHydration.js"
 import { useLoadMore } from "./useLoadMore.js"
 import { useRefreshCompletionToast } from "./useRefreshCompletionToast.js"
-import { useFocusReturnRefresh } from "./useFocusReturnRefresh.js"
+import { useFocusReturnRefresh, AUTO_REFRESH_JITTER_MS, FOCUS_RETURN_REFRESH_MIN_MS, FOCUSED_IDLE_REFRESH_MS } from "./useFocusReturnRefresh.js"
 import { usePullRequestRefresh } from "./usePullRequestRefresh.js"
 import { RetryProgress } from "../../item/retry.js"
 import { pullRequestCommentsAtom, pullRequestCommentsLoadedAtom } from "./comments/atoms.js"
@@ -42,7 +42,6 @@ import { useScrollFollowSelected } from "../../ui/useScrollFollowSelected.js"
 import { useScrollPersistence } from "../../ui/useScrollPersistence.js"
 import type { WorkspaceTabCounts } from "../../app/workspace/WorkspaceTabs.js"
 import { pullRequestTab } from "../../app/workspace/tabs.js"
-import { AUTO_REFRESH_JITTER_MS, FOCUS_RETURN_REFRESH_MIN_MS, FOCUSED_IDLE_REFRESH_MS } from "./useFocusReturnRefresh.js"
 
 type SetState<T> = (next: T | ((prev: T) => T)) => void
 

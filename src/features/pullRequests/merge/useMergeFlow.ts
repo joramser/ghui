@@ -1,7 +1,13 @@
 import { RegistryContext, useAtomSet } from "@effect/atom-react"
 import { useContext } from "react"
-import { allowedMergeMethodList, type PullRequestItem, type PullRequestMergeAction, type PullRequestMergeMethod, type RepositoryMergeMethods } from "../model/domain.js"
-import { pullRequestMergeMethods } from "../model/domain.js"
+import {
+	allowedMergeMethodList,
+	type PullRequestItem,
+	type PullRequestMergeAction,
+	type PullRequestMergeMethod,
+	type RepositoryMergeMethods,
+	pullRequestMergeMethods,
+} from "../model/domain.js"
 import { errorMessage } from "../../../errors.js"
 import { getMergeKindDefinition, mergeInfoFromPullRequest, requiresMarkReady, visibleMergeKinds } from "../model/mergeActions.js"
 import type { MergeModalState } from "../../../app/modals/types.js"

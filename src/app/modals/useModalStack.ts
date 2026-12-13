@@ -1,7 +1,9 @@
 import { useAtom } from "@effect/atom-react"
 import { activeModalAtom } from "./atoms.js"
-import { Modal, type ModalState, type ModalTag } from "./types.js"
 import {
+	Modal,
+	type ModalState,
+	type ModalTag,
 	initialChangedFilesModalState,
 	initialCloseModalState,
 	initialCommandPaletteState,

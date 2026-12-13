@@ -1,8 +1,7 @@
 import { describe, expect, test } from "bun:test"
-import type { PullRequestComment, PullRequestItem } from "../../../../src/features/pullRequests/model/domain.js"
+import { type PullRequestComment, type PullRequestItem, pullRequestDiffKey } from "../../../../src/features/pullRequests/model/domain.js"
 import { useCommentsLoader } from "../../../../src/features/pullRequests/comments/useCommentsLoader.js"
 import { commentsHeaderStatus, commentsPaneMode, hasCachedComments, type StoredCommentLoadState } from "../../../../src/features/pullRequests/comments/loadState.js"
-import { pullRequestDiffKey } from "../../../../src/features/pullRequests/model/domain.js"
 
 const pullRequest = { repository: "owner/repo", number: 42, headRefOid: "abc123" } as PullRequestItem
 const key = pullRequestDiffKey(pullRequest)

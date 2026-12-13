@@ -1,11 +1,10 @@
 import { Effect } from "effect"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import type { PullRequestItem, PullRequestReviewComment } from "../model/domain.js"
+import { type PullRequestItem, type PullRequestReviewComment, pullRequestDiffKey } from "../model/domain.js"
 import { errorMessage } from "../../../errors.js"
 import { capRecord } from "../recordCap.js"
 import { diffCommentsLoadedAtom, pullRequestDiffCacheAtom, pullRequestDiffForRevision, pullRequestReviewCommentsForRevision } from "./atoms.js"
 import { PullRequestDiffState, splitPatchFiles, type PullRequestDiffState as PullRequestDiffStateType } from "./diff.js"
-import { pullRequestDiffKey } from "../model/domain.js"
 import { groupDiffCommentThreads, isLocalDiffComment } from "./comments.js"
 import { pullRequestRevisionAtomKey } from "../atoms.js"
 

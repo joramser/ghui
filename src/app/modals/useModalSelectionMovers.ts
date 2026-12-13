@@ -1,5 +1,4 @@
-import type { AppCommand } from "../commands/palette.js"
-import { clampCommandIndex } from "../commands/palette.js"
+import { type AppCommand, clampCommandIndex } from "../commands/palette.js"
 import { filterLabels } from "../../features/pullRequests/filter/labels.js"
 import type { ChangedFilesModalState, CommandPaletteState, CommentThreadModalState, LabelModalState, SubmitReviewModalState } from "./types.js"
 

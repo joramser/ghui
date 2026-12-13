@@ -15,7 +15,7 @@
 	},
 	"overrides": [
 		{
-			"files": ["**/*.tsx", "src/hooks/**/*.ts", "src/**/use*.ts", "packages/keymap/src/react.ts"],
+			"files": ["**/*.tsx", "src/**/use*.ts", "packages/keymap/src/react.ts"],
 			"rules": {
 				"react/rules-of-hooks": "error"
 			}

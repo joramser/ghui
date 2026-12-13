@@ -1,12 +1,11 @@
 import * as Atom from "effect/reactivity/Atom"
-import type { DiffCommentSide, PullRequestReviewComment } from "../model/domain.js"
+import { type DiffCommentSide, type PullRequestReviewComment, pullRequestDiffKey } from "../model/domain.js"
 import { GitHubService } from "../../../services/github/GitHubService.js"
 import { githubRuntime } from "../../../services/runtime.js"
 import { parsePullRequestRevisionAtomKey, selectedPullRequestAtom } from "../atoms.js"
 import { initialDiffWhitespaceMode } from "../../../preferences/themeAtoms.js"
 import { type DiffFilePatch, type DiffView, type DiffWrapMode, minimizeWhitespaceDiffFiles, type PullRequestDiffState } from "./diff.js"
 import { type DiffWhitespaceMode } from "../../../preferences/diffWhitespaceMode.js"
-import { pullRequestDiffKey } from "../model/domain.js"
 
 export { initialDiffWhitespaceMode }
 

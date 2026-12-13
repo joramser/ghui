@@ -1,7 +1,6 @@
-import type { PullRequestComment, PullRequestItem } from "../model/domain.js"
+import { type PullRequestComment, type PullRequestItem, pullRequestDiffKey } from "../model/domain.js"
 import { errorMessage } from "../../../errors.js"
 import { capRecord } from "../recordCap.js"
-import { pullRequestDiffKey } from "../model/domain.js"
 import type { StoredCommentLoadState } from "./loadState.js"
 
 const COMMENTS_CACHE_CAP = 64

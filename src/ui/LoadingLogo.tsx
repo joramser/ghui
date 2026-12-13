@@ -14,17 +14,16 @@ const LOGO_BLOCK_HEIGHT = LOGO_HEIGHT + 2
 
 const logoColor = (x: number) => (x < LEFT_WORD_WIDTH ? mixHex(colors.accent, colors.text, 0.14) : mixHex(colors.accent, colors.text, 0.52))
 
-const LOGO_COLORS = Array.from({ length: LOGO_WIDTH }, (_, index) => logoColor(index))
-const LOGO_ROWS = GHUI_LOGO.map((line) => Array.from(line.padEnd(LOGO_WIDTH, " "), (char, index) => ({ char, color: LOGO_COLORS[index]! })))
+const LOGO_CHARS = GHUI_LOGO.map((line) => Array.from(line.padEnd(LOGO_WIDTH, " ")))
 
-const LogoRow = ({ row, left }: { row: (typeof LOGO_ROWS)[number]; left: number }) => (
+const LogoRow = ({ chars, rowColors, left }: { chars: readonly string[]; rowColors: readonly string[]; left: number }) => (
 	<TextLine>
 		<span fg={colors.muted}>{" ".repeat(left)}</span>
-		{row.map(({ char, color }, index) =>
+		{chars.map((char, index) =>
 			char === " " ? (
 				<span key={index}> </span>
 			) : (
-				<span key={index} fg={color} attributes={TextAttributes.BOLD}>
+				<span key={index} fg={rowColors[index]!} attributes={TextAttributes.BOLD}>
 					{char}
 				</span>
 			),
@@ -35,11 +34,12 @@ const LogoRow = ({ row, left }: { row: (typeof LOGO_ROWS)[number]; left: number 
 export const LoadingLogo = ({ content, width, frame }: { content: LoadingLogoContent; width: number; frame: number }) => {
 	const spinner = SPINNER_FRAMES[frame % SPINNER_FRAMES.length]!
 	const logoLeft = Math.max(0, Math.floor((width - LOGO_WIDTH) / 2))
+	const rowColors = Array.from({ length: LOGO_WIDTH }, (_, index) => logoColor(index))
 
 	return (
 		<box flexDirection="column" width={width}>
-			{LOGO_ROWS.map((row, index) => (
-				<LogoRow key={index} row={row} left={logoLeft} />
+			{LOGO_CHARS.map((chars, index) => (
+				<LogoRow key={index} chars={chars} rowColors={rowColors} left={logoLeft} />
 			))}
 			<box height={1} />
 			<PlainLine text={centerCell(`${spinner} ${content.hint}`, width)} fg={colors.muted} />
