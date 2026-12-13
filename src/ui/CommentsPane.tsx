@@ -206,6 +206,7 @@ export const CommentsPane = ({
 	showScrollbar: boolean
 	showSubjectHeader: boolean
 }) => {
+	// oxlint-disable-next-line react-hooks/exhaustive-deps -- themeGeneration invalidates module-level theme colors
 	const realBlocks = useMemo(() => buildBlocks(orderedComments, contentWidth), [orderedComments, contentWidth, themeGeneration])
 	const blocks = useMemo<readonly CommentBlock[]>(() => [...realBlocks, placeholderBlock], [realBlocks])
 	const offsets = useMemo(() => blockOffsets(blocks), [blocks])

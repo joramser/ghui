@@ -1,8 +1,8 @@
-import { useEffect, useEffectEvent, type MutableRefObject } from "react"
+import { useEffect, useEffectEvent, type RefObject } from "react"
 
 export interface UseIdleRefreshInput {
 	readonly enabled: boolean
-	readonly lastRefreshAtRef: MutableRefObject<number>
+	readonly lastRefreshAtRef: RefObject<number>
 	readonly idleAfterMs: number
 	readonly jitterMs: number
 	readonly onRefresh: (minimumAgeMs: number) => void

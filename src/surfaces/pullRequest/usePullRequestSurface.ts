@@ -2,7 +2,7 @@ import { RegistryContext, useAtom, useAtomMount, useAtomRefresh, useAtomSet, use
 import type { ScrollBoxRenderable } from "@opentui/core"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import { Cause } from "effect"
-import { type MutableRefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react"
+import { type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import type { LoadStatus, PullRequestItem } from "../../domain.js"
 import { errorMessage } from "../../errors.js"
 import { type PullRequestView, viewCacheKey } from "../../pullRequestViews.js"
@@ -56,7 +56,7 @@ interface RendererFocusEvents {
 
 export interface UsePullRequestSurfaceInput {
 	readonly renderer: RendererFocusEvents
-	readonly refreshGenerationRef: MutableRefObject<number>
+	readonly refreshGenerationRef: RefObject<number>
 	readonly username: string | null
 	readonly selectedIndex: number
 	readonly setSelectedIndex: SetState<number>
@@ -64,8 +64,8 @@ export interface UsePullRequestSurfaceInput {
 	readonly visibleFilterText: string
 	readonly listVisible: boolean
 	readonly flashNotice: (message: string) => void
-	readonly prListScrollRef: MutableRefObject<ScrollBoxRenderable | null>
-	readonly prListScrollPersistedRef: MutableRefObject<number>
+	readonly prListScrollRef: RefObject<ScrollBoxRenderable | null>
+	readonly prListScrollPersistedRef: RefObject<number>
 }
 
 export interface PullRequestSurfaceShell {

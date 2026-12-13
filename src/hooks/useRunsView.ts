@@ -11,6 +11,7 @@ import { failureRowIndices, flattenRunRows, type RunDetailRow } from "../ui/runs
 
 const idleRuns = Atom.make(AsyncResult.initial<readonly WorkflowRun[]>())
 const idleRunDetails = Atom.make(AsyncResult.initial<WorkflowRunDetails>())
+const EMPTY_RUNS: readonly WorkflowRun[] = []
 
 const clamp = (value: number, max: number) => Math.max(0, Math.min(value, Math.max(0, max)))
 
@@ -53,7 +54,7 @@ export const useRunsView = (selectedPullRequest: PullRequestItem | null, halfPag
 	const runsListKey = runsFullView && selectedPullRequest ? runsKey(selectedPullRequest) : null
 	const runsResult = useAtomValue(runsListKey ? pullRequestRunsFor(runsListKey) : idleRuns)
 	const runsState = useMemo<ResultState<readonly WorkflowRun[]>>(() => toState(runsResult), [runsResult])
-	const runs: readonly WorkflowRun[] = runsState.status === "ready" ? runsState.value : []
+	const runs: readonly WorkflowRun[] = runsState.status === "ready" ? runsState.value : EMPTY_RUNS
 
 	const inDetail = selectedRunId !== null
 	const detailAtomKey = runsFullView && selectedPullRequest && selectedRunId !== null ? runDetailKey(selectedPullRequest.repository, selectedRunId) : null

@@ -62,7 +62,7 @@ describe("integration — compositional API", () => {
 			command({ id: "diff.down", title: "Down", keys: ["j", "down"], run: (s) => s.scrollBy(1) }),
 		)
 
-		const appKm: Keymap<AppCtx> = diffKm.contramapMaybe((a) => (a.view === "diff" ? a.diff : null))
+		const appKm: Keymap<AppCtx> = diffKm.scope((a) => (a.view === "diff" ? a.diff : null))
 
 		let appCtx = makeAppCtx({ view: "list" })
 		const dispatcher = createDispatcher(appKm, () => appCtx)
@@ -82,8 +82,8 @@ describe("integration — compositional API", () => {
 		const detailKm: Keymap<DetailState> = command({ id: "x", title: "X", keys: ["k"], run: (s) => s.scrollDetailBy(-1) })
 
 		const appKm = Keymap.union(
-			diffKm.contramapMaybe<AppCtx>((a) => (a.view === "diff" ? a.diff : null)),
-			detailKm.contramapMaybe<AppCtx>((a) => (a.view === "detail" ? a.detail : null)),
+			diffKm.scope<AppCtx>((a) => (a.view === "diff" ? a.diff : null)),
+			detailKm.scope<AppCtx>((a) => (a.view === "detail" ? a.detail : null)),
 		)
 
 		const collisions: number[] = []

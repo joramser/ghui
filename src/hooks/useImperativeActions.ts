@@ -1,15 +1,15 @@
 import type { ViewMode } from "../workspace/viewMode.js"
 import type { ScrollBoxRenderable } from "@opentui/core"
-import type { MutableRefObject } from "react"
+import type { RefObject } from "react"
 import type { PullRequestItem } from "../domain.js"
 import { type CommentEditorValue } from "../ui/commentEditor.js"
 import type { CommentModalState, SubmitReviewModalState } from "../ui/modals/types.js"
 
 export interface UseImperativeActionsInput {
 	readonly contentWidth: number
-	readonly detailScrollRef: MutableRefObject<ScrollBoxRenderable | null>
-	readonly detailPreviewScrollRef: MutableRefObject<ScrollBoxRenderable | null>
-	readonly diffScrollRef: MutableRefObject<ScrollBoxRenderable | null>
+	readonly detailScrollRef: RefObject<ScrollBoxRenderable | null>
+	readonly detailPreviewScrollRef: RefObject<ScrollBoxRenderable | null>
+	readonly diffScrollRef: RefObject<ScrollBoxRenderable | null>
 	readonly setDetailScrollOffset: (next: number | ((current: number) => number)) => void
 	readonly setCommentModal: (next: CommentModalState | ((prev: CommentModalState) => CommentModalState)) => void
 	readonly setSubmitReviewModal: (next: SubmitReviewModalState | ((prev: SubmitReviewModalState) => SubmitReviewModalState)) => void

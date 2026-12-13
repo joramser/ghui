@@ -1,5 +1,5 @@
 import type { DiffRenderable } from "@opentui/core"
-import { type MutableRefObject, useEffect, useRef } from "react"
+import { type RefObject, useEffect, useRef } from "react"
 import { colors, mixHex } from "../colors.js"
 import { type DiffCommentAnchor, type DiffCommentKind, type DiffView, type StackedDiffCommentAnchor } from "../diff.js"
 
@@ -82,7 +82,7 @@ export interface UseDiffLineColorsInput {
 	readonly selectedDiffCommentAnchor: StackedDiffCommentAnchor | null
 	readonly selectedDiffCommentRangeAnchors: readonly StackedDiffCommentAnchor[]
 	readonly diffCommentThreadAnchors: readonly StackedDiffCommentAnchor[]
-	readonly suppressNextDiffCommentScrollRef: MutableRefObject<boolean>
+	readonly suppressNextDiffCommentScrollRef: RefObject<boolean>
 	readonly ensureDiffLineVisible: (line: number) => void
 }
 

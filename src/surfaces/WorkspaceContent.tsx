@@ -1,5 +1,5 @@
 import type { ScrollBoxRenderable, DiffRenderable } from "@opentui/core"
-import type { MutableRefObject } from "react"
+import type { RefObject } from "react"
 import type { DiffCommentSide, PullRequestComment, PullRequestItem, PullRequestReviewComment } from "../domain.js"
 import type { ThemeId } from "../ui/colors.js"
 import type { DetailCommentsStatus, DetailPlaceholderContent } from "../ui/DetailsPane.js"
@@ -46,10 +46,10 @@ export interface WorkspaceContentProps {
 	readonly themeId: ThemeId
 	readonly systemThemeGeneration: number
 	readonly scrollRefs: {
-		readonly prListScrollRef: MutableRefObject<ScrollBoxRenderable | null>
-		readonly detailScrollRef: MutableRefObject<ScrollBoxRenderable | null>
-		readonly detailPreviewScrollRef: MutableRefObject<ScrollBoxRenderable | null>
-		readonly diffScrollRef: MutableRefObject<ScrollBoxRenderable | null>
+		readonly prListScrollRef: RefObject<ScrollBoxRenderable | null>
+		readonly detailScrollRef: RefObject<ScrollBoxRenderable | null>
+		readonly detailPreviewScrollRef: RefObject<ScrollBoxRenderable | null>
+		readonly diffScrollRef: RefObject<ScrollBoxRenderable | null>
 	}
 	readonly openInlineLink: (url: string) => void
 	readonly diffFilePanel: DiffFilePanelBundle

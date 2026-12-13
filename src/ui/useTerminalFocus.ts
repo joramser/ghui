@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MutableRefObject } from "react"
+import { useEffect, useRef, useState, type RefObject } from "react"
 
 interface RendererFocusEvents {
 	on: (event: "focus" | "blur", handler: () => void) => void
@@ -12,7 +12,7 @@ export interface UseTerminalFocusInput {
 
 export interface UseTerminalFocusResult {
 	readonly terminalFocused: boolean
-	readonly terminalFocusedRef: MutableRefObject<boolean>
+	readonly terminalFocusedRef: RefObject<boolean>
 }
 
 /**

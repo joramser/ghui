@@ -1,4 +1,4 @@
-import { useEffect, type MutableRefObject } from "react"
+import { useEffect, type RefObject } from "react"
 import type { PullRequestComment, PullRequestItem } from "../domain.js"
 import type { LoadStatus } from "../domain.js"
 import type { StoredCommentLoadState } from "../ui/comments/loadState.js"
@@ -11,12 +11,12 @@ export interface UsePullRequestRefreshInput {
 	readonly pullRequestLoad: PullRequestLoadShape | null
 	readonly pullRequestFetchInFlight: boolean
 	readonly isLoadingMorePullRequests: boolean
-	readonly refreshGenerationRef: MutableRefObject<number>
-	readonly lastPullRequestRefreshAtRef: MutableRefObject<number>
-	readonly pullRequestStatusRef: MutableRefObject<LoadStatus>
-	readonly terminalFocusedRef: MutableRefObject<boolean>
-	readonly maybeRefreshPullRequestsRef: MutableRefObject<(minimumAgeMs: number) => void>
-	readonly refreshPullRequestsRef: MutableRefObject<(message?: string, options?: { readonly resetTransientState?: boolean }) => void>
+	readonly refreshGenerationRef: RefObject<number>
+	readonly lastPullRequestRefreshAtRef: RefObject<number>
+	readonly pullRequestStatusRef: RefObject<LoadStatus>
+	readonly terminalFocusedRef: RefObject<boolean>
+	readonly maybeRefreshPullRequestsRef: RefObject<(minimumAgeMs: number) => void>
+	readonly refreshPullRequestsRef: RefObject<(message?: string, options?: { readonly resetTransientState?: boolean }) => void>
 	readonly resetHydration: () => void
 	readonly resetLoadingMore: () => void
 	readonly setPullRequestOverrides: (next: Readonly<Record<string, PullRequestItem>>) => void

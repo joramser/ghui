@@ -1,4 +1,4 @@
-import { type MutableRefObject, useRef } from "react"
+import { type RefObject, useRef } from "react"
 import { errorMessage } from "../errors.js"
 
 type LoadMoreLoad = {
@@ -15,7 +15,7 @@ export interface UseItemLoadMoreInput<Load extends LoadMoreLoad, Page> {
 	readonly fetchInFlight: boolean
 	readonly itemLimit: number
 	readonly pageSize: number
-	readonly refreshGenerationRef: MutableRefObject<number>
+	readonly refreshGenerationRef: RefObject<number>
 	readonly loadingMoreKey: string | null
 	readonly setLoadingMoreKey: SetLoadingMoreKey
 	readonly fetchPage: (cursor: string, pageSize: number) => Promise<Page>

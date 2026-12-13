@@ -1,5 +1,5 @@
 import type { ScrollBoxRenderable } from "@opentui/core"
-import { useEffect, useLayoutEffect, type MutableRefObject } from "react"
+import { useEffect, useLayoutEffect, type RefObject } from "react"
 
 /**
  * Persists a scrollbox's scrollTop across mount/unmount cycles by polling
@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, type MutableRefObject } from "react"
  * `persisted` is closed over in the polling interval, so a hook can't track
  * a backing ref that switches between renders.
  */
-export const useScrollPersistence = (scrollRef: MutableRefObject<ScrollBoxRenderable | null>, persisted: MutableRefObject<number>, active: boolean, pollMs = 400): void => {
+export const useScrollPersistence = (scrollRef: RefObject<ScrollBoxRenderable | null>, persisted: RefObject<number>, active: boolean, pollMs = 400): void => {
 	useLayoutEffect(() => {
 		if (!active) return
 		const scroll = scrollRef.current

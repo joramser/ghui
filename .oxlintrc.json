@@ -1,7 +1,24 @@
 {
 	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": ["unicorn", "typescript", "oxc", "react"],
+	"categories": {
+		"correctness": "error"
+	},
 	"rules": {
 		"require-yield": "off",
-		"no-underscore-dangle": "off"
-	}
+		"no-underscore-dangle": "off",
+		"react/refs": "off",
+		"react/purity": "off",
+		"react/set-state-in-effect": "off",
+		"react/jsx-no-constructed-context-values": "error",
+		"react/no-unstable-nested-components": "error"
+	},
+	"overrides": [
+		{
+			"files": ["**/*.tsx", "src/hooks/**/*.ts", "src/**/use*.ts", "packages/keymap/src/react.ts"],
+			"rules": {
+				"react/rules-of-hooks": "error"
+			}
+		}
+	]
 }

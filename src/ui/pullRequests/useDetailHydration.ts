@@ -1,7 +1,7 @@
 import { RegistryContext } from "@effect/atom-react"
 import { Effect } from "effect"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
-import { type MutableRefObject, useContext, useEffect, useRef, useState } from "react"
+import { type RefObject, useContext, useEffect, useRef, useState } from "react"
 import type { LoadStatus, PullRequestItem } from "../../domain.js"
 import { errorMessage } from "../../errors.js"
 import { pullRequestDetailKey, pullRequestDetailsForRevision, pullRequestRevisionAtomKey } from "./atoms.js"
@@ -24,7 +24,7 @@ export interface UseDetailHydrationInput {
 	readonly visiblePullRequests: readonly PullRequestItem[]
 	readonly selectedIndex: number
 	readonly currentQueueCacheKey: string
-	readonly refreshGenerationRef: MutableRefObject<number>
+	readonly refreshGenerationRef: RefObject<number>
 	/** Timestamp of the latest queue fetch. When this advances we force-rehydrate
 	 * the selected PR so its checks/labels reflect the latest server state. */
 	readonly queueFetchedAtMs: number | null

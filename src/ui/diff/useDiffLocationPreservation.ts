@@ -1,5 +1,5 @@
 import type { ScrollBoxRenderable } from "@opentui/core"
-import { type MutableRefObject, useEffect, useRef } from "react"
+import { type RefObject, useCallback, useEffect, useRef } from "react"
 import { registerHandoff } from "../../commands/handoffs.js"
 import { nearestDiffAnchorForLocation, type StackedDiffCommentAnchor } from "../diff.js"
 
@@ -17,9 +17,9 @@ export interface UseDiffLocationPreservationInput {
 	readonly selectedDiffCommentAnchor: StackedDiffCommentAnchor | null
 	readonly diffCommentAnchors: readonly StackedDiffCommentAnchor[]
 	readonly diffWhitespaceMode: string // dependency that triggers restore re-run
-	readonly diffScrollRef: MutableRefObject<ScrollBoxRenderable | null>
+	readonly diffScrollRef: RefObject<ScrollBoxRenderable | null>
 	readonly wideBodyHeight: number
-	readonly suppressNextDiffCommentScrollRef: MutableRefObject<boolean>
+	readonly suppressNextDiffCommentScrollRef: RefObject<boolean>
 	readonly setDiffCommentAnchorIndex: (next: number) => void
 	readonly setDiffFileIndex: (next: number) => void
 	readonly syncDiffScrollState: () => void
@@ -106,7 +106,7 @@ export const useDiffLocationPreservation = ({
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [diffFullView, diffWhitespaceMode, diffCommentAnchors])
 
-	const preserveCurrentDiffLocation = () => {
+	const preserveCurrentDiffLocation = useCallback(() => {
 		if (diffFullView && selectedDiffCommentAnchor) {
 			const scroll = diffScrollRef.current
 			const maxScreenOffset = Math.max(DIFF_STICKY_HEADER_LINES, (scroll?.viewport.height ?? wideBodyHeight) - 2)
@@ -116,14 +116,14 @@ export const useDiffLocationPreservation = ({
 				screenOffset: Math.max(DIFF_STICKY_HEADER_LINES, Math.min(maxScreenOffset, rawScreenOffset)),
 			}
 		}
-	}
+	}, [diffFullView, selectedDiffCommentAnchor, diffScrollRef, wideBodyHeight])
 
 	// Expose to command Effects: diff toggles inside `commands/builtins.ts`
 	// invoke this handoff synchronously *before* the atom write that
 	// triggers a re-render, so we capture the pre-mutation scrollTop and
 	// anchor.renderLine here. Re-register on dependency change so the
 	// closure reflects the live values.
-	useEffect(() => registerHandoff("preserveDiffLocation", preserveCurrentDiffLocation), [diffFullView, selectedDiffCommentAnchor, diffScrollRef, wideBodyHeight])
+	useEffect(() => registerHandoff("preserveDiffLocation", preserveCurrentDiffLocation), [preserveCurrentDiffLocation])
 
 	return { preserveCurrentDiffLocation }
 }

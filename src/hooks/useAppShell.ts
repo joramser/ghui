@@ -350,6 +350,56 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		setDiffCommentRangeStartIndex,
 	})
 
+	const diffNav = useDiffCommentNavigator({
+		diffFullView,
+		diffFileIndex,
+		setDiffFileIndex,
+		setDiffScrollTop,
+		diffCommentAnchorIndex,
+		setDiffCommentAnchorIndex,
+		diffPreferredSide,
+		setDiffPreferredSide,
+		diffCommentRangeStartAnchor,
+		setDiffCommentRangeStartIndex,
+		diffCommentAnchors,
+		diffCommentThreadAnchors,
+		selectedDiffCommentAnchor,
+		selectedDiffCommentAnchorIndex,
+		selectedDiffCommentThread,
+		diffCommentRangeActive,
+		stackedDiffFiles,
+		readyDiffFiles,
+		wideBodyHeight,
+		diffScrollRef,
+		suppressNextDiffCommentScrollRef,
+		selectedPullRequest,
+		changedFilesModal,
+		changedFileResults,
+		closeActiveModal,
+		setChangedFilesModal,
+		setCommentModal,
+		setCommentThreadModal,
+		initialCommentModalState,
+		flashNotice,
+	})
+	const {
+		syncDiffScrollState,
+		ensureDiffLineVisible,
+		jumpDiffFile,
+		selectDiffFile,
+		openChangedFilesModal,
+		selectChangedFile,
+		moveDiffCommentAnchor,
+		moveDiffCommentToBoundary,
+		alignSelectedDiffCommentAnchor,
+		selectDiffCommentSide,
+		selectDiffCommentLine,
+		openDiffCommentModal,
+		openSelectedDiffComment,
+		toggleDiffCommentRange,
+		moveDiffCommentThread,
+	} = diffNav
+
 	useDiffLocationPreservation({
 		diffFullView,
 		selectedDiffCommentAnchor,
@@ -360,7 +410,7 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		suppressNextDiffCommentScrollRef,
 		setDiffCommentAnchorIndex,
 		setDiffFileIndex,
-		syncDiffScrollState: () => syncDiffScrollState(),
+		syncDiffScrollState,
 	})
 
 	const { setDiffRenderableRef, resetDiffLineColors } = useDiffLineColors({
@@ -370,7 +420,7 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		selectedDiffCommentRangeAnchors,
 		diffCommentThreadAnchors,
 		suppressNextDiffCommentScrollRef,
-		ensureDiffLineVisible: (line) => ensureDiffLineVisible(line),
+		ensureDiffLineVisible,
 	})
 
 	useEffect(() => {
@@ -443,56 +493,6 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 			resetDiffLineColors,
 			loadPullRequestDiff,
 		})
-
-	const diffNav = useDiffCommentNavigator({
-		diffFullView,
-		diffFileIndex,
-		setDiffFileIndex,
-		setDiffScrollTop,
-		diffCommentAnchorIndex,
-		setDiffCommentAnchorIndex,
-		diffPreferredSide,
-		setDiffPreferredSide,
-		diffCommentRangeStartAnchor,
-		setDiffCommentRangeStartIndex,
-		diffCommentAnchors,
-		diffCommentThreadAnchors,
-		selectedDiffCommentAnchor,
-		selectedDiffCommentAnchorIndex,
-		selectedDiffCommentThread,
-		diffCommentRangeActive,
-		stackedDiffFiles,
-		readyDiffFiles,
-		wideBodyHeight,
-		diffScrollRef,
-		suppressNextDiffCommentScrollRef,
-		selectedPullRequest,
-		changedFilesModal,
-		changedFileResults,
-		closeActiveModal,
-		setChangedFilesModal,
-		setCommentModal,
-		setCommentThreadModal,
-		initialCommentModalState,
-		flashNotice,
-	})
-	const {
-		syncDiffScrollState,
-		ensureDiffLineVisible,
-		jumpDiffFile,
-		selectDiffFile,
-		openChangedFilesModal,
-		selectChangedFile,
-		moveDiffCommentAnchor,
-		moveDiffCommentToBoundary,
-		alignSelectedDiffCommentAnchor,
-		selectDiffCommentSide,
-		selectDiffCommentLine,
-		openDiffCommentModal,
-		openSelectedDiffComment,
-		toggleDiffCommentRange,
-		moveDiffCommentThread,
-	} = diffNav
 
 	const { submitCommentModal, openNewIssueCommentModal, openReplyToSelectedComment, openEditSelectedComment, openDeleteSelectedComment, confirmDeleteComment } =
 		useCommentMutations({

@@ -8,7 +8,7 @@ const runCommand = async (command: readonly [string, ...string[]]) => {
 		stdout: "pipe",
 		stderr: "pipe",
 	})
-	const output = await Bun.readableStreamToText(proc.stdout)
+	const output = await new Response(proc.stdout).text()
 	const exitCode = await proc.exited
 	return exitCode === 0 ? output.trim() : ""
 }

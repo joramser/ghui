@@ -661,6 +661,7 @@ export const DetailBody = ({
 
 	const previewLines = useMemo(
 		() => bodyPreview(pullRequest.body, contentWidth, bodyLineLimit, { issueReferenceRepository: pullRequest.repository }),
+		// oxlint-disable-next-line react-hooks/exhaustive-deps -- themeId/themeGeneration invalidate module-level theme colors
 		[pullRequest, contentWidth, bodyLineLimit, themeId, themeGeneration],
 	)
 

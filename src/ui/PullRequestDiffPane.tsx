@@ -125,6 +125,7 @@ export const PullRequestDiffPane = ({
 }) => {
 	const readyFiles = diffState?._tag === "Ready" ? diffState.files : []
 	const renderer = useRenderer()
+	// oxlint-disable-next-line react-hooks/exhaustive-deps -- themeId/themeGeneration invalidate module-level theme colors
 	const syntaxStyle = useMemo(() => createDiffSyntaxStyle(renderer.nativeScene), [renderer, themeId, themeGeneration])
 
 	if (!pullRequest) {

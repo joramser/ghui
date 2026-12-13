@@ -1,5 +1,5 @@
 import type { DiffRenderable, ScrollBoxRenderable } from "@opentui/core"
-import type { ComponentProps, MutableRefObject, ReactNode } from "react"
+import type { ComponentProps, RefObject, ReactNode } from "react"
 import type { DiffCommentSide, PullRequestComment, PullRequestItem, PullRequestReviewComment } from "../domain.js"
 import {
 	stackedDiffFileIndexAtLine,
@@ -22,6 +22,7 @@ import {
 	DetailHeader,
 	DetailPlaceholder,
 	DetailsPane,
+	getDetailChecksHeight,
 	getDetailHeaderHeight,
 	type getPreviewChecks,
 	type DetailCommentsStatus,
@@ -94,10 +95,10 @@ export interface PullRequestSurfaceProps {
 	readonly loadingIndicator: string
 	readonly themeId: ThemeId
 	readonly systemThemeGeneration: number
-	readonly prListScrollRef: MutableRefObject<ScrollBoxRenderable | null>
-	readonly detailScrollRef: MutableRefObject<ScrollBoxRenderable | null>
-	readonly detailPreviewScrollRef: MutableRefObject<ScrollBoxRenderable | null>
-	readonly diffScrollRef: MutableRefObject<ScrollBoxRenderable | null>
+	readonly prListScrollRef: RefObject<ScrollBoxRenderable | null>
+	readonly detailScrollRef: RefObject<ScrollBoxRenderable | null>
+	readonly detailPreviewScrollRef: RefObject<ScrollBoxRenderable | null>
+	readonly diffScrollRef: RefObject<ScrollBoxRenderable | null>
 	readonly onLinkOpen?: (url: string) => void
 	readonly diffFilePanel: DiffFilePanelBundle
 }
@@ -345,7 +346,7 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 	if (detailFullView && isSelectedPullRequestDetailLoading && selectedPullRequest) {
 		return (
 			<box flexGrow={1} flexDirection="column">
-				<DetailHeader {...fullscreenHeaderProps(selectedPullRequest)} showChecks={isWideLayout} />
+				<DetailHeader {...fullscreenHeaderProps(selectedPullRequest)} />
 				<DetailBody
 					pullRequest={selectedPullRequest}
 					contentWidth={fullscreenContentWidth}
@@ -359,11 +360,12 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 	}
 
 	if (detailFullView) {
+		const fullscreenChecksHeight = getDetailChecksHeight(selectedPullRequest)
 		return (
 			<box flexGrow={1} flexDirection="column">
 				{selectedPullRequest ? (
 					<>
-						<DetailHeader {...fullscreenHeaderProps(selectedPullRequest)} showChecks={isWideLayout} />
+						<DetailHeader {...fullscreenHeaderProps(selectedPullRequest)} />
 						<scrollbox ref={detailScrollRef} focusable={false} flexGrow={1} verticalScrollbarOptions={{ visible: showScrollbars && fullscreenDetailBodyScrollable }}>
 							<DetailBody
 								pullRequest={selectedPullRequest}
@@ -375,6 +377,14 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 								themeGeneration={systemThemeGeneration}
 								{...(onLinkOpen ? { onLinkOpen } : {})}
 							/>
+							{fullscreenChecksHeight > 0 ? (
+								<box height={1 + fullscreenChecksHeight} flexShrink={0} flexDirection="column">
+									<Divider width={contentWidth} />
+									<box height={fullscreenChecksHeight} paddingLeft={1} paddingRight={1}>
+										<ChecksSection checks={selectedPullRequest.checks} contentWidth={fullscreenContentWidth} />
+									</box>
+								</box>
+							) : null}
 						</scrollbox>
 					</>
 				) : (

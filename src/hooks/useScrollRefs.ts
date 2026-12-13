@@ -1,13 +1,13 @@
 import type { ScrollBoxRenderable } from "@opentui/core"
-import { useRef, type MutableRefObject } from "react"
+import { useRef, type RefObject } from "react"
 
 export interface ScrollRefs {
-	readonly detailScrollRef: MutableRefObject<ScrollBoxRenderable | null>
-	readonly detailPreviewScrollRef: MutableRefObject<ScrollBoxRenderable | null>
-	readonly diffScrollRef: MutableRefObject<ScrollBoxRenderable | null>
-	readonly prListScrollRef: MutableRefObject<ScrollBoxRenderable | null>
-	readonly prListScrollPersistedRef: MutableRefObject<number>
-	readonly suppressNextDiffCommentScrollRef: MutableRefObject<boolean>
+	readonly detailScrollRef: RefObject<ScrollBoxRenderable | null>
+	readonly detailPreviewScrollRef: RefObject<ScrollBoxRenderable | null>
+	readonly diffScrollRef: RefObject<ScrollBoxRenderable | null>
+	readonly prListScrollRef: RefObject<ScrollBoxRenderable | null>
+	readonly prListScrollPersistedRef: RefObject<number>
+	readonly suppressNextDiffCommentScrollRef: RefObject<boolean>
 }
 
 export const useScrollRefs = (): ScrollRefs => {

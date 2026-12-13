@@ -33,7 +33,7 @@ export const isCommandTimeoutError = (error: unknown): boolean => {
 
 const readStream = async (stream: ReadableStream | null | undefined) => {
 	if (!stream) return ""
-	return Bun.readableStreamToText(stream)
+	return new Response(stream).text()
 }
 
 const valueAfter = (args: readonly string[], flag: string, prefix: string) => {

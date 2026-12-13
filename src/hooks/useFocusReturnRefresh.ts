@@ -1,4 +1,4 @@
-import { type MutableRefObject } from "react"
+import { type RefObject } from "react"
 import { useTerminalFocus } from "../ui/useTerminalFocus.js"
 import { useIdleRefresh } from "../ui/pullRequests/useIdleRefresh.js"
 
@@ -9,7 +9,7 @@ interface RendererFocusEvents {
 
 export interface UseFocusReturnRefreshInput {
 	readonly renderer: RendererFocusEvents
-	readonly lastRefreshAtRef: MutableRefObject<number>
+	readonly lastRefreshAtRef: RefObject<number>
 	readonly refreshGeneration: number | undefined
 	readonly focusReturnMinMs: number
 	readonly idleAfterMs: number
@@ -19,7 +19,7 @@ export interface UseFocusReturnRefreshInput {
 
 export interface UseFocusReturnRefreshResult {
 	readonly terminalFocused: boolean
-	readonly terminalFocusedRef: MutableRefObject<boolean>
+	readonly terminalFocusedRef: RefObject<boolean>
 }
 
 /**

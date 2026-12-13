@@ -1,4 +1,4 @@
-import { type MutableRefObject, useEffect, useState } from "react"
+import { type RefObject, useEffect, useState } from "react"
 import type { LoadStatus, PullRequestItem } from "../../domain.js"
 import type { PullRequestLoad } from "../../pullRequestLoad.js"
 
@@ -8,7 +8,7 @@ export interface UseRefreshCompletionToastInput {
 	readonly fetchedAt: number | undefined
 	readonly pullRequestLoad: PullRequestLoad | null
 	readonly selectedPullRequest: PullRequestItem | null
-	readonly lastPullRequestRefreshAtRef: MutableRefObject<number>
+	readonly lastPullRequestRefreshAtRef: RefObject<number>
 	readonly flashNotice: (message: string) => void
 }
 

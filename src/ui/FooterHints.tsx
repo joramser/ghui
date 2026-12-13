@@ -109,11 +109,12 @@ const footerHints = (ctx: HintsContext): readonly HintItem[] => {
 
 export const FooterHints = (props: HintsContext) => {
 	let remaining = props.width
-	const items = footerHints(props).filter((item) => {
+	const items: HintItem[] = []
+	for (const item of footerHints(props)) {
 		const size = item.key.length + 1 + item.label.length
-		if (item.when === false || size > remaining) return false
+		if (item.when === false || size > remaining) continue
 		remaining -= size + 2
-		return true
-	})
+		items.push(item)
+	}
 	return <HintRow items={items} />
 }

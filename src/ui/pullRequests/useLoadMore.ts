@@ -1,5 +1,5 @@
 import { useAtom, useAtomSet } from "@effect/atom-react"
-import type { MutableRefObject } from "react"
+import type { RefObject } from "react"
 import { config } from "../../config.js"
 import { useItemLoadMore } from "../../hooks/useItemLoadMore.js"
 import { itemQueueCacheViewer } from "../../item/queue.js"
@@ -15,7 +15,7 @@ export interface UseLoadMoreInput {
 	readonly hasMorePullRequests: boolean
 	readonly pullRequestFetchInFlight: boolean
 	readonly username: string | null
-	readonly refreshGenerationRef: MutableRefObject<number>
+	readonly refreshGenerationRef: RefObject<number>
 	readonly flashNotice: (message: string) => void
 	readonly setQueueLoadCache: (next: (prev: Partial<Record<string, PullRequestLoad>>) => Partial<Record<string, PullRequestLoad>>) => void
 }

@@ -1,5 +1,5 @@
 import type { ViewMode } from "../workspace/viewMode.js"
-import type { MutableRefObject } from "react"
+import type { RefObject } from "react"
 import type * as Atom from "effect/reactivity/Atom"
 import { devLog } from "../devLog.js"
 import type { PullRequestItem } from "../domain.js"
@@ -30,7 +30,7 @@ export interface UseWorkspaceNavigationInput {
 	readonly filterMode: boolean
 	readonly setRecentlyCompletedPullRequests: (next: Record<string, PullRequestItem>) => void
 	readonly workspaceTabSurfaces: readonly WorkspaceTab[]
-	readonly refreshGenerationRef: MutableRefObject<number>
+	readonly refreshGenerationRef: RefObject<number>
 	readonly resetHydration: () => void
 	readonly resetLoadingMore: () => void
 }

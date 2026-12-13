@@ -1,4 +1,4 @@
-import { useEffect, type MutableRefObject } from "react"
+import { useEffect, type RefObject } from "react"
 import type { ScrollBoxRenderable } from "@opentui/core"
 import type { DiffCommentSide, PullRequestItem } from "../domain.js"
 import type { DiffFilePatch, StackedDiffCommentAnchor, StackedDiffFilePatch } from "../ui/diff.js"
@@ -36,8 +36,8 @@ export interface DiffCommentNavigatorInput {
 	readonly stackedDiffFiles: readonly StackedDiffFilePatch[]
 	readonly readyDiffFiles: readonly DiffFilePatch[]
 	readonly wideBodyHeight: number
-	readonly diffScrollRef: MutableRefObject<ScrollBoxRenderable | null>
-	readonly suppressNextDiffCommentScrollRef: MutableRefObject<boolean>
+	readonly diffScrollRef: RefObject<ScrollBoxRenderable | null>
+	readonly suppressNextDiffCommentScrollRef: RefObject<boolean>
 	readonly selectedPullRequest: PullRequestItem | null
 	readonly changedFilesModal: ChangedFilesModalState
 	readonly changedFileResults: readonly { readonly index: number }[]
