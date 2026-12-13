@@ -1,7 +1,16 @@
 import { describe, expect, test } from "bun:test"
 import type { PullRequestItem, ReviewStatus } from "../src/domain.js"
 import { colors } from "../src/ui/colors.js"
-import { groupAuthored, groupAssignments, failingCheckNames, pullRequestMetadataText, pullRequestRowDisplay, reviewIcon, reviewLabel } from "../src/ui/pullRequests.js"
+import {
+	groupAuthored,
+	groupAssignments,
+	failingCheckNames,
+	pullRequestMetadataText,
+	pullRequestRowDisplay,
+	pullRequestStatusTokens,
+	reviewIcon,
+	reviewLabel,
+} from "../src/ui/pullRequests.js"
 
 const open: PullRequestItem = {
 	repository: "owner/repo",
@@ -36,12 +45,27 @@ describe("pullRequestRowDisplay", () => {
 		expect(display.rowFg).toBe(colors.selectedText)
 		expect(display.numberFg).toBe(colors.accent)
 		expect(display.checkText).toBe("✓")
+		expect(display.badge).toBeNull()
 	})
 
 	test("open + unselected uses default text/count", () => {
 		const display = pullRequestRowDisplay(open, false)
 		expect(display.rowFg).toBe(colors.text)
 		expect(display.numberFg).toBe(colors.count)
+		expect(display.badge).toBeNull()
+	})
+
+	test("draft PRs mute the icon and PR number while keeping the title undimmed and omitting a row badge", () => {
+		const unselected = pullRequestRowDisplay({ ...open, reviewStatus: "draft" }, false)
+		expect(unselected.indicatorFg).toBe(colors.status.draft)
+		expect(unselected.rowFg).toBe(colors.text)
+		expect(unselected.numberFg).toBe(colors.muted)
+		expect(unselected.badge).toBeNull()
+
+		const selected = pullRequestRowDisplay({ ...open, reviewStatus: "draft" }, true)
+		expect(selected.rowFg).toBe(colors.selectedText)
+		expect(selected.numberFg).toBe(colors.muted)
+		expect(selected.badge).toBeNull()
 	})
 
 	test("merged → check icon and passing color", () => {
@@ -59,9 +83,10 @@ describe("pullRequestRowDisplay", () => {
 		expect(display.indicatorFg).toBe(colors.muted)
 	})
 
-	test("autoMergeEnabled overrides indicator to accent", () => {
+	test("autoMergeEnabled preserves review status color and adds an auto badge", () => {
 		const display = pullRequestRowDisplay({ ...open, autoMergeEnabled: true }, false)
-		expect(display.indicatorFg).toBe(colors.accent)
+		expect(display.indicatorFg).toBe(colors.status.approved)
+		expect(display.badge).toEqual({ text: "auto", fg: colors.accent })
 	})
 
 	test.each([
@@ -95,18 +120,32 @@ describe("reviewIcon", () => {
 		expect(reviewIcon({ ...open, state: "closed" })).toBe("×")
 	})
 
-	test("autoMergeEnabled → ↻", () => {
-		expect(reviewIcon({ ...open, autoMergeEnabled: true })).toBe("↻")
+	test("autoMergeEnabled preserves the underlying review icon", () => {
+		expect(reviewIcon({ ...open, reviewStatus: "approved", autoMergeEnabled: true })).toBe("✓")
+		expect(reviewIcon({ ...open, reviewStatus: "review", autoMergeEnabled: true })).toBe("●")
 	})
 
 	test.each<[ReviewStatus, string]>([
-		["draft", "◌"],
+		["draft", "○"],
 		["approved", "✓"],
 		["changes", "!"],
-		["review", "◐"],
-		["none", "⌥"],
+		["review", "●"],
+		["none", "●"],
 	])("review status %s → %s", (status, icon) => {
 		expect(reviewIcon({ ...open, reviewStatus: status })).toBe(icon)
+	})
+})
+
+describe("pullRequestStatusTokens", () => {
+	test("reports review status and auto-merge together for open PRs", () => {
+		expect(pullRequestStatusTokens({ ...open, reviewStatus: "approved", autoMergeEnabled: true }).map((token) => token.text)).toEqual(["approved", "auto-merge"])
+		expect(pullRequestStatusTokens({ ...open, reviewStatus: "draft", autoMergeEnabled: false }).map((token) => token.text)).toEqual(["draft"])
+		expect(pullRequestStatusTokens({ ...open, reviewStatus: "none", autoMergeEnabled: false })).toEqual([])
+	})
+
+	test("reports merged and closed states without review tokens", () => {
+		expect(pullRequestStatusTokens({ ...open, state: "merged", autoMergeEnabled: true }).map((token) => token.text)).toEqual(["merged"])
+		expect(pullRequestStatusTokens({ ...open, state: "closed" }).map((token) => token.text)).toEqual(["closed"])
 	})
 })
 

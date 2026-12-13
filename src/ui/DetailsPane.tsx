@@ -10,6 +10,7 @@ import { DiffStats } from "./diffStats.js"
 import { collectUrlPositions, findUrlAt, inlineSegments, type InlinePalette } from "./inlineSegments.js"
 import { LabelChips, labelChipRows } from "./LabelChips.js"
 import { centerCell, Divider, Filler, fitCell, PaddedRow, PlainLine, TextLine, trimCell } from "./primitives.js"
+import { pullRequestStatusTokens } from "./pullRequests.js"
 import { SubjectMetaLine } from "./SubjectMetaLine.js"
 
 const inlinePalette = (): InlinePalette => ({ text: colors.text, inlineCode: colors.inlineCode, link: colors.link, count: colors.count })
@@ -580,6 +581,7 @@ export const DetailHeader = ({
 	const statsText = diffStatText(pullRequest, loadingIndicator)
 	const count = detailHeaderCommentCount(pullRequest, comments, commentsStatus, commentsCached)
 	const commentsText = count ? commentCountText(count) : null
+	const statusTokens = pullRequestStatusTokens(pullRequest)
 	const opened = formatRelativeDate(pullRequest.createdAt)
 	const target = pullRequest.baseRefName && pullRequest.baseRefName !== pullRequest.defaultBranchName ? ` → ${pullRequest.baseRefName}` : ""
 	const branchBudget = Math.max(0, contentWidth - statsText.length - target.length - 2)
@@ -600,7 +602,14 @@ export const DetailHeader = ({
 			))}
 			<PaddedRow>
 				<TextLine>
-					<SubjectMetaLine number={pullRequest.number} author={pullRequest.author} dateText={opened} commentsText={commentsText} contentWidth={contentWidth} />
+					<SubjectMetaLine
+						number={pullRequest.number}
+						author={pullRequest.author}
+						dateText={opened}
+						statusTokens={statusTokens}
+						commentsText={commentsText}
+						contentWidth={contentWidth}
+					/>
 				</TextLine>
 			</PaddedRow>
 			<PaddedRow>

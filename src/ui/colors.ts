@@ -175,6 +175,7 @@ const makeSystemColors = (terminal?: TerminalThemeColors): ColorPalette => {
 	const brightBlue = readableHex(palette[12], blue)
 	const brightMagenta = readableHex(palette[13], magenta)
 	const primary = brightBlue
+	const selectedBg = mixHex(terminalBackground, primary, isDark ? 0.32 : 0.22)
 	const panel = grays[2] ?? mixHex(terminalBackground, text, isDark ? 0.07 : 0.08)
 	const element = grays[3] ?? mixHex(terminalBackground, text, isDark ? 0.1 : 0.1)
 	const border = grays[7] ?? mixHex(terminalBackground, text, isDark ? 0.24 : 0.24)
@@ -191,11 +192,11 @@ const makeSystemColors = (terminal?: TerminalThemeColors): ColorPalette => {
 		link: brightBlue,
 		inlineCode: brightGreen,
 		error: red,
-		selectedBg: primary,
-		selectedText: contrastText(primary),
+		selectedBg,
+		selectedText: contrastText(selectedBg),
 		count: primary,
 		status: {
-			draft: yellow,
+			draft: mutedTextColor(terminalBackground),
 			approved: green,
 			changes: red,
 			review: primary,
@@ -238,7 +239,7 @@ const tokyoNightColors: ColorPalette = {
 	selectedText: "#ffffff",
 	count: "#ff9e64",
 	status: {
-		draft: "#e0af68",
+		draft: "#787c99",
 		approved: "#9ece6a",
 		changes: "#f7768e",
 		review: "#7dcfff",
@@ -278,7 +279,7 @@ const catppuccinColors: ColorPalette = {
 	selectedText: "#f5e0dc",
 	count: "#fab387",
 	status: {
-		draft: "#f9e2af",
+		draft: "#7f849c",
 		approved: "#a6e3a1",
 		changes: "#f38ba8",
 		review: "#89b4fa",
@@ -318,7 +319,7 @@ const rosePineColors: ColorPalette = {
 	selectedText: "#f6f1ff",
 	count: "#ebbcba",
 	status: {
-		draft: "#f6c177",
+		draft: "#908caa",
 		approved: "#9ccfd8",
 		changes: "#eb6f92",
 		review: "#31748f",
@@ -358,7 +359,7 @@ const gruvboxColors: ColorPalette = {
 	selectedText: "#fbf1c7",
 	count: "#fe8019",
 	status: {
-		draft: "#fabd2f",
+		draft: "#928374",
 		approved: "#b8bb26",
 		changes: "#fb4934",
 		review: "#83a598",
@@ -398,7 +399,7 @@ const nordColors: ColorPalette = {
 	selectedText: "#eceff4",
 	count: "#ebcb8b",
 	status: {
-		draft: "#ebcb8b",
+		draft: "#8892a7",
 		approved: "#a3be8c",
 		changes: "#bf616a",
 		review: "#81a1c1",
@@ -438,7 +439,7 @@ const draculaColors: ColorPalette = {
 	selectedText: "#f8f8f2",
 	count: "#ffb86c",
 	status: {
-		draft: "#f1fa8c",
+		draft: "#8f94b8",
 		approved: "#50fa7b",
 		changes: "#ff5555",
 		review: "#8be9fd",
@@ -478,7 +479,7 @@ const kanagawaColors: ColorPalette = {
 	selectedText: "#fff7d6",
 	count: "#ffa066",
 	status: {
-		draft: "#c0a36e",
+		draft: "#727169",
 		approved: "#76946a",
 		changes: "#c34043",
 		review: "#7e9cd8",
@@ -518,7 +519,7 @@ const oneDarkColors: ColorPalette = {
 	selectedText: "#ffffff",
 	count: "#d19a66",
 	status: {
-		draft: "#e5c07b",
+		draft: "#7f848e",
 		approved: "#98c379",
 		changes: "#e06c75",
 		review: "#61afef",
@@ -558,7 +559,7 @@ const everforestColors: ColorPalette = {
 	selectedText: "#fff4d6",
 	count: "#e69875",
 	status: {
-		draft: "#dbbc7f",
+		draft: "#859289",
 		approved: "#a7c080",
 		changes: "#e67e80",
 		review: "#7fbbb3",

@@ -29,10 +29,11 @@ const GROUP_ICON = "◆"
 
 const getRowLayout = (contentWidth: number, numberWidth: number, ageWidth: number) => {
 	const reviewWidth = 1
+	const feedbackWidth = 2
 	const checkWidth = 2
-	const fixedWidth = reviewWidth + 4 + numberWidth + 1 + checkWidth + ageWidth
+	const fixedWidth = 2 + reviewWidth + 1 + numberWidth + 1 + feedbackWidth + ageWidth + checkWidth
 	const titleWidth = Math.max(8, contentWidth - fixedWidth)
-	return { reviewWidth, checkWidth, ageWidth, numberWidth, titleWidth }
+	return { reviewWidth, feedbackWidth, checkWidth, ageWidth, numberWidth, titleWidth }
 }
 
 const groupNumberWidth = (pullRequests: readonly PullRequestItem[]) => {
@@ -154,11 +155,12 @@ const PullRequestRow = ({
 	const ageText = `${authored ? calendarDaysAgo(pullRequest.createdAt) : daysOpen(pullRequest.updatedAt)}d`
 	const title = pullRequest.title.trim()
 	const feedback = pullRequest.inbox?.feedback
-	const marker = feedback === "yes" ? "✉" : feedback === "unknown" ? "?" : " "
-	const { reviewWidth, checkWidth, ageWidth, numberWidth, titleWidth } = getRowLayout(contentWidth, numWidth, ageColWidth)
-	const rowWidth = reviewWidth + 4 + numberWidth + 1 + titleWidth + checkWidth + ageWidth
+	const feedbackText = feedback === "yes" ? " •" : feedback === "unknown" ? " ?" : "  "
+	const feedbackFg = feedback === "yes" ? colors.accent : colors.muted
+	const { reviewWidth, feedbackWidth, checkWidth, ageWidth, numberWidth, titleWidth } = getRowLayout(contentWidth, numWidth, ageColWidth)
+	const rowWidth = 2 + reviewWidth + 1 + numberWidth + 1 + titleWidth + feedbackWidth + ageWidth + checkWidth
 	const fillerWidth = Math.max(0, contentWidth - rowWidth)
-	const metaIndentWidth = reviewWidth + 4
+	const metaIndentWidth = 2 + reviewWidth + 1
 	const metaWidth = Math.max(8, contentWidth - metaIndentWidth)
 	const branchText =
 		pullRequest.headRefName === pullRequest.baseRefName
@@ -166,11 +168,15 @@ const PullRequestRow = ({
 			: pullRequest.baseRefName === pullRequest.defaultBranchName
 				? pullRequest.headRefName
 				: `${pullRequest.headRefName} → ${pullRequest.baseRefName}`
-	const authorText = `@${pullRequest.author}`
-	const inlineAuthorWidth = showInlineAuthor ? Math.min(authorText.length, Math.floor((titleWidth - 1) / 2)) : 0
-	const inlineAuthorSpace = inlineAuthorWidth > 0 ? inlineAuthorWidth + 1 : 0
-	const branchWidth = branchText ? Math.max(0, metaWidth - authorText.length - 1) : 0
 	const display = pullRequestRowDisplay(pullRequest, selected)
+	const visibleBadge = display.badge && titleWidth - (display.badge.text.length + 1) >= 10 ? display.badge : null
+	const badgeSpace = visibleBadge ? visibleBadge.text.length + 1 : 0
+	const bodyWidth = titleWidth - badgeSpace
+	const authorText = `@${pullRequest.author}`
+	const inlineAuthorWidth = showInlineAuthor ? Math.min(authorText.length, Math.max(0, Math.floor((bodyWidth - 1) / 2))) : 0
+	const inlineAuthorSpace = inlineAuthorWidth > 0 ? inlineAuthorWidth + 1 : 0
+	const titleTextWidth = Math.max(1, bodyWidth - inlineAuthorSpace)
+	const branchWidth = branchText ? Math.max(0, metaWidth - authorText.length - 1) : 0
 
 	return (
 		<SelectableRow width={contentWidth} selected={selected} hovered={hovered} onSelect={onSelect} onHoverChange={onHoverChange}>
@@ -179,13 +185,13 @@ const PullRequestRow = ({
 					<TextLine width={contentWidth} fg={display.rowFg} bg={rowBg}>
 						<span fg={colors.accent}>{selected ? "▸ " : "  "}</span>
 						<span fg={display.indicatorFg}>{fitCell(reviewIcon(pullRequest), reviewWidth)}</span>
-						<span fg={colors.accent}>{marker} </span>
+						<span> </span>
 						<span fg={display.numberFg}>
 							<MatchedCell text={`#${pullRequest.number}`} width={numberWidth} query={filterText} align="right" />
 						</span>
 						<span> </span>
 						<span>
-							<MatchedCell text={title} width={titleWidth - inlineAuthorSpace} query={filterText} />
+							<MatchedCell text={title} width={titleTextWidth} query={filterText} />
 						</span>
 						{inlineAuthorWidth > 0 ? (
 							<span fg={colors.muted}>
@@ -193,6 +199,8 @@ const PullRequestRow = ({
 								<MatchedCell text={authorText} width={inlineAuthorWidth} query={filterText} />
 							</span>
 						) : null}
+						{visibleBadge ? <span fg={visibleBadge.fg}>{` ${visibleBadge.text}`}</span> : null}
+						<span fg={feedbackFg}>{feedbackText}</span>
 						<span fg={colors.muted}>{fitCell(ageText, ageWidth, "right")}</span>
 						<span fg={display.checkFg}>{fitCell(display.checkText, checkWidth, "right")}</span>
 						{fillerWidth > 0 ? <span>{" ".repeat(fillerWidth)}</span> : null}

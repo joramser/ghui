@@ -34,11 +34,11 @@ export const pullRequestMetadataText = (pullRequest: PullRequestItem) => {
 export const statusColor = (status: PullRequestItem["reviewStatus"] | PullRequestItem["checkStatus"]) => colors.status[status]
 
 const REVIEW_ICON: Record<ReviewStatus, string> = {
-	draft: "◌",
+	draft: "○",
 	approved: "✓",
 	changes: "!",
-	review: "◐",
-	none: "⌥",
+	review: "●",
+	none: "●",
 }
 
 const CHECK_ICON: Record<PullRequestItem["checkStatus"], string> = {
@@ -56,8 +56,23 @@ const CHECK_UNHYDRATED_ICON = "·"
 export const reviewIcon = (pullRequest: PullRequestItem) => {
 	if (pullRequest.state === "merged") return "✓"
 	if (pullRequest.state === "closed") return "×"
-	if (pullRequest.autoMergeEnabled) return "↻"
 	return REVIEW_ICON[pullRequest.reviewStatus]
+}
+
+export interface StatusToken {
+	readonly text: string
+	readonly compactText?: string
+	readonly fg: string
+}
+
+export const pullRequestStatusTokens = (pullRequest: PullRequestItem): readonly StatusToken[] => {
+	if (pullRequest.state === "merged") return [{ text: "merged", fg: colors.status.passing }]
+	if (pullRequest.state === "closed") return [{ text: "closed", fg: colors.muted }]
+	const tokens: StatusToken[] = []
+	const review = reviewLabel(pullRequest)
+	if (review) tokens.push({ text: review, fg: statusColor(pullRequest.reviewStatus) })
+	if (pullRequest.autoMergeEnabled) tokens.push({ text: "auto-merge", compactText: "auto", fg: colors.accent })
+	return tokens
 }
 
 export interface PullRequestRowDisplay {
@@ -66,25 +81,29 @@ export interface PullRequestRowDisplay {
 	readonly numberFg: string
 	readonly checkFg: string
 	readonly checkText: string
+	readonly badge: { readonly text: string; readonly fg: string } | null
 }
 
 export const pullRequestRowDisplay = (pullRequest: PullRequestItem, selected: boolean): PullRequestRowDisplay => {
 	const isMerged = pullRequest.state === "merged"
 	const isClosed = pullRequest.state === "closed"
 	const isFinal = isMerged || isClosed
-	const indicatorFg = isMerged ? colors.status.passing : isClosed ? colors.muted : pullRequest.autoMergeEnabled ? colors.accent : statusColor(pullRequest.reviewStatus)
+	const isDraft = !isFinal && pullRequest.reviewStatus === "draft"
+	const indicatorFg = isMerged ? colors.status.passing : isClosed ? colors.muted : statusColor(pullRequest.reviewStatus)
 	// Open PR whose detail (and therefore check rollup) hasn't arrived yet
 	// gets a distinct placeholder so "checks unknown" doesn't look identical
 	// to "no checks configured."
 	const isUnhydrated = !isFinal && !pullRequest.detailLoaded
 	const checkFg = isMerged ? colors.status.passing : isClosed ? colors.muted : isUnhydrated ? colors.muted : statusColor(pullRequest.checkStatus)
 	const checkText = isUnhydrated ? CHECK_UNHYDRATED_ICON : CHECK_ICON[pullRequest.checkStatus]
+	const badge = !isFinal && !isDraft && pullRequest.autoMergeEnabled ? { text: "auto", fg: colors.accent } : null
 	return {
 		indicatorFg,
 		rowFg: selected ? colors.selectedText : isFinal ? colors.muted : colors.text,
-		numberFg: selected ? colors.accent : isFinal ? colors.muted : colors.count,
+		numberFg: isFinal || isDraft ? colors.muted : selected ? colors.accent : colors.count,
 		checkFg,
 		checkText,
+		badge,
 	}
 }
 

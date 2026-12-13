@@ -45,4 +45,12 @@ describe("themeToneForThemeId and pairedThemeId", () => {
 			expect(pairedThemeId(theme.id, "light")).toBeNull()
 		}
 	})
+
+	test("uses muted draft status and keeps selectedBg distinct from accent across themes", () => {
+		for (const theme of themeDefinitions) {
+			expect(theme.colors.status.draft).toBe(theme.colors.muted)
+			expect(theme.colors.selectedBg).not.toBe(theme.colors.accent)
+			expect(theme.colors.selectedBg).not.toBe(theme.colors.status.review)
+		}
+	})
 })
