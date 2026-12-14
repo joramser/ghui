@@ -157,7 +157,7 @@ const numberFromIndex = (index: number) => firstWeek[index] ?? 1008 + Math.floor
 describe("PR list scrolling", () => {
 	test("opens on my PRs with human feedback and no Issues tab", async () => {
 		const { captureCharFrame, renderer, renderOnce } = await setupApp(100, 20)
-		const tabsWithCounts = "MY PRs 80 │ ASSIGNED 80 │"
+		const tabsWithCounts = "MY PRs 80 │ ASSIGNED 80 │ MERGE QUEUE 5 │"
 		expect(await settle(renderOnce, () => captureCharFrame().includes(tabsWithCounts)), captureCharFrame()).toBe(true)
 		const frame = captureCharFrame()
 		expect(frame).not.toContain("ISSUES")
@@ -320,7 +320,7 @@ describe("PR list scrolling", () => {
 	})
 	test("palette actions open and b returns to the inbox", async () => {
 		const { captureCharFrame, renderer, mockInput, renderOnce } = await setupApp(110, 24)
-		for (const name of ["m", "s", "t", "x", "3"]) await press(mockInput, renderOnce, { kind: "key", name })
+		for (const name of ["m", "s", "t", "x", "4"]) await press(mockInput, renderOnce, { kind: "key", name })
 		expect(selectedNumber(captureCharFrame()), captureCharFrame()).toBe(1000)
 		for (const [query, title] of [
 			["choose theme", "Themes"],
@@ -748,5 +748,46 @@ describe("PR list scrolling", () => {
 		await press(mockInput, renderOnce, { kind: "key", name: "[" }, 3)
 		expect(selectedNumber(captureCharFrame())).toBe(numberFromIndex(0))
 		renderer.destroy()
+	})
+
+	test("Merge Queue tab opens with 3 and g q, shows positions and state, and supports dequeue via x", async () => {
+		const { mockInput, renderOnce, captureCharFrame, renderer } = await setupApp(120, 26)
+		try {
+			expect(await settle(renderOnce, () => captureCharFrame().includes("MERGE QUEUE 5 │")), captureCharFrame()).toBe(true)
+
+			// Switch to Merge Queue with 3
+			await press(mockInput, renderOnce, { kind: "key", name: "3" }, 4)
+			expect(await settle(renderOnce, () => captureCharFrame().includes("Merge queue #1")), captureCharFrame()).toBe(true)
+			const queueFrame = captureCharFrame()
+			expect(queueFrame).toContain("◆ mock-org/repo-0")
+			expect(queueFrame).toContain("#2000")
+			expect(queueFrame).toContain("#2001")
+			expect(queueFrame).toContain("Merge queue #1 (main)")
+			expect(queueFrame).toContain("x dequeue")
+
+			// Switch away with 1 and return with g q
+			await press(mockInput, renderOnce, { kind: "key", name: "1" }, 4)
+			expect(await settle(renderOnce, () => captureCharFrame().includes("Yesterday")), captureCharFrame()).toBe(true)
+			for (const name of ["g", "q"]) await press(mockInput, renderOnce, { kind: "key", name }, 3)
+			expect(await settle(renderOnce, () => captureCharFrame().includes("Merge queue #1")), captureCharFrame()).toBe(true)
+
+			// Press x to open dequeue confirmation modal, cancel with b
+			await press(mockInput, renderOnce, { kind: "key", name: "x" }, 3)
+			expect(await settle(renderOnce, () => captureCharFrame().includes("Dequeue  #2000")), captureCharFrame()).toBe(true)
+			await press(mockInput, renderOnce, { kind: "key", name: "b" }, 3)
+			expect(await settle(renderOnce, () => !captureCharFrame().includes("Dequeue  #2000")), captureCharFrame()).toBe(true)
+
+			// Press x then enter to actually dequeue #2000 and refresh count to 4
+			await press(mockInput, renderOnce, { kind: "key", name: "x" }, 3)
+			expect(await settle(renderOnce, () => captureCharFrame().includes("Dequeue  #2000")), captureCharFrame()).toBe(true)
+			await press(mockInput, renderOnce, { kind: "enter" }, 6)
+			expect(await settle(renderOnce, () => captureCharFrame().includes("MERGE QUEUE 4 │")), captureCharFrame()).toBe(true)
+			const afterDequeue = captureCharFrame()
+			const listBody = afterDequeue.split("\n").slice(4).join("\n")
+			expect(leftPaneNumbers(listBody), afterDequeue).toEqual([2001, 2002, 2010, 2011])
+			expect(afterDequeue).toContain("Merge queue #1 (main)")
+		} finally {
+			renderer.destroy()
+		}
 	})
 })

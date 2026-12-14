@@ -32,6 +32,7 @@ export interface ModalLayouts {
 	readonly Label: ModalRect
 	readonly ChangedFiles: ModalRect
 	readonly Close: ModalRect
+	readonly Dequeue: ModalRect
 	readonly DeleteComment: ModalRect
 	readonly PullRequestState: ModalRect
 	readonly Comment: ModalRect
@@ -64,6 +65,7 @@ export const computeModalLayouts = ({ contentWidth, terminalHeight, longestLabel
 		Label: label,
 		ChangedFiles: changedFiles,
 		Close: sized(46, 68, 12, 12),
+		Dequeue: sized(46, 68, 12, 12),
 		DeleteComment: sized(46, 68, 12, 12),
 		PullRequestState: sized(46, 68, 12, 9),
 		Comment: sized(46, 76, 8, 16),

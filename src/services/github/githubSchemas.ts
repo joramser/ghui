@@ -39,6 +39,15 @@ const RawLabelSchema = Schema.Struct({
 	color: OptionalNullableString,
 })
 
+export const RawMergeQueueEntrySchema = Schema.Struct({
+	id: OptionalNullableString,
+	position: Schema.Number,
+	state: Schema.String,
+	enqueuedAt: OptionalNullableString,
+	estimatedTimeToMerge: OptionalNullableNumber,
+	enqueuer: Schema.optionalKey(Schema.NullOr(Schema.Struct({ login: Schema.String }))),
+})
+
 // Fields every GraphQL search-node ("... on PullRequest", "... on Issue") shares.
 const RawItemSearchCommonFields = {
 	number: Schema.Number,
@@ -62,6 +71,7 @@ const feedbackFields = {
 const connection = <T extends Schema.Top>(node: T) => Schema.Struct({ nodes: Schema.Array(Schema.NullOr(node)) })
 const feedbackConnection = <T extends Schema.Top>(node: T) => Schema.Struct({ totalCount: Schema.Number, nodes: Schema.Array(Schema.NullOr(node)) })
 const RawPullRequestSummaryFields = {
+	id: OptionalNullableString,
 	assignees: Schema.optionalKey(connection(Schema.Struct({ login: Schema.String, isViewer: Schema.Boolean }))),
 	reviewRequests: Schema.optionalKey(
 		connection(
@@ -83,6 +93,7 @@ const RawPullRequestSummaryFields = {
 	isDraft: Schema.Boolean,
 	reviewDecision: NullableString,
 	autoMergeRequest: Schema.NullOr(Schema.Unknown),
+	mergeQueueEntry: Schema.optionalKey(Schema.NullOr(RawMergeQueueEntrySchema)),
 	merged: Schema.Boolean,
 	headRefOid: Schema.String,
 	headRefName: Schema.String,
@@ -173,6 +184,38 @@ export const PullRequestAdminMergeResponseSchema = Schema.Struct({
 		repository: Schema.Struct({
 			pullRequest: Schema.NullOr(Schema.Struct({ viewerCanMergeAsAdmin: Schema.Boolean, mergeQueue: Schema.NullOr(Schema.Struct({ id: Schema.String })) })),
 		}),
+	}),
+})
+
+export const RawRepositoryMergeQueueEntryNodeSchema = Schema.Struct({
+	...RawMergeQueueEntrySchema.fields,
+	pullRequest: Schema.NullOr(RawPullRequestSummaryNodeSchema),
+})
+
+export const RepositoryMergeQueueResponseSchema = Schema.Struct({
+	data: Schema.Struct({
+		repository: Schema.NullOr(
+			Schema.Struct({
+				defaultBranchRef: Schema.optionalKey(Schema.NullOr(Schema.Struct({ name: Schema.String }))),
+				mergeQueue: Schema.NullOr(
+					Schema.Struct({
+						entries: Schema.Struct({
+							nodes: Schema.Array(Schema.NullOr(RawRepositoryMergeQueueEntryNodeSchema)),
+						}),
+					}),
+				),
+			}),
+		),
+	}),
+})
+
+export const PullRequestNodeIdResponseSchema = Schema.Struct({
+	data: Schema.Struct({
+		repository: Schema.NullOr(
+			Schema.Struct({
+				pullRequest: Schema.NullOr(Schema.Struct({ id: Schema.String })),
+			}),
+		),
 	}),
 })
 
@@ -281,6 +324,8 @@ export const RepoLabelsResponseSchema = Schema.Array(
 
 export type RawPullRequestSummaryNode = Schema.Schema.Type<typeof RawPullRequestSummaryNodeSchema>
 export type RawPullRequestNode = Schema.Schema.Type<typeof RawPullRequestNodeSchema>
+export type RawMergeQueueEntry = Schema.Schema.Type<typeof RawMergeQueueEntrySchema>
+export type RawRepositoryMergeQueueResponse = Schema.Schema.Type<typeof RepositoryMergeQueueResponseSchema>
 export type RawCheckContext = Schema.Schema.Type<typeof RawCheckContextSchema>
 export type RawPullRequestComment = Schema.Schema.Type<typeof PullRequestCommentSchema>
 export type RawPullRequestFile = Schema.Schema.Type<typeof PullRequestFileSchema>
@@ -321,6 +366,7 @@ const STATUS_CHECK_FRAGMENT = `
         }`
 
 const SUMMARY_FIELDS_FRAGMENT = `
+        id
         number
         title
         isDraft
@@ -336,6 +382,7 @@ const SUMMARY_FIELDS_FRAGMENT = `
         } }
         reviewDecision
         autoMergeRequest { enabledAt }
+        mergeQueueEntry { id position state enqueuedAt estimatedTimeToMerge enqueuer { login } }
         state
         merged
         createdAt
@@ -387,6 +434,46 @@ query PullRequests($searchQuery: String!, $first: Int!, $after: String) {
       }
     }
     pageInfo { hasNextPage endCursor }
+  }
+}
+`
+
+export const repositoryMergeQueueQuery = `
+query RepositoryMergeQueue($owner: String!, $name: String!, $branch: String) {
+  repository(owner: $owner, name: $name) {
+    defaultBranchRef { name }
+    mergeQueue(branch: $branch) {
+      entries(first: 100) {
+        nodes {
+          id
+          position
+          state
+          enqueuedAt
+          estimatedTimeToMerge
+          enqueuer { login }
+          pullRequest {${SUMMARY_FIELDS_FRAGMENT}
+          }
+        }
+      }
+    }
+  }
+}
+`
+
+export const pullRequestNodeIdQuery = `
+query PullRequestNodeId($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      id
+    }
+  }
+}
+`
+
+export const dequeuePullRequestMutation = `
+mutation DequeuePullRequest($id: ID!) {
+  dequeuePullRequest(input: { id: $id }) {
+    clientMutationId
   }
 }
 `

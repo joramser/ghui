@@ -40,6 +40,7 @@ type Handoff =
 	| "openDiffCommentModal"
 	| "viewAuthored"
 	| "viewAssigned"
+	| "viewMergeQueue"
 
 const slots: Partial<Record<Handoff, () => void>> = {}
 

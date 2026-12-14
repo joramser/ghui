@@ -10,7 +10,7 @@
 
 export type ItemKind = "pullRequest"
 
-export const itemListModes = ["authored", "assigned"] as const
+export const itemListModes = ["authored", "assigned", "mergeQueue"] as const
 export type ItemListMode = (typeof itemListModes)[number]
 
 export interface ItemListInput<K extends ItemKind = ItemKind> {
@@ -27,6 +27,8 @@ const modeQualifier = (mode: ItemListMode): string => {
 			return "author:@me"
 		case "assigned":
 			return "assignee:@me"
+		case "mergeQueue":
+			return "is:queued"
 	}
 }
 

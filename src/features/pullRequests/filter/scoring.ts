@@ -8,7 +8,14 @@ import type { PullRequestItem } from "../model/domain.js"
 export const pullRequestFilterScore = (pullRequest: PullRequestItem, query: string): number | null => {
 	const normalized = query.trim().toLowerCase()
 	if (normalized.length === 0) return 0
-	const fields = [pullRequest.title, pullRequest.repository, pullRequest.author, pullRequest.headRefName, String(pullRequest.number)]
+	const fields = [
+		pullRequest.title,
+		pullRequest.repository,
+		pullRequest.author,
+		pullRequest.headRefName,
+		String(pullRequest.number),
+		...(pullRequest.mergeQueue ? [pullRequest.mergeQueue.state.replace(/_/g, " "), pullRequest.mergeQueue.branch] : []),
+	]
 	const scores = fields.flatMap((field, index) => {
 		const matchIndex = field.toLowerCase().indexOf(normalized)
 		return matchIndex >= 0 ? [index * 1000 + matchIndex] : []

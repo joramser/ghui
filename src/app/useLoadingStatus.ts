@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import type { CloseModalState, LabelModalState, MergeModalState, PullRequestStateModalState, SubmitReviewModalState } from "./modals/types.js"
+import type { CloseModalState, DequeueModalState, LabelModalState, MergeModalState, PullRequestStateModalState, SubmitReviewModalState } from "./modals/types.js"
 import type { PullRequestDiffState } from "../features/pullRequests/diff/diff.js"
 import type { DetailHydrationState } from "../features/pullRequests/detail/useDetailHydration.js"
 import { SPINNER_FRAMES } from "../ui/spinner.js"
@@ -24,6 +24,7 @@ export interface UseLoadingStatusInput {
 	readonly selectedDiffState: PullRequestDiffState | undefined
 	readonly labelModal: LabelModalState
 	readonly closeModal: CloseModalState
+	readonly dequeueModal: DequeueModalState
 	readonly pullRequestStateModal: PullRequestStateModalState
 	readonly mergeModal: MergeModalState
 	readonly submitReviewModal: SubmitReviewModalState
@@ -53,6 +54,7 @@ export const useLoadingStatus = ({
 	selectedDiffState,
 	labelModal,
 	closeModal,
+	dequeueModal,
 	pullRequestStateModal,
 	mergeModal,
 	submitReviewModal,
@@ -72,6 +74,7 @@ export const useLoadingStatus = ({
 		selectedCommentsStatus === "loading" ||
 		labelModal.loading ||
 		closeModal.running ||
+		dequeueModal.running ||
 		pullRequestStateModal.running ||
 		mergeModal.loading ||
 		mergeModal.running ||

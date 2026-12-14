@@ -48,6 +48,18 @@ export interface CloseModalState {
 	readonly error: string | null
 }
 
+export interface DequeueModalState {
+	readonly repository: string | null
+	readonly number: number | null
+	readonly title: string
+	readonly url: string | null
+	readonly pullRequestId: string | null
+	readonly position: number | null
+	readonly branch: string | null
+	readonly running: boolean
+	readonly error: string | null
+}
+
 export interface PullRequestStateModalState {
 	readonly repository: string | null
 	readonly number: number | null
@@ -169,6 +181,18 @@ export const initialCloseModalState: CloseModalState = {
 	error: null,
 }
 
+export const initialDequeueModalState: DequeueModalState = {
+	repository: null,
+	number: null,
+	title: "",
+	url: null,
+	pullRequestId: null,
+	position: null,
+	branch: null,
+	running: false,
+	error: null,
+}
+
 export const initialPullRequestStateModalState: PullRequestStateModalState = {
 	repository: null,
 	number: null,
@@ -237,6 +261,7 @@ export type Modal = Data.TaggedEnum<{
 	None: {}
 	Label: LabelModalState
 	Close: CloseModalState
+	Dequeue: DequeueModalState
 	PullRequestState: PullRequestStateModalState
 	Merge: MergeModalState
 	Comment: CommentModalState
@@ -257,6 +282,7 @@ export type ModalState<Tag extends Exclude<ModalTag, "None">> = Omit<Extract<Mod
 export const modalInitialStates = {
 	Label: initialLabelModalState,
 	Close: initialCloseModalState,
+	Dequeue: initialDequeueModalState,
 	PullRequestState: initialPullRequestStateModalState,
 	Merge: initialMergeModalState,
 	Comment: initialCommentModalState,

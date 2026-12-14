@@ -2,10 +2,12 @@ import { Schema } from "effect"
 import {
 	type CheckItem,
 	type CreatePullRequestCommentInput,
+	type MergeQueueEntryState,
 	type Mergeable,
 	type PullRequestComment,
 	type PullRequestItem,
 	type PullRequestMergeInfo,
+	type PullRequestMergeQueueEntry,
 	type PullRequestReviewComment,
 	type RepositoryMergeMethods,
 	type ReviewStatus,
@@ -25,10 +27,12 @@ import {
 	type PullRequestFilesResponseSchema,
 	type RawCheckContext,
 	RawCheckContextSchema,
+	type RawMergeQueueEntry,
 	type RawPullRequestComment,
 	type RawPullRequestFile,
 	type RawPullRequestNode,
 	type RawPullRequestSummaryNode,
+	type RawRepositoryMergeQueueResponse,
 	type RawRunJob,
 	type RawRunStep,
 	type RawWorkflowRun,
@@ -86,6 +90,27 @@ const MERGEABLE_BY_RAW: Record<string, Mergeable> = {
 }
 
 export const normalizeMergeable = (value: string): Mergeable => MERGEABLE_BY_RAW[value] ?? "unknown"
+
+const MERGE_QUEUE_STATE_BY_RAW: Record<string, MergeQueueEntryState> = {
+	QUEUED: "queued",
+	AWAITING_CHECKS: "awaiting_checks",
+	MERGEABLE: "mergeable",
+	UNMERGEABLE: "unmergeable",
+	LOCKED: "locked",
+}
+
+export const normalizeMergeQueueEntryState = (value: string): MergeQueueEntryState => MERGE_QUEUE_STATE_BY_RAW[value.toUpperCase()] ?? "queued"
+
+export const parseMergeQueueEntry = (entry: RawMergeQueueEntry, branch: string, pullRequestId: string | null): PullRequestMergeQueueEntry => ({
+	id: entry.id ?? null,
+	pullRequestId,
+	branch,
+	position: entry.position,
+	state: normalizeMergeQueueEntryState(entry.state),
+	enqueuedAt: normalizeDate(entry.enqueuedAt),
+	estimatedTimeToMergeSeconds: entry.estimatedTimeToMerge ?? null,
+	enqueuer: entry.enqueuer?.login ?? null,
+})
 
 // ---------------------------------------------------------------------------
 // Check rollup
@@ -195,6 +220,7 @@ const sizedAvatarUrl = (url: string | null | undefined, size = 64): string | und
 export const parsePullRequestSummary = (item: RawPullRequestSummaryNode): PullRequestItem => {
 	const checkInfo = getCheckInfoFromContexts(item.statusCheckRollup?.contexts.nodes ?? [])
 	const authorAvatarUrl = sizedAvatarUrl(item.author?.avatarUrl)
+	const mergeQueue = item.mergeQueueEntry ? parseMergeQueueEntry(item.mergeQueueEntry, item.baseRefName, item.id ?? null) : undefined
 	return {
 		repository: item.repository.nameWithOwner,
 		author: item.author?.login ?? "unknown",
@@ -217,12 +243,31 @@ export const parsePullRequestSummary = (item: RawPullRequestSummaryNode): PullRe
 		checkSummary: checkInfo.checkSummary,
 		checks: checkInfo.checks,
 		autoMergeEnabled: item.autoMergeRequest !== null,
+		...(mergeQueue ? { mergeQueue } : {}),
 		detailLoaded: false,
 		createdAt: new Date(item.createdAt),
 		updatedAt: new Date(item.updatedAt),
 		closedAt: normalizeDate(item.closedAt),
 		url: item.url,
 	}
+}
+
+export const parseRepositoryMergeQueueEntries = (response: RawRepositoryMergeQueueResponse, requestedBranch: string | null): readonly PullRequestItem[] => {
+	const repo = response.data.repository
+	const nodes = repo?.mergeQueue?.entries.nodes
+	if (!nodes || nodes.length === 0) return []
+	const defaultBranch = repo.defaultBranchRef?.name ?? requestedBranch ?? "main"
+	const items: PullRequestItem[] = []
+	for (const node of nodes) {
+		if (!node?.pullRequest) continue
+		const parsed = parsePullRequestSummary(node.pullRequest)
+		const branch = requestedBranch ?? (parsed.baseRefName || defaultBranch)
+		items.push({
+			...parsed,
+			mergeQueue: parseMergeQueueEntry(node, branch, node.pullRequest.id ?? null),
+		})
+	}
+	return items.sort((left, right) => (left.mergeQueue?.position ?? Number.MAX_SAFE_INTEGER) - (right.mergeQueue?.position ?? Number.MAX_SAFE_INTEGER))
 }
 
 export const parsePullRequest = (item: RawPullRequestNode): PullRequestItem => {

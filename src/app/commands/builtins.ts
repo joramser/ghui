@@ -39,6 +39,7 @@ import {
 	noOpenPullRequestReasonAtom,
 	noPullRequestReasonAtom,
 	noSelectedItemReasonAtom,
+	notInMergeQueueReasonAtom,
 	ownCommentReasonAtom,
 	pullRequestRefreshTitleAtom,
 	selectedCommentReasonAtom,
@@ -54,15 +55,30 @@ import {
 import { invokeHandoff } from "./handoffs.js"
 import { defineCommand, type CommandDefinition } from "./registry.js"
 
-const queueModeHandoffKey = (mode: PullRequestUserQueueMode) => (mode === "authored" ? ("viewAuthored" as const) : ("viewAssigned" as const))
+const queueModeHandoffKey = (mode: PullRequestUserQueueMode) => {
+	switch (mode) {
+		case "authored":
+			return "viewAuthored" as const
+		case "assigned":
+			return "viewAssigned" as const
+		case "mergeQueue":
+			return "viewMergeQueue" as const
+	}
+}
+
+const queueViewTitle = (mode: PullRequestUserQueueMode) => {
+	if (mode === "authored") return "Show My PRs"
+	if (mode === "mergeQueue") return "Show Merge Queue"
+	return queueViewTitleFor(mode)
+}
 
 const queueViewCommands = pullRequestQueueModes.map((mode): CommandDefinition =>
 	defineCommand({
 		id: `view.${mode}`,
-		title: mode === "authored" ? "Show My PRs" : queueViewTitleFor(mode),
+		title: queueViewTitle(mode),
 		scope: "View",
 		subtitle: queueViewSubtitleAtom(mode),
-		keywords: [mode, "queue", "view"],
+		keywords: mode === "mergeQueue" ? ["merge", "queue", "view", "mergeQueue"] : [mode, "queue", "view"],
 		disabledReason: queueViewAlreadyActiveReasonAtom(mode),
 		run: Effect.sync(() => invokeHandoff(queueModeHandoffKey(mode))),
 	}),
@@ -254,6 +270,33 @@ export const globalCommands: readonly CommandDefinition[] = [
 					number: pr.number,
 					title: pr.title,
 					url: pr.url,
+					running: false,
+					error: null,
+				}),
+			)
+		}),
+	}),
+	defineCommand({
+		id: "pull.dequeue",
+		title: "Remove from merge queue",
+		scope: "Pull request",
+		subtitle: selectedPullRequestLabelAtom,
+		shortcut: "x",
+		keywords: ["merge", "queue", "dequeue", "remove", "cancel"],
+		disabledReason: notInMergeQueueReasonAtom,
+		run: Effect.gen(function* () {
+			const pr = yield* Atom.get(selectedPullRequestAtom)
+			if (!pr?.mergeQueue) return
+			yield* Atom.set(
+				activeModalAtom,
+				Modal.Dequeue({
+					repository: pr.repository,
+					number: pr.number,
+					title: pr.title,
+					url: pr.url,
+					pullRequestId: pr.mergeQueue.pullRequestId,
+					position: pr.mergeQueue.position,
+					branch: pr.mergeQueue.branch,
 					running: false,
 					error: null,
 				}),

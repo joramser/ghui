@@ -1,5 +1,5 @@
 import type { AppCommand } from "../commands/palette.js"
-import type { DiffCommentSide, PullRequestComment } from "../../features/pullRequests/model/domain.js"
+import type { DiffCommentSide, PullRequestComment, PullRequestItem } from "../../features/pullRequests/model/domain.js"
 import type { ChangedFilesModalState, CommandPaletteState, LabelModalState, MergeModalState, SubmitReviewModalState, ThemeModalState } from "../modals/types.js"
 import { canEditComment } from "../../features/pullRequests/comments/useCommentMutations.js"
 import type { RunsViewCtx } from "./runsView.js"
@@ -12,6 +12,7 @@ export interface UseAppKeymapInput {
 
 	// Active flags
 	readonly closeModalActive: boolean
+	readonly dequeueModalActive: boolean
 	readonly pullRequestStateModalActive: boolean
 	readonly mergeModalActive: boolean
 	readonly commentThreadModalActive: boolean
@@ -41,6 +42,7 @@ export interface UseAppKeymapInput {
 	// Modal action handlers
 	readonly closeActiveModal: () => void
 	readonly confirmCloseModal: () => void
+	readonly confirmDequeueModal: () => void
 	readonly confirmPullRequestStateChange: () => void
 	readonly movePullRequestStateSelection: () => void
 	readonly cancelOrCloseMergeModal: () => void
@@ -105,7 +107,7 @@ export interface UseAppKeymapInput {
 
 	// List nav
 	readonly visiblePullRequestsLength: number
-	readonly selectedPullRequest: unknown | null
+	readonly selectedPullRequest: PullRequestItem | null
 	readonly loadMoreRowSelected: boolean
 	readonly loadMorePullRequests: () => boolean | Promise<void> | void
 	readonly switchQueueMode: (delta: 1 | -1) => void
@@ -139,6 +141,7 @@ export const useAppKeymap = (i: UseAppKeymapInput): void => {
 		ctxInput: {
 			flags: {
 				closeModalActive: i.closeModalActive,
+				dequeueModalActive: i.dequeueModalActive,
 				pullRequestStateModalActive: i.pullRequestStateModalActive,
 				mergeModalActive: i.mergeModalActive,
 				commentThreadModalActive: i.commentThreadModalActive,
@@ -164,6 +167,7 @@ export const useAppKeymap = (i: UseAppKeymapInput): void => {
 					(i.themeModalActive && i.themeModal.filterMode),
 			},
 			closeModal: { closeActiveModal: i.closeActiveModal, confirmCloseModal: i.confirmCloseModal },
+			dequeueModal: { closeActiveModal: i.closeActiveModal, confirmDequeueModal: i.confirmDequeueModal },
 			pullRequestStateModal: {
 				closeActiveModal: i.closeActiveModal,
 				confirmPullRequestStateChange: i.confirmPullRequestStateChange,
@@ -254,6 +258,7 @@ export const useAppKeymap = (i: UseAppKeymapInput): void => {
 				hasFilter: i.filterQuery.length > 0,
 				surfaces: i.workspaceTabSurfaces,
 				canScrollDetailPreview: i.selectedPullRequest !== null,
+				canDequeueSelected: i.selectedPullRequest?.mergeQueue !== undefined,
 				runCommandById: i.runCommandById,
 				openSelection: () => {
 					if (i.loadMoreRowSelected) i.loadMorePullRequests()

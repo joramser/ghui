@@ -7,6 +7,7 @@ export interface BuildListNavCtxInput {
 	readonly hasFilter: boolean
 	readonly surfaces: readonly WorkspaceTab[]
 	readonly canScrollDetailPreview: boolean
+	readonly canDequeueSelected: boolean
 	readonly runCommandById: (id: string) => void
 	readonly openSelection: () => void
 	readonly switchQueueMode: (delta: 1 | -1) => void
@@ -30,6 +31,7 @@ export const buildListNavCtx = (input: BuildListNavCtxInput): ListNavCtx => ({
 	hasFilter: input.hasFilter,
 	surfaces: input.surfaces,
 	canScrollDetailPreview: input.canScrollDetailPreview,
+	canDequeueSelected: input.canDequeueSelected,
 	runCommandById: input.runCommandById,
 	openSelection: input.openSelection,
 	switchQueueMode: input.switchQueueMode,

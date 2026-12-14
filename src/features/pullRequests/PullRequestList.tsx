@@ -1,10 +1,10 @@
 import { TextAttributes } from "@opentui/core"
 import type { LoadStatus, PullRequestItem } from "./model/domain.js"
-import { calendarDaysAgo, daysOpen } from "./date.js"
+import { calendarDaysAgo, daysOpen, formatQueueAge } from "./date.js"
 import { colors } from "../../preferences/colors.js"
 import { SelectableRow, useHoverState } from "../../ui/SelectableRow.js"
 import { fitCell, MatchedCell, PlainLine, SectionTitle, TextLine } from "../../ui/primitives.js"
-import { authoredGroups, pullRequestRowDisplay, repoColor, reviewIcon } from "./presentation.js"
+import { authoredGroups, mergeQueueStateIcon, pullRequestRowDisplay, repoColor, reviewIcon } from "./presentation.js"
 
 export type PullRequestGroups = Array<[string, PullRequestItem[]]>
 
@@ -18,22 +18,31 @@ export type PullRequestListRow =
 	| {
 			readonly _tag: "pull-request"
 			readonly pullRequest: PullRequestItem
+			readonly posWidth: number
 			readonly numberWidth: number
 			readonly ageWidth: number
 			readonly authored: boolean
+			readonly mergeQueue: boolean
 			readonly compact: boolean
 	  }
 	| { readonly _tag: "load-more"; readonly text: string }
 
 const GROUP_ICON = "◆"
 
-const getRowLayout = (contentWidth: number, numberWidth: number, ageWidth: number) => {
+const getRowLayout = (contentWidth: number, posWidth: number, numberWidth: number, ageWidth: number) => {
 	const reviewWidth = 1
 	const feedbackWidth = 2
 	const checkWidth = 2
-	const fixedWidth = 2 + reviewWidth + 1 + numberWidth + 1 + feedbackWidth + ageWidth + checkWidth
+	const posSpace = posWidth > 0 ? posWidth + 1 : 0
+	const fixedWidth = 2 + reviewWidth + 1 + posSpace + numberWidth + 1 + feedbackWidth + ageWidth + checkWidth
 	const titleWidth = Math.max(8, contentWidth - fixedWidth)
-	return { reviewWidth, feedbackWidth, checkWidth, ageWidth, numberWidth, titleWidth }
+	return { reviewWidth, posWidth, feedbackWidth, checkWidth, ageWidth, numberWidth, titleWidth }
+}
+
+const groupPositionWidth = (pullRequests: readonly PullRequestItem[], mergeQueue: boolean) => {
+	if (!mergeQueue || pullRequests.length === 0) return 0
+	const maxLen = Math.max(...pullRequests.map((pr) => (pr.mergeQueue ? String(pr.mergeQueue.position).length : 1)))
+	return Math.max(1, maxLen)
 }
 
 const groupNumberWidth = (pullRequests: readonly PullRequestItem[]) => {
@@ -42,9 +51,14 @@ const groupNumberWidth = (pullRequests: readonly PullRequestItem[]) => {
 	return maxLen + 1
 }
 
-const groupAgeWidth = (pullRequests: readonly PullRequestItem[], authored: boolean) => {
+const rowAgeText = (pr: PullRequestItem, authored: boolean, mergeQueue: boolean) => {
+	if (mergeQueue) return pr.mergeQueue?.enqueuedAt ? formatQueueAge(pr.mergeQueue.enqueuedAt) : ""
+	return `${authored ? calendarDaysAgo(pr.createdAt) : daysOpen(pr.updatedAt)}d`
+}
+
+const groupAgeWidth = (pullRequests: readonly PullRequestItem[], authored: boolean, mergeQueue: boolean) => {
 	if (pullRequests.length === 0) return 4
-	const maxLen = Math.max(...pullRequests.map((pr) => `${authored ? calendarDaysAgo(pr.createdAt) : daysOpen(pr.updatedAt)}d`.length))
+	const maxLen = Math.max(...pullRequests.map((pr) => rowAgeText(pr, authored, mergeQueue).length))
 	return Math.max(4, maxLen + 1)
 }
 
@@ -69,6 +83,7 @@ export const buildPullRequestListRows = ({
 	showTitle = true,
 	showRepositoryGroups = true,
 	compact = false,
+	mergeQueueMode = false,
 }: {
 	readonly groups: PullRequestGroups
 	readonly status: LoadStatus
@@ -81,18 +96,24 @@ export const buildPullRequestListRows = ({
 	readonly showTitle?: boolean
 	readonly showRepositoryGroups?: boolean
 	readonly compact?: boolean
+	readonly mergeQueueMode?: boolean
 }): readonly PullRequestListRow[] => {
 	const itemCount = groups.reduce((count, [, pullRequests]) => count + pullRequests.length, 0)
 	const rows: PullRequestListRow[] = showTitle ? [{ _tag: "title" }] : []
-	if (status === "loading" && itemCount === 0) rows.push({ _tag: "message", text: "- Loading pull requests...", color: colors.muted })
+	if (status === "loading" && itemCount === 0) rows.push({ _tag: "message", text: mergeQueueMode ? "- Loading merge queue..." : "- Loading pull requests...", color: colors.muted })
 	if (status === "error") rows.push({ _tag: "message", text: `- ${error ?? "Could not load pull requests."}`, color: colors.error })
 	if (status === "ready" && itemCount === 0)
-		rows.push({ _tag: "message", text: filterText.length > 0 ? "- No matching pull requests." : "- No open pull requests.", color: colors.muted })
+		rows.push({
+			_tag: "message",
+			text: filterText.length > 0 ? "- No matching pull requests." : mergeQueueMode ? "- No pull requests in merge queue." : "- No open pull requests.",
+			color: colors.muted,
+		})
 	for (const [label, pullRequests] of groups) {
 		if (showRepositoryGroups) rows.push({ _tag: "group", label })
+		const posWidth = groupPositionWidth(pullRequests, mergeQueueMode)
 		const numberWidth = groupNumberWidth(pullRequests)
 		const authored = authoredGroups.some((date) => date === label)
-		const ageWidth = groupAgeWidth(pullRequests, authored)
+		const ageWidth = groupAgeWidth(pullRequests, authored, mergeQueueMode)
 		const showRepoHeadings = showRepositoryGroups && pullRequests.some((pr) => pr.repository !== pullRequests[0]?.repository)
 		let previousRepo: string | undefined
 		for (const pullRequest of pullRequests) {
@@ -100,7 +121,7 @@ export const buildPullRequestListRows = ({
 				rows.push({ _tag: "repository", groupLabel: label, repository: pullRequest.repository })
 				previousRepo = pullRequest.repository
 			}
-			rows.push({ _tag: "pull-request", pullRequest, numberWidth, ageWidth, authored, compact })
+			rows.push({ _tag: "pull-request", pullRequest, posWidth, numberWidth, ageWidth, authored, mergeQueue: mergeQueueMode, compact })
 		}
 	}
 	if (status === "ready" && itemCount > 0 && (hasMore || isLoadingMore)) {
@@ -130,9 +151,12 @@ const PullRequestRow = ({
 	selected,
 	hovered,
 	contentWidth,
+	posColWidth,
 	numWidth,
 	ageColWidth,
 	authored,
+	mergeQueue,
+	username,
 	filterText,
 	compact,
 	showInlineAuthor,
@@ -143,24 +167,28 @@ const PullRequestRow = ({
 	selected: boolean
 	hovered: boolean
 	contentWidth: number
+	posColWidth: number
 	numWidth: number
 	ageColWidth: number
 	authored: boolean
+	mergeQueue: boolean
+	username: string | null
 	filterText: string
 	compact: boolean
 	showInlineAuthor: boolean
 	onSelect: () => void
 	onHoverChange: (hovered: boolean) => void
 }) => {
-	const ageText = `${authored ? calendarDaysAgo(pullRequest.createdAt) : daysOpen(pullRequest.updatedAt)}d`
+	const ageText = rowAgeText(pullRequest, authored, mergeQueue)
 	const title = pullRequest.title.trim()
 	const feedback = pullRequest.inbox?.feedback
 	const feedbackText = feedback === "yes" ? " •" : feedback === "unknown" ? " ?" : "  "
 	const feedbackFg = feedback === "yes" ? colors.accent : colors.muted
-	const { reviewWidth, feedbackWidth, checkWidth, ageWidth, numberWidth, titleWidth } = getRowLayout(contentWidth, numWidth, ageColWidth)
-	const rowWidth = 2 + reviewWidth + 1 + numberWidth + 1 + titleWidth + feedbackWidth + ageWidth + checkWidth
+	const { reviewWidth, posWidth, feedbackWidth, checkWidth, ageWidth, numberWidth, titleWidth } = getRowLayout(contentWidth, posColWidth, numWidth, ageColWidth)
+	const posSpace = posWidth > 0 ? posWidth + 1 : 0
+	const rowWidth = 2 + reviewWidth + 1 + posSpace + numberWidth + 1 + titleWidth + feedbackWidth + ageWidth + checkWidth
 	const fillerWidth = Math.max(0, contentWidth - rowWidth)
-	const metaIndentWidth = 2 + reviewWidth + 1
+	const metaIndentWidth = 2 + reviewWidth + 1 + posSpace
 	const metaWidth = Math.max(8, contentWidth - metaIndentWidth)
 	const branchText =
 		pullRequest.headRefName === pullRequest.baseRefName
@@ -168,7 +196,10 @@ const PullRequestRow = ({
 			: pullRequest.baseRefName === pullRequest.defaultBranchName
 				? pullRequest.headRefName
 				: `${pullRequest.headRefName} → ${pullRequest.baseRefName}`
-	const display = pullRequestRowDisplay(pullRequest, selected)
+	const display = pullRequestRowDisplay(pullRequest, selected, mergeQueue)
+	const icon = mergeQueue && pullRequest.mergeQueue ? mergeQueueStateIcon(pullRequest.mergeQueue.state) : reviewIcon(pullRequest)
+	const isOwnPullRequest = username !== null && pullRequest.author.toLowerCase() === username.toLowerCase()
+	const positionText = mergeQueue && pullRequest.mergeQueue ? String(pullRequest.mergeQueue.position) : ""
 	const visibleBadge = display.badge && titleWidth - (display.badge.text.length + 1) >= 10 ? display.badge : null
 	const badgeSpace = visibleBadge ? visibleBadge.text.length + 1 : 0
 	const bodyWidth = titleWidth - badgeSpace
@@ -184,8 +215,14 @@ const PullRequestRow = ({
 				<>
 					<TextLine width={contentWidth} fg={display.rowFg} bg={rowBg}>
 						<span fg={colors.accent}>{selected ? "▸ " : "  "}</span>
-						<span fg={display.indicatorFg}>{fitCell(reviewIcon(pullRequest), reviewWidth)}</span>
+						<span fg={display.indicatorFg}>{fitCell(icon, reviewWidth)}</span>
 						<span> </span>
+						{posWidth > 0 ? (
+							<>
+								<span fg={selected || isOwnPullRequest ? colors.accent : colors.muted}>{fitCell(positionText, posWidth, "right")}</span>
+								<span> </span>
+							</>
+						) : null}
 						<span fg={display.numberFg}>
 							<MatchedCell text={`#${pullRequest.number}`} width={numberWidth} query={filterText} align="right" />
 						</span>
@@ -194,7 +231,7 @@ const PullRequestRow = ({
 							<MatchedCell text={title} width={titleTextWidth} query={filterText} />
 						</span>
 						{inlineAuthorWidth > 0 ? (
-							<span fg={colors.muted}>
+							<span fg={mergeQueue && isOwnPullRequest ? colors.accent : colors.muted}>
 								{" "}
 								<MatchedCell text={authorText} width={inlineAuthorWidth} query={filterText} />
 							</span>
@@ -241,6 +278,8 @@ export const PullRequestList = ({
 	showRepositoryGroups = true,
 	compact = false,
 	showInlineAuthor = false,
+	mergeQueueMode = false,
+	username = null,
 }: {
 	groups: PullRequestGroups
 	selectedUrl: string | null
@@ -259,6 +298,8 @@ export const PullRequestList = ({
 	showRepositoryGroups?: boolean
 	compact?: boolean
 	showInlineAuthor?: boolean
+	mergeQueueMode?: boolean
+	username?: string | null
 }) => {
 	const rows = buildPullRequestListRows({
 		groups,
@@ -272,6 +313,7 @@ export const PullRequestList = ({
 		showTitle,
 		showRepositoryGroups,
 		compact,
+		mergeQueueMode,
 	})
 	const { isHovered, onHoverChange } = useHoverState<string>()
 
@@ -309,9 +351,12 @@ export const PullRequestList = ({
 						selected={pullRequestUrl === selectedUrl}
 						hovered={isHovered(pullRequestUrl)}
 						contentWidth={contentWidth}
+						posColWidth={row.posWidth}
 						numWidth={row.numberWidth}
 						ageColWidth={row.ageWidth}
 						authored={row.authored}
+						mergeQueue={row.mergeQueue}
+						username={username}
 						filterText={filterText}
 						compact={row.compact}
 						showInlineAuthor={showInlineAuthor}

@@ -7,6 +7,7 @@ export type WorkspaceTab = (typeof workspaceTabs)[number]
 export const workspaceTabLabels: Record<WorkspaceTab, string> = {
 	authored: "MY PRs",
 	assigned: "ASSIGNED",
+	mergeQueue: "MERGE QUEUE",
 }
 
 export const pullRequestTab = (view: PullRequestView): WorkspaceTab => view.mode

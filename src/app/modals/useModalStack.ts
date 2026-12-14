@@ -9,6 +9,7 @@ import {
 	initialCommandPaletteState,
 	initialCommentModalState,
 	initialDeleteCommentModalState,
+	initialDequeueModalState,
 	initialLabelModalState,
 	initialMergeModalState,
 	initialModal,
@@ -20,6 +21,7 @@ import {
 	type CommandPaletteState,
 	type CommentModalState,
 	type DeleteCommentModalState,
+	type DequeueModalState,
 	type LabelModalState,
 	type MergeModalState,
 	type PullRequestStateModalState,
@@ -32,6 +34,7 @@ export interface ModalStack {
 	readonly closeActiveModal: () => void
 	readonly labelModalActive: boolean
 	readonly closeModalActive: boolean
+	readonly dequeueModalActive: boolean
 	readonly pullRequestStateModalActive: boolean
 	readonly mergeModalActive: boolean
 	readonly commentModalActive: boolean
@@ -43,6 +46,7 @@ export interface ModalStack {
 	readonly commandPaletteActive: boolean
 	readonly labelModal: LabelModalState
 	readonly closeModal: CloseModalState
+	readonly dequeueModal: DequeueModalState
 	readonly pullRequestStateModal: PullRequestStateModalState
 	readonly mergeModal: MergeModalState
 	readonly commentModal: CommentModalState
@@ -52,6 +56,7 @@ export interface ModalStack {
 	readonly themeModal: ThemeModalState
 	readonly commandPalette: CommandPaletteState
 	readonly setLabelModal: ReturnType<typeof makeModalSetter<"Label">>
+	readonly setDequeueModal: ReturnType<typeof makeModalSetter<"Dequeue">>
 	readonly setPullRequestStateModal: ReturnType<typeof makeModalSetter<"PullRequestState">>
 	readonly setMergeModal: ReturnType<typeof makeModalSetter<"Merge">>
 	readonly setCommentModal: ReturnType<typeof makeModalSetter<"Comment">>
@@ -83,6 +88,7 @@ export const useModalStack = (): ModalStack => {
 	const closeActiveModal = () => setActiveModal(initialModal)
 	const labelModalActive = Modal.$is("Label")(activeModal)
 	const closeModalActive = Modal.$is("Close")(activeModal)
+	const dequeueModalActive = Modal.$is("Dequeue")(activeModal)
 	const pullRequestStateModalActive = Modal.$is("PullRequestState")(activeModal)
 	const mergeModalActive = Modal.$is("Merge")(activeModal)
 	const commentModalActive = Modal.$is("Comment")(activeModal)
@@ -97,6 +103,7 @@ export const useModalStack = (): ModalStack => {
 		closeActiveModal,
 		labelModalActive,
 		closeModalActive,
+		dequeueModalActive,
 		pullRequestStateModalActive,
 		mergeModalActive,
 		commentModalActive,
@@ -108,6 +115,7 @@ export const useModalStack = (): ModalStack => {
 		commandPaletteActive,
 		labelModal: labelModalActive ? activeModal : initialLabelModalState,
 		closeModal: closeModalActive ? activeModal : initialCloseModalState,
+		dequeueModal: dequeueModalActive ? activeModal : initialDequeueModalState,
 		pullRequestStateModal: pullRequestStateModalActive ? activeModal : initialPullRequestStateModalState,
 		mergeModal: mergeModalActive ? activeModal : initialMergeModalState,
 		commentModal: commentModalActive ? activeModal : initialCommentModalState,
@@ -117,6 +125,7 @@ export const useModalStack = (): ModalStack => {
 		themeModal: themeModalActive ? activeModal : initialThemeModalState,
 		commandPalette: commandPaletteActive ? activeModal : initialCommandPaletteState,
 		setLabelModal: makeModalSetter(setActiveModal, "Label"),
+		setDequeueModal: makeModalSetter(setActiveModal, "Dequeue"),
 		setPullRequestStateModal: makeModalSetter(setActiveModal, "PullRequestState"),
 		setMergeModal: makeModalSetter(setActiveModal, "Merge"),
 		setCommentModal: makeModalSetter(setActiveModal, "Comment"),

@@ -258,8 +258,9 @@ export const usePullRequestSurface = (input: UsePullRequestSurfaceInput): PullRe
 				hasMore: loadMoreSlotAvailable,
 				isLoadingMore: isLoadingMorePullRequests,
 				compact: true,
+				mergeQueueMode: activeView.mode === "mergeQueue",
 			}),
-		[visibleGroups, pullRequestStatus, pullRequestError, visibleFilterText, loadedPullRequestCount, loadMoreSlotAvailable, isLoadingMorePullRequests],
+		[activeView.mode, visibleGroups, pullRequestStatus, pullRequestError, visibleFilterText, loadedPullRequestCount, loadMoreSlotAvailable, isLoadingMorePullRequests],
 	)
 	const selectedPullRequestRowIndex = pullRequestListRowIndex(pullRequestListRows, selectedPullRequest?.url ?? null, loadMoreRowSelected)
 

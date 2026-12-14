@@ -9,15 +9,17 @@ import { resolveItemLoad } from "../../item/load.js"
 import { loadItemQueue } from "../../item/queue.js"
 import { initialRetryProgress, retryItemQueueFirstPage, type RetryProgress } from "../../item/retry.js"
 import { freshPullRequestLoad, mergePullRequestDetail } from "./model/pullRequestCache.js"
+import { extractMergeQueueTargets } from "./model/mergeQueueTargets.js"
 import type { PullRequestLoad } from "./model/pullRequestLoad.js"
 import { activePullRequestViews, initialPullRequestView, type PullRequestView, viewCacheKey, viewToListInput } from "./model/pullRequestViews.js"
+import { loadStoredMergeQueueRepos } from "../../preferences/themeStore.js"
 import { CacheService } from "../../services/CacheService.js"
 import { GitHubService } from "../../services/github/GitHubService.js"
 import { githubRuntime, pullRequestPageSize } from "../../services/runtime.js"
 import { effectiveFilterQueryAtom } from "./filter/atoms.js"
 import { filterByScore, pullRequestFilterScore } from "./filter/scoring.js"
 import { selectedIndexAtom } from "./selection.js"
-import { groupAuthored, groupAssignments } from "./presentation.js"
+import { groupAuthored, groupAssignments, groupMergeQueue } from "./presentation.js"
 import { shouldRetryPullRequestQueueFetch } from "./retryPolicy.js"
 
 // === UI cache atoms ===
@@ -45,7 +47,11 @@ export const queueSelectionAtom = Atom.make<Partial<Record<string, number>>>({})
 // === Data-fetching atoms ===
 //
 
-const loadPullRequestQueue = Effect.fnUntraced(function* (view: PullRequestView, isForeground: () => boolean) {
+const AUTHORED_VIEW: PullRequestView = { _tag: "Queue", mode: "authored", repository: null }
+const ASSIGNED_VIEW: PullRequestView = { _tag: "Queue", mode: "assigned", repository: null }
+export const MERGE_QUEUE_VIEW: PullRequestView = { _tag: "Queue", mode: "mergeQueue", repository: null }
+
+const loadPullRequestQueue = Effect.fnUntraced(function* (view: PullRequestView, isForeground: () => boolean, get: Atom.AtomContext) {
 	const github = yield* GitHubService
 	const cacheService = yield* CacheService
 	const cacheKey = viewCacheKey(view)
@@ -58,6 +64,22 @@ const loadPullRequestQueue = Effect.fnUntraced(function* (view: PullRequestView,
 		writeCached: (viewer, queueLoad) => cacheService.writeQueue(viewer, queueLoad),
 		fetchFirstPage: (queueView) =>
 			Effect.gen(function* () {
+				if (queueView.mode === "mergeQueue") {
+					const [configured, authoredLoad, assignedLoad] = yield* Effect.all(
+						[
+							loadStoredMergeQueueRepos,
+							get.resultOnce(pullRequestQueueFor(AUTHORED_VIEW), { suspendOnWaiting: true }).pipe(Effect.catch(() => Effect.succeed(null))),
+							get.resultOnce(pullRequestQueueFor(ASSIGNED_VIEW), { suspendOnWaiting: true }).pipe(Effect.catch(() => Effect.succeed(null))),
+						],
+						{ concurrency: "unbounded" },
+					)
+					const activePullRequests = [...(authoredLoad?.data ?? []), ...(assignedLoad?.data ?? [])]
+					const targets = extractMergeQueueTargets(configured, activePullRequests)
+					devLog("pullRequestsAtom:fetchMergeQueue", { cacheKey, targets })
+					if (targets.length === 0) return { items: [], endCursor: null, hasNextPage: false }
+					const fetch = github.listMergeQueueEntries(targets).pipe(Effect.map((items) => ({ items, endCursor: null, hasNextPage: false })))
+					return yield* retryItemQueueFirstPage(fetch, retryProgressFor(view), (error) => isForeground() && shouldRetryPullRequestQueueFetch(error))
+				}
 				const listInput = viewToListInput(queueView, null, Math.min(pullRequestPageSize, config.prFetchLimit))
 				devLog("pullRequestsAtom:fetch", { cacheKey, listInput, query: searchQualifier(listInput) })
 				const fetch = github.listPullRequestPage(listInput)
@@ -77,10 +99,10 @@ const loadPullRequestQueue = Effect.fnUntraced(function* (view: PullRequestView,
 
 // A count and an open tab share one request for the same view. The family
 // keys include repository scope, so a response cannot land in another queue.
-export const pullRequestQueueFor = Atom.family((view: PullRequestView) =>
+export const pullRequestQueueFor: (view: PullRequestView) => Atom.Atom<AsyncResult.AsyncResult<PullRequestLoad, unknown>> = Atom.family((view: PullRequestView) =>
 	githubRuntime.atom(
 		Effect.fnUntraced(function* (get) {
-			return yield* loadPullRequestQueue(view, () => viewCacheKey(get.once(activeViewAtom)) === viewCacheKey(view))
+			return yield* loadPullRequestQueue(view, () => viewCacheKey(get.once(activeViewAtom)) === viewCacheKey(view), get)
 		}),
 	),
 )
@@ -176,6 +198,9 @@ export const getRepositoryMergeMethodsAtom = githubRuntime.fn<string>()((reposit
 export const mergePullRequestAtom = githubRuntime.fn<{ readonly repository: string; readonly number: number; readonly action: PullRequestMergeAction }>()((input) =>
 	GitHubService.use((github) => github.mergePullRequest(input.repository, input.number, input.action)),
 )
+export const dequeuePullRequestAtom = githubRuntime.fn<{ readonly repository: string; readonly number: number; readonly pullRequestId?: string | null }>()((input) =>
+	GitHubService.use((github) => github.dequeuePullRequest(input.repository, input.number, input.pullRequestId)),
+)
 export const closePullRequestAtom = githubRuntime.fn<{ readonly repository: string; readonly number: number }>()((input) =>
 	GitHubService.use((github) => github.closePullRequest(input.repository, input.number)),
 )
@@ -261,6 +286,15 @@ export const displayedPullRequestsAtom = Atom.make((get) => {
 		return recentlyCompleted[pullRequest.url] ?? overrides[pullRequest.url] ?? pullRequest
 	})
 	const orphans = Object.values(recentlyCompleted).filter((pullRequest) => !seenUrls.has(pullRequest.url))
+	if (view.mode === "mergeQueue") {
+		return [...open, ...orphans].sort((left, right) => {
+			const repoCmp = left.repository.localeCompare(right.repository)
+			if (repoCmp !== 0) return repoCmp
+			const branchCmp = (left.mergeQueue?.branch ?? left.baseRefName).localeCompare(right.mergeQueue?.branch ?? right.baseRefName)
+			if (branchCmp !== 0) return branchCmp
+			return (left.mergeQueue?.position ?? Number.MAX_SAFE_INTEGER) - (right.mergeQueue?.position ?? Number.MAX_SAFE_INTEGER)
+		})
+	}
 	// Sort by updatedAt DESC. Server already sorts this way, but pagination
 	// drift and merged orphans can scramble the order — guarantee it here.
 	return [...open, ...orphans].sort((left, right) => right.updatedAt.getTime() - left.updatedAt.getTime())
@@ -269,15 +303,20 @@ export const displayedPullRequestsAtom = Atom.make((get) => {
 export const filteredPullRequestsAtom = Atom.make((get) => {
 	// Scope filtering ("only mine") is enforced server-side via the view's
 	// search qualifier; no client-side author filter is needed here.
+	const view = get(activeViewAtom)
 	const pullRequests = get(displayedPullRequestsAtom)
 	const query = get(effectiveFilterQueryAtom)
-	return filterByScore(pullRequests, query, pullRequestFilterScore, (pullRequest) => pullRequest.updatedAt.getTime())
+	return filterByScore(pullRequests, query, pullRequestFilterScore, (pullRequest) =>
+		view.mode === "mergeQueue" ? -(pullRequest.mergeQueue?.position ?? Number.MAX_SAFE_INTEGER) : pullRequest.updatedAt.getTime(),
+	)
 })
 
 export const visibleGroupsAtom = Atom.make((get) => {
 	const view = get(activeViewAtom)
 	const items = get(filteredPullRequestsAtom)
-	return view.mode === "authored" ? groupAuthored(items) : groupAssignments(items)
+	if (view.mode === "authored") return groupAuthored(items)
+	if (view.mode === "mergeQueue") return groupMergeQueue(items)
+	return groupAssignments(items)
 })
 
 export const visiblePullRequestsAtom = Atom.make((get) => get(visibleGroupsAtom).flatMap(([, pullRequests]) => pullRequests))

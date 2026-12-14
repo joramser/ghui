@@ -11,7 +11,16 @@ import {
 import { errorMessage } from "../../../errors.js"
 import { getMergeKindDefinition, mergeInfoFromPullRequest, requiresMarkReady, visibleMergeKinds } from "../model/mergeActions.js"
 import type { MergeModalState } from "../../../app/modals/types.js"
-import { getPullRequestMergeInfoAtom, getRepositoryMergeMethodsAtom, lastUsedMergeMethodAtom, mergePullRequestAtom, repoMergeMethodsCacheAtom, toggleDraftAtom } from "../atoms.js"
+import {
+	getPullRequestMergeInfoAtom,
+	getRepositoryMergeMethodsAtom,
+	lastUsedMergeMethodAtom,
+	MERGE_QUEUE_VIEW,
+	mergePullRequestAtom,
+	pullRequestQueueFor,
+	repoMergeMethodsCacheAtom,
+	toggleDraftAtom,
+} from "../atoms.js"
 
 const wrapIndex = (index: number, length: number) => (length === 0 ? 0 : ((index % length) + length) % length)
 
@@ -160,6 +169,9 @@ export const useMergeFlow = ({
 
 		void run()
 			.then(() => {
+				if (queueRequest) {
+					registry.refresh(pullRequestQueueFor(MERGE_QUEUE_VIEW))
+				}
 				if (kindDef.refreshOnSuccess) {
 					refreshPullRequests(`${pastTense} #${number}`)
 				} else {

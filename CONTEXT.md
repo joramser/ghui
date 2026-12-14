@@ -2,7 +2,7 @@
 
 ## Tabs and queues
 
-**My PRs** (`authored`) and **Assigned** (`assigned`) are the two inbox tabs. Both use the pull request surface. The command palette also exposes Review requested, Mentioned and repository browsing. See [workspace tabs](src/app/workspace/tabs.ts).
+**My PRs** (`authored`), **Assigned** (`assigned`), and **Merge Queue** (`mergeQueue`) are the three workspace tabs. All use the pull request surface. Merge Queue queries `repository.mergeQueue` across repositories present in My PRs and Assigned plus any `mergeQueueRepos` configured in `config.json`. See [workspace tabs](src/app/workspace/tabs.ts).
 
 A **view** selects a user queue or a repository listing. **Scope** limits the workspace to one repository or allows all repositories. A queue's cache key includes its scope. The tab count and the visible list share the first page. Filtering affects only the active count.
 

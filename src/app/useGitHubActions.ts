@@ -2,7 +2,14 @@ import { RegistryContext, useAtomSet } from "@effect/atom-react"
 import { Effect } from "effect"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { useCallback, useContext } from "react"
-import { addPullRequestLabelAtom, closePullRequestAtom, pruneCacheAtom, removePullRequestLabelAtom, toggleDraftAtom } from "../features/pullRequests/atoms.js"
+import {
+	addPullRequestLabelAtom,
+	closePullRequestAtom,
+	dequeuePullRequestAtom,
+	pruneCacheAtom,
+	removePullRequestLabelAtom,
+	toggleDraftAtom,
+} from "../features/pullRequests/atoms.js"
 import { pullRequestCommentsFor, submitPullRequestReviewAtom } from "../features/pullRequests/comments/atoms.js"
 import { openUrlAtom } from "../services/systemAtoms.js"
 
@@ -21,6 +28,7 @@ export const useGitHubActions = () => {
 	)
 	const pruneCache = useAtomSet(pruneCacheAtom, { mode: "promise" })
 	const closePullRequest = useAtomSet(closePullRequestAtom, { mode: "promise" })
+	const dequeuePullRequest = useAtomSet(dequeuePullRequestAtom, { mode: "promise" })
 	const submitPullRequestReview = useAtomSet(submitPullRequestReviewAtom, { mode: "promise" })
 	const openUrl = useAtomSet(openUrlAtom, { mode: "promise" })
 	return {
@@ -30,6 +38,7 @@ export const useGitHubActions = () => {
 		listPullRequestComments,
 		pruneCache,
 		closePullRequest,
+		dequeuePullRequest,
 		submitPullRequestReview,
 		openUrl,
 	}

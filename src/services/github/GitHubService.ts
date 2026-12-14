@@ -2,6 +2,7 @@ import { Context, Effect, Layer, Result, Schema } from "effect"
 import { config } from "../config.js"
 import {
 	type CreatePullRequestCommentInput,
+	type MergeQueueTarget,
 	type PullRequestComment,
 	type PullRequestItem,
 	type PullRequestMergeAction,
@@ -31,6 +32,7 @@ import {
 	parsePullRequestMergeInfo,
 	parsePullRequestSummary,
 	parseRepositoryMergeMethods,
+	parseRepositoryMergeQueueEntries,
 	parseRunDetails,
 	parseWorkflowRuns,
 	pullRequestFilesToPatch,
@@ -39,17 +41,22 @@ import {
 } from "./githubNormalize.js"
 import {
 	CommentsResponseSchema,
+	dequeuePullRequestMutation,
 	MergeInfoResponseSchema,
 	PullRequestAdminMergeResponseSchema,
 	PullRequestCommentSchema,
 	pullRequestDetailQuery,
 	PullRequestDetailResponseSchema,
 	PullRequestFilesResponseSchema,
+	pullRequestNodeIdQuery,
+	PullRequestNodeIdResponseSchema,
 	pullRequestSummarySearchEdgesQuery,
 	pullRequestSummarySearchQuery,
 	RawPullRequestSummaryNodeSchema,
 	RepoLabelsResponseSchema,
 	RepositoryMergeMethodsResponseSchema,
+	repositoryMergeQueueQuery,
+	RepositoryMergeQueueResponseSchema,
 	SearchEdgesResponseSchema,
 	SearchResponseSchema,
 	type SearchResponse,
@@ -57,7 +64,8 @@ import {
 	WorkflowRunDetailsSchema,
 	WorkflowRunListSchema,
 } from "./githubSchemas.js"
-export { isGitHubRateLimitError } from "../githubRateLimit.js"
+import { isGitHubRateLimitError } from "../githubRateLimit.js"
+export { isGitHubRateLimitError }
 
 const repositoryParts = (repository: string) => {
 	const [owner, name] = repository.split("/")
@@ -76,6 +84,7 @@ export class GitHubService extends Context.Service<
 	GitHubService,
 	{
 		readonly listPullRequestPage: (input: ItemListInput<"pullRequest">) => Effect.Effect<ItemPage<PullRequestItem>, GitHubError>
+		readonly listMergeQueueEntries: (targets: readonly MergeQueueTarget[]) => Effect.Effect<readonly PullRequestItem[], GitHubError>
 		readonly getPullRequestDetails: (repository: string, number: number) => Effect.Effect<PullRequestItem, GitHubError>
 		readonly getAuthenticatedUser: () => Effect.Effect<string, GitHubError>
 		readonly getPullRequestDiff: (repository: string, number: number) => Effect.Effect<string, GitHubError>
@@ -86,6 +95,7 @@ export class GitHubService extends Context.Service<
 		readonly getPullRequestMergeInfo: (repository: string, number: number) => Effect.Effect<PullRequestMergeInfo, GitHubError>
 		readonly getRepositoryMergeMethods: (repository: string) => Effect.Effect<RepositoryMergeMethods, GitHubError>
 		readonly mergePullRequest: (repository: string, number: number, action: PullRequestMergeAction) => Effect.Effect<void, CommandError>
+		readonly dequeuePullRequest: (repository: string, number: number, pullRequestId?: string | null) => Effect.Effect<void, GitHubError>
 		readonly closePullRequest: (repository: string, number: number) => Effect.Effect<void, CommandError>
 		readonly createPullRequestComment: (input: CreatePullRequestCommentInput) => Effect.Effect<PullRequestReviewComment, GitHubError>
 		readonly createPullRequestIssueComment: (repository: string, number: number, body: string) => Effect.Effect<PullRequestComment, GitHubError>
@@ -197,6 +207,51 @@ export class GitHubService extends Context.Service<
 				if (items.length === pageSize) return { items, hasNextPage: true, endCursor: teamPrefix }
 				const team = yield* searchPullRequestPage({ ...input, pageSize: pageSize - items.length, cursor: teamOnly ? input.cursor.slice(teamPrefix.length) || null : null }, "team")
 				return { ...team, items: [...items, ...team.items], endCursor: team.endCursor ? teamPrefix + team.endCursor : null }
+			})
+
+			const listMergeQueueEntries = Effect.fn("GitHubService.listMergeQueueEntries")(function* (targets: readonly MergeQueueTarget[]) {
+				if (targets.length === 0) return []
+				const fetchTarget = (target: MergeQueueTarget) =>
+					Effect.gen(function* () {
+						const repo = repositoryParts(target.repository)
+						if (!repo) return [] as readonly PullRequestItem[]
+						const args = [
+							"api",
+							"graphql",
+							"-f",
+							`query=${repositoryMergeQueueQuery}`,
+							"-F",
+							`owner=${repo.owner}`,
+							"-F",
+							`name=${repo.name}`,
+							...(target.branch ? ["-F", `branch=${target.branch}`] : []),
+						] as const
+						const response = yield* ghJson("listRepositoryMergeQueue", RepositoryMergeQueueResponseSchema, args)
+						return parseRepositoryMergeQueueEntries(response, target.branch)
+					})
+				const outcomes = yield* Effect.all(
+					targets.map((target) => Effect.result(fetchTarget(target))),
+					{ concurrency: 4 },
+				)
+				const entries: PullRequestItem[] = []
+				const seenUrls = new Set<string>()
+				let succeeded = 0
+				let firstFailure: GitHubError | null = null
+				for (const outcome of outcomes) {
+					if (Result.isFailure(outcome)) {
+						if (isGitHubRateLimitError(outcome.failure)) return yield* Effect.fail(outcome.failure)
+						if (firstFailure === null) firstFailure = outcome.failure
+						continue
+					}
+					succeeded += 1
+					for (const item of outcome.success) {
+						if (seenUrls.has(item.url)) continue
+						seenUrls.add(item.url)
+						entries.push(item)
+					}
+				}
+				if (succeeded === 0 && firstFailure !== null) return yield* Effect.fail(firstFailure)
+				return entries
 			})
 
 			const getPullRequestDetails = Effect.fn("GitHubService.getPullRequestDetails")(function* (repository: string, number: number) {
@@ -326,6 +381,33 @@ export class GitHubService extends Context.Service<
 			const mergePullRequest = (repository: string, number: number, action: PullRequestMergeAction) =>
 				ghVoid("mergePullRequest", ["pr", "merge", String(number), "--repo", repository, ...mergeActionCliArgs(action)])
 
+			const dequeuePullRequest = Effect.fn("GitHubService.dequeuePullRequest")(function* (repository: string, number: number, pullRequestId?: string | null) {
+				let id = pullRequestId?.trim() || null
+				if (!id) {
+					const repo = repositoryParts(repository)
+					if (!repo) {
+						return yield* new CommandError({ command: "gh", args: [], detail: `Invalid repository: ${repository}`, cause: repository })
+					}
+					const response = yield* ghJson("getPullRequestNodeId", PullRequestNodeIdResponseSchema, [
+						"api",
+						"graphql",
+						"-f",
+						`query=${pullRequestNodeIdQuery}`,
+						"-F",
+						`owner=${repo.owner}`,
+						"-F",
+						`name=${repo.name}`,
+						"-F",
+						`number=${number}`,
+					])
+					id = response.data.repository?.pullRequest?.id ?? null
+					if (!id) {
+						return yield* new CommandError({ command: "gh", args: [], detail: `Pull request not found: ${repository}#${number}`, cause: `${repository}#${number}` })
+					}
+				}
+				yield* ghVoid("dequeuePullRequest", ["api", "graphql", "-f", `query=${dequeuePullRequestMutation}`, "-F", `id=${id}`])
+			})
+
 			const closePullRequest = (repository: string, number: number) => ghVoid("closePullRequest", ["pr", "close", String(number), "--repo", repository])
 
 			const createPullRequestIssueComment = Effect.fn("GitHubService.createPullRequestIssueComment")(function* (repository: string, number: number, body: string) {
@@ -426,6 +508,7 @@ export class GitHubService extends Context.Service<
 
 			return GitHubService.of({
 				listPullRequestPage,
+				listMergeQueueEntries,
 				getPullRequestDetails,
 				getAuthenticatedUser,
 				getPullRequestDiff,
@@ -436,6 +519,7 @@ export class GitHubService extends Context.Service<
 				getPullRequestMergeInfo,
 				getRepositoryMergeMethods,
 				mergePullRequest,
+				dequeuePullRequest,
 				closePullRequest,
 				createPullRequestComment,
 				createPullRequestIssueComment,

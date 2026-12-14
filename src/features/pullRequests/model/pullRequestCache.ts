@@ -30,6 +30,7 @@ export const mergePullRequestDetail = (summary: PullRequestItem, detail: PullReq
 	checkStatus: detail.checkStatus,
 	checkSummary: detail.checkSummary,
 	checks: detail.checks,
+	...(summary.mergeQueue ? { mergeQueue: summary.mergeQueue } : detail.mergeQueue ? { mergeQueue: detail.mergeQueue } : {}),
 	detailLoaded: true,
 })
 

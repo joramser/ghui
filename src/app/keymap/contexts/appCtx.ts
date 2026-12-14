@@ -24,6 +24,11 @@ export interface BuildCloseModalCtxInput {
 	readonly confirmCloseModal: () => void
 }
 
+export interface BuildDequeueModalCtxInput {
+	readonly closeActiveModal: () => void
+	readonly confirmDequeueModal: () => void
+}
+
 export interface BuildDeleteCommentModalCtxInput {
 	readonly closeActiveModal: () => void
 	readonly confirmDeleteComment: () => void
@@ -37,6 +42,7 @@ export interface BuildLabelModalCtxInput {
 
 export interface BuildAppCtxFlags {
 	readonly closeModalActive: boolean
+	readonly dequeueModalActive: boolean
 	readonly pullRequestStateModalActive: boolean
 	readonly mergeModalActive: boolean
 	readonly commentThreadModalActive: boolean
@@ -58,6 +64,7 @@ export interface BuildAppCtxFlags {
 export interface BuildAppCtxInput {
 	readonly flags: BuildAppCtxFlags
 	readonly closeModal: BuildCloseModalCtxInput
+	readonly dequeueModal: BuildDequeueModalCtxInput
 	readonly pullRequestStateModal: BuildPullRequestStateModalCtxInput
 	readonly mergeModal: BuildMergeModalCtxInput
 	readonly commentThreadModal: BuildCommentThreadModalCtxInput
@@ -81,6 +88,7 @@ export interface BuildAppCtxInput {
 export const buildAppCtx = (input: BuildAppCtxInput): AppCtx => ({
 	...input.flags,
 	closeModal: { closeModal: input.closeModal.closeActiveModal, confirmClose: input.closeModal.confirmCloseModal },
+	dequeueModal: { closeModal: input.dequeueModal.closeActiveModal, confirmDequeue: input.dequeueModal.confirmDequeueModal },
 	pullRequestStateModal: buildPullRequestStateModalCtx(input.pullRequestStateModal),
 	mergeModal: buildMergeModalCtx(input.mergeModal),
 	commentThreadModal: buildCommentThreadModalCtx(input.commentThreadModal),

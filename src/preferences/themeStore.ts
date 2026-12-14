@@ -6,6 +6,8 @@ import { AvatarMode } from "./avatarMode.js"
 import { isThemeId, type ThemeId } from "./colors.js"
 import { normalizeThemeConfig, type ThemeConfig } from "./themeConfig.js"
 import { DiffWhitespaceMode } from "./diffWhitespaceMode.js"
+import type { MergeQueueTarget } from "../features/pullRequests/model/domain.js"
+import { parseMergeQueueRepoSpecs } from "../features/pullRequests/model/mergeQueueTargets.js"
 
 interface StoredConfig {
 	readonly theme?: unknown
@@ -18,6 +20,7 @@ interface StoredConfig {
 	readonly avatarMode?: unknown
 	readonly editorCommand?: unknown
 	readonly repoPaths?: unknown
+	readonly mergeQueueRepos?: unknown
 }
 
 const configDirectory = () => {
@@ -129,6 +132,21 @@ export const loadStoredEditorConfig: Effect.Effect<StoredEditorConfig> = Effect.
 		return { editorCommand, repoPaths: parseRepoPaths(config.repoPaths) }
 	}),
 	() => Effect.succeed({ editorCommand: null, repoPaths: {} } satisfies StoredEditorConfig),
+)
+
+const envMergeQueueSpecs = (): readonly string[] => {
+	const raw = process.env.GHUI_MERGE_QUEUE_REPOS?.trim()
+	if (!raw) return []
+	return raw.split(",")
+}
+
+export const loadStoredMergeQueueRepos: Effect.Effect<readonly MergeQueueTarget[]> = Effect.catchCause(
+	Effect.tryPromise(async () => {
+		const config = await readStoredConfig()
+		const storedSpecs = Array.isArray(config.mergeQueueRepos) ? config.mergeQueueRepos.filter((entry): entry is string => typeof entry === "string") : []
+		return parseMergeQueueRepoSpecs([...envMergeQueueSpecs(), ...storedSpecs])
+	}),
+	() => Effect.succeed(parseMergeQueueRepoSpecs(envMergeQueueSpecs())),
 )
 
 export const saveStoredThemeId = (theme: ThemeId) =>

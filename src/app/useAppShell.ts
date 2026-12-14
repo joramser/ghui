@@ -24,7 +24,7 @@ import { selectedIndexAtom } from "../features/pullRequests/selection.js"
 import { noticeAtom } from "./notice/atoms.js"
 import { useFlashNotice } from "./notice/useFlashNotice.js"
 import { useCommentMutations } from "../features/pullRequests/comments/useCommentMutations.js"
-import { pullRequestDetailKey, queueSelectionAtom, usernameAtom } from "../features/pullRequests/atoms.js"
+import { MERGE_QUEUE_VIEW, pullRequestDetailKey, pullRequestQueueFor, queueSelectionAtom, usernameAtom } from "../features/pullRequests/atoms.js"
 
 import { useGitHubActions } from "./useGitHubActions.js"
 import { useImperativeActions } from "./useImperativeActions.js"
@@ -119,6 +119,7 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		closeActiveModal,
 		labelModalActive,
 		closeModalActive,
+		dequeueModalActive,
 		pullRequestStateModalActive,
 		mergeModalActive,
 		commentModalActive,
@@ -130,6 +131,7 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		commandPaletteActive,
 		labelModal,
 		closeModal,
+		dequeueModal,
 		pullRequestStateModal,
 		mergeModal,
 		commentModal,
@@ -139,6 +141,7 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		themeModal,
 		commandPalette,
 		setLabelModal,
+		setDequeueModal,
 		setPullRequestStateModal,
 		setMergeModal,
 		setCommentModal,
@@ -151,8 +154,17 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 	} = useModalStack()
 	const [startupLoadComplete, setStartupLoadComplete] = useState(false)
 	const usernameResult = useAtomValue(usernameAtom)
-	const { addPullRequestLabel, removePullRequestLabel, toggleDraftStatus, listPullRequestComments, pruneCache, closePullRequest, submitPullRequestReview, openUrl } =
-		useGitHubActions()
+	const {
+		addPullRequestLabel,
+		removePullRequestLabel,
+		toggleDraftStatus,
+		listPullRequestComments,
+		pruneCache,
+		closePullRequest,
+		dequeuePullRequest,
+		submitPullRequestReview,
+		openUrl,
+	} = useGitHubActions()
 	const terminalWidth = width ?? 100
 	const terminalHeight = height ?? 24
 	const terminalTooSmall = isTerminalTooSmall(terminalWidth, terminalHeight)
@@ -448,6 +460,7 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		selectedDiffState,
 		labelModal,
 		closeModal,
+		dequeueModal,
 		pullRequestStateModal,
 		mergeModal,
 		submitReviewModal,
@@ -462,6 +475,7 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		loadingIndicator,
 		visibleCount: visiblePullRequests.length,
 		filterText: visibleFilterText,
+		activeTab,
 	})
 	const isSelectedPullRequestDetailLoading = selectedPullRequest !== null && !selectedPullRequest.detailLoaded && selectedPullRequestDetailError === null
 	const isSelectedPullRequestDetailError = selectedPullRequest !== null && !selectedPullRequest.detailLoaded && selectedPullRequestDetailError !== null
@@ -540,10 +554,12 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 			flashNotice,
 		})
 
-	const { movePullRequestStateSelection, confirmPullRequestStateChange, confirmCloseModal, toggleLabelAtIndex, confirmSubmitReview } = useItemModalActions({
+	const { movePullRequestStateSelection, confirmPullRequestStateChange, confirmCloseModal, confirmDequeueModal, toggleLabelAtIndex, confirmSubmitReview } = useItemModalActions({
 		pullRequestStateModal,
 		setPullRequestStateModal,
 		closeModal,
+		dequeueModal,
+		setDequeueModal,
 		labelModal,
 		setLabelModal,
 		submitReviewModal,
@@ -559,6 +575,10 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		refreshPullRequests,
 		toggleDraftStatus,
 		closePullRequest,
+		dequeuePullRequest,
+		refreshMergeQueue: () => {
+			if (activeTab !== "mergeQueue") registry.refresh(pullRequestQueueFor(MERGE_QUEUE_VIEW))
+		},
 		submitPullRequestReview,
 		addPullRequestLabel,
 		removePullRequestLabel,
@@ -691,6 +711,7 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 	useAppKeymap({
 		disabled: terminalTooSmall,
 		closeModalActive,
+		dequeueModalActive,
 		pullRequestStateModalActive,
 		mergeModalActive,
 		commentThreadModalActive,
@@ -715,6 +736,7 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		workspaceTabSurfaces,
 		closeActiveModal,
 		confirmCloseModal,
+		confirmDequeueModal,
 		confirmPullRequestStateChange,
 		movePullRequestStateSelection,
 		cancelOrCloseMergeModal,
@@ -810,7 +832,9 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		isSelectedPullRequestDetailLoading,
 		pullRequestStatus,
 		pullRequestError,
-		showInlinePullRequestAuthor: activeTab === "assigned",
+		showInlinePullRequestAuthor: activeTab === "assigned" || activeTab === "mergeQueue",
+		mergeQueueMode: activeTab === "mergeQueue",
+		username,
 		pullRequestListRows,
 		visibleGroups,
 		pullRequestLoadMoreSlotAvailable: loadMoreSlotAvailable,
@@ -879,7 +903,10 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		visibleFilterText,
 		filterPlaceholder,
 		retryProgress,
-		loadingIndicator: isActiveSurfaceLoading || closeModal.running || pullRequestStateModal.running || mergeModal.running || submitReviewModal.running ? loadingIndicator : null,
+		loadingIndicator:
+			isActiveSurfaceLoading || closeModal.running || dequeueModal.running || pullRequestStateModal.running || mergeModal.running || submitReviewModal.running
+				? loadingIndicator
+				: null,
 		headerFooterWidth,
 		title: "HOME",
 	})

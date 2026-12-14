@@ -37,5 +37,6 @@ export const computeFooterProps = (input: ComputeFooterPropsInput): WorkspaceFoo
 	canOpenDetails: input.selectedPullRequest !== null,
 	canOpenDiff: input.selectedPullRequest !== null,
 	canOpenComments: input.selectedPullRequest !== null,
+	canDequeue: input.selectedPullRequest?.mergeQueue !== undefined,
 	hasError: input.pullRequestStatus === "error",
 })

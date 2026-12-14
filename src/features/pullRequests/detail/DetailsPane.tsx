@@ -2,7 +2,7 @@ import { STATUS_CARD_ROWS, StatusCard, type StatusPaneContent } from "../../../u
 import { TextAttributes, type BoxRenderable, type MouseEvent } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
 import { Fragment, useEffect, useMemo, useState } from "react"
-import { formatRelativeDate } from "../date.js"
+import { formatDurationSeconds, formatQueueAge, formatRelativeDate } from "../date.js"
 import type { CheckItem, PullRequestComment, PullRequestItem, PullRequestLabel } from "../model/domain.js"
 import { colors, type ThemeId } from "../../../preferences/colors.js"
 import { AvatarImage, useAvatarSupport } from "../../../ui/avatars.js"
@@ -12,7 +12,7 @@ import { DiffStats } from "../diffStats.js"
 import { collectUrlPositions, findUrlAt, inlineSegments, type InlinePalette } from "../inlineSegments.js"
 import { LabelChips, labelChipRows } from "./LabelChips.js"
 import { centerCell, Divider, Filler, fitCell, PaddedRow, PlainLine, TextLine, trimCell } from "../../../ui/primitives.js"
-import { pullRequestStatusTokens } from "../presentation.js"
+import { mergeQueueStateColor, mergeQueueStateLabel, pullRequestStatusTokens } from "../presentation.js"
 import { SubjectMetaLine } from "./SubjectMetaLine.js"
 
 const inlinePalette = (): InlinePalette => ({ text: colors.text, inlineCode: colors.inlineCode, link: colors.link, count: colors.count })
@@ -423,6 +423,16 @@ export const getPreviewChecks = (pullRequest: PullRequestItem | null, availableR
 	return { checks: visibleChecks, totalChecks, height: chromeRows + checksRowCount(visibleChecks.length), showDivider }
 }
 
+const mergeQueueLines = (pr: PullRequestItem, width: number) => {
+	const queue = pr.mergeQueue
+	if (!queue) return []
+	const parts = [`Merge queue #${queue.position} (${queue.branch})`, mergeQueueStateLabel(queue.state)]
+	if (queue.enqueuedAt) parts.push(`queued ${formatQueueAge(queue.enqueuedAt)} ago`)
+	if (queue.estimatedTimeToMergeSeconds !== null) parts.push(`~${formatDurationSeconds(queue.estimatedTimeToMergeSeconds)} est`)
+	if (queue.enqueuer && queue.enqueuer !== pr.author) parts.push(`by @${queue.enqueuer}`)
+	return wrapText(parts.join(" · "), Math.max(1, width))
+}
+
 const assignmentLines = (pr: PullRequestItem, width: number) => {
 	if (!pr.inbox) return []
 	const { assignees, reviewers } = pr.inbox
@@ -435,6 +445,7 @@ const assignmentLines = (pr: PullRequestItem, width: number) => {
 }
 
 interface DetailHeaderLayout {
+	readonly queueLines: readonly string[]
 	readonly assignments: readonly string[]
 	readonly titleLines: number
 	readonly labelRows: readonly (readonly PullRequestLabel[])[]
@@ -450,11 +461,13 @@ const computeDetailHeaderLayout = (pullRequest: PullRequestItem, paneWidth: numb
 	const labelRows = pullRequest.detailLoaded ? labelChipRows(pullRequest.labels, Math.max(1, paneWidth - 2)) : []
 	const checksHeight = showChecks ? getDetailChecksHeight(pullRequest) : 0
 	const bottomDividerHeight = checksHeight > 0 ? 1 : 0
+	const queueLines = mergeQueueLines(pullRequest, paneWidth - 2)
 	const assignments = assignmentLines(pullRequest, paneWidth - 2)
-	const headerDividerRow = titleLines + assignments.length + 2 + labelRows.length
+	const headerDividerRow = titleLines + queueLines.length + assignments.length + 2 + labelRows.length
 	const bottomDividerRow = bottomDividerHeight === 1 ? headerDividerRow + checksHeight + 1 : -1
 	const headerHeight = headerDividerRow + 1 + checksHeight + bottomDividerHeight
 	return {
+		queueLines,
 		assignments,
 		titleLines,
 		labelRows,
@@ -588,6 +601,11 @@ export const DetailHeader = ({
 					<PlainLine key={index} text={line} bold />
 				))}
 			</box>
+			{layout.queueLines.map((line, index) => (
+				<PaddedRow key={`queue-${index}`}>
+					<PlainLine text={line} fg={pullRequest.mergeQueue ? mergeQueueStateColor(pullRequest.mergeQueue.state) : colors.accent} />
+				</PaddedRow>
+			))}
 			{layout.assignments.map((line, index) => (
 				<PaddedRow key={index}>
 					<PlainLine text={line} fg={colors.count} />

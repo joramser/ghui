@@ -80,4 +80,5 @@ export const useCommandHandoffs = ({
 	useEffect(() => registerHandoff("openDeleteSelectedComment", openDeleteSelectedComment), [openDeleteSelectedComment])
 	useEffect(() => registerHandoff("viewAuthored", () => switchViewTo({ _tag: "Queue", mode: "authored", repository: null })), [switchViewTo])
 	useEffect(() => registerHandoff("viewAssigned", () => switchViewTo({ _tag: "Queue", mode: "assigned", repository: null })), [switchViewTo])
+	useEffect(() => registerHandoff("viewMergeQueue", () => switchViewTo({ _tag: "Queue", mode: "mergeQueue", repository: null })), [switchViewTo])
 }

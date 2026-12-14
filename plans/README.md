@@ -20,6 +20,7 @@ When a plan ships, leave the file in place and update the **Status** line so we 
 - [`pr-inbox.md`](./pr-inbox.md) — personal assignments, team reviews and feedback.
 - [`initial-load-performance.md`](./initial-load-performance.md) — cache-first boot, parallel queue fetches, and deferred cold-cache / HTTP transport follow-ups.
 - [`terminal-avatars.md`](./terminal-avatars.md) — inline Kitty/Sixel author avatars in PR headers and comments with identicon fallback and disk caching.
+- [`merge-queue.md`](./merge-queue.md) — Merge Queue tab showing full queues across active and configured repositories with queue status and dequeue support.
 
 ## Earlier designs and implementation history
 

@@ -23,6 +23,12 @@ export const noOpenPullRequestReasonAtom = Atom.make((get): string | null => {
 	return "Select a pull request first."
 })
 
+export const notInMergeQueueReasonAtom = Atom.make((get): string | null => {
+	const pr = get(selectedPullRequestAtom)
+	if (!pr) return "Select a pull request first."
+	return pr.mergeQueue ? null : "Pull request is not in a merge queue."
+})
+
 export const noSelectedItemReasonAtom = noPullRequestReasonAtom
 
 export const filterClearDisabledReasonAtom = Atom.make((get) => (get(filterQueryAtom).length > 0 || get(filterModeAtom) ? null : "No filter is active."))

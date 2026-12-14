@@ -19,3 +19,24 @@ export const formatRelativeDate = (date: Date): string => {
 	if (days < 60) return "last month"
 	return `${Math.floor(days / 30)} months ago`
 }
+
+const MINUTE_MS = 60 * 1000
+const HOUR_MS = 60 * MINUTE_MS
+
+export const formatQueueAge = (date: Date, now = new Date()): string => {
+	const elapsedMs = Math.max(0, now.getTime() - date.getTime())
+	if (elapsedMs < MINUTE_MS) return "<1m"
+	if (elapsedMs < HOUR_MS) return `${Math.floor(elapsedMs / MINUTE_MS)}m`
+	if (elapsedMs < DAY_MS) return `${Math.floor(elapsedMs / HOUR_MS)}h`
+	return `${Math.floor(elapsedMs / DAY_MS)}d`
+}
+
+export const formatDurationSeconds = (seconds: number): string => {
+	const safe = Math.max(0, Math.round(seconds))
+	if (safe < 60) return "<1m"
+	const totalMinutes = Math.round(safe / 60)
+	if (totalMinutes < 60) return `${totalMinutes}m`
+	const hours = Math.floor(totalMinutes / 60)
+	const minutes = totalMinutes % 60
+	return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`
+}

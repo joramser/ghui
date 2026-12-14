@@ -16,6 +16,7 @@ export interface HintsContext {
 	readonly canOpenDetails: boolean
 	readonly canOpenDiff: boolean
 	readonly canOpenComments: boolean
+	readonly canDequeue?: boolean
 	readonly hasError: boolean
 }
 
@@ -75,6 +76,7 @@ const defaultHints = (ctx: HintsContext): readonly HintItem[] => {
 		{ key: "b", label: "clear", when: ctx.showFilterClear },
 		{ key: "r", label: "retry", when: ctx.hasError },
 		{ key: "enter", label: compact ? "view" : "details", disabled: !ctx.canOpenDetails },
+		{ key: "x", label: "dequeue", when: Boolean(ctx.canDequeue) },
 		{ key: "c", label: compact ? "chat" : "comments", disabled: !ctx.canOpenComments },
 		{ key: "?", label: compact ? "help" : "commands" },
 		{ key: "←→", label: "tabs" },

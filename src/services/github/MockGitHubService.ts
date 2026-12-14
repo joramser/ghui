@@ -2,6 +2,8 @@ import { Effect, Layer } from "effect"
 import type {
 	CheckItem,
 	CreatePullRequestCommentInput,
+	MergeQueueEntryState,
+	MergeQueueTarget,
 	Mergeable,
 	PullRequestComment,
 	PullRequestItem,
@@ -28,6 +30,7 @@ export interface MockOptions {
 
 const REVIEW_CYCLE: readonly ReviewStatus[] = ["approved", "changes", "review", "none", "draft"]
 const MERGEABLE_CYCLE: readonly Mergeable[] = ["mergeable", "conflicting", "unknown"]
+const MERGE_QUEUE_STATE_CYCLE: readonly MergeQueueEntryState[] = ["mergeable", "awaiting_checks", "queued", "locked", "unmergeable"]
 const MOCK_REPOSITORIES = ["mock-org/repo-0", "mock-org/repo-1", "mock-org/repo-2", "mock-org/repo-3"] as const
 
 const mockRepository = (index: number, primaryRepository: string | null) =>
@@ -96,7 +99,77 @@ export const buildMockPullRequests = (options: MockOptions): readonly PullReques
 const filterByView = (mode: PullRequestQueueMode, source: readonly PullRequestItem[], username: string, strictUserScope: boolean) => {
 	if (!strictUserScope) return source
 	if (mode === "authored") return source.filter((item) => item.author === username)
+	if (mode === "mergeQueue") return source.filter((item) => item.mergeQueue !== undefined)
 	return source.filter((item) => item.author !== username && item.reviewStatus === "changes")
+}
+
+const buildMockMergeQueueEntries = (targets: readonly MergeQueueTarget[], username: string, dequeuedKeys: ReadonlySet<string>): readonly PullRequestItem[] => {
+	const activeTargets = targets.slice(0, 2)
+	const entries: PullRequestItem[] = []
+	activeTargets.forEach((target, targetIndex) => {
+		const count = targetIndex === 0 ? 3 : 2
+		const branch = target.branch ?? "main"
+		let position = 0
+		for (let slot = 0; slot < count; slot++) {
+			const number = 2000 + targetIndex * 10 + slot
+			const key = `${target.repository}#${number}`
+			if (dequeuedKeys.has(key)) continue
+			position += 1
+			const stateIndex = (targetIndex * 3 + slot) % MERGE_QUEUE_STATE_CYCLE.length
+			const state = MERGE_QUEUE_STATE_CYCLE[stateIndex]!
+			const author = targetIndex === 0 && slot === 1 ? username : mockAuthor(targetIndex * 5 + slot + 1)
+			const checkInfo =
+				state === "mergeable"
+					? synthCheckSummary(6, 6)
+					: state === "unmergeable"
+						? synthCheckSummary(5, 6)
+						: {
+								checkStatus: "pending" as const,
+								checkSummary: "checks 4/6",
+								checks: [
+									{ name: "build", status: "completed" as const, conclusion: "success" as const },
+									{ name: "test", status: "in_progress" as const, conclusion: null },
+								],
+							}
+			const minutesAgo = (count - slot) * 4 + targetIndex * 2
+			entries.push({
+				repository: target.repository,
+				inbox: { direct: author === username, assignees: [author], reviewers: [], feedback: "none", commentCount: 1 },
+				author,
+				headRefOid: `queued${targetIndex}${slot}000000`,
+				headRefName: mockPullRequestBranch(20 + targetIndex * 10 + slot),
+				baseRefName: branch,
+				defaultBranchName: "main",
+				number,
+				title: mockPullRequestTitle(20 + targetIndex * 10 + slot),
+				body: mockBody(20 + targetIndex * 10 + slot),
+				labels: mockLabels(slot),
+				additions: 24 + slot * 11,
+				deletions: 7 + slot * 3,
+				changedFiles: 2 + slot,
+				state: "open",
+				reviewStatus: "approved",
+				...checkInfo,
+				autoMergeEnabled: false,
+				mergeQueue: {
+					id: `MQE_${target.repository}_${number}`,
+					pullRequestId: `PR_${target.repository}_${number}`,
+					branch,
+					position,
+					state,
+					enqueuedAt: new Date(Date.now() - minutesAgo * 60_000),
+					estimatedTimeToMergeSeconds: position * 240,
+					enqueuer: author,
+				},
+				detailLoaded: true,
+				createdAt: new Date(Date.now() - (slot + 1) * 86_400_000),
+				updatedAt: new Date(Date.now() - minutesAgo * 60_000),
+				closedAt: null,
+				url: `https://github.com/${target.repository}/pull/${number}`,
+			})
+		}
+	})
+	return entries
 }
 
 const slicePage = <T>(source: readonly T[], cursor: string | null, pageSize: number): { items: readonly T[]; endCursor: string | null; hasNextPage: boolean } => {
@@ -146,9 +219,12 @@ export const MockGitHubService = {
 					username,
 				})
 			: items.map((item) => ({ ...item, author: username }))
+		const dequeuedKeys = new Set<string>()
+		let lastQueueEntries: readonly PullRequestItem[] = []
 		const fixturePullRequestsByKey = new Map(fixture?.pullRequests.map((item) => [`${item.repository}#${item.number}`, item]))
 		const fixturePullRequest = (repository: string, number: number) => fixturePullRequestsByKey.get(`${repository}#${number}`) ?? null
-		const findPullRequest = (repository: string, number: number) => [...items, ...userItems].find((item) => item.repository === repository && item.number === number) ?? items[0]!
+		const findPullRequest = (repository: string, number: number) =>
+			[...lastQueueEntries, ...items, ...userItems].find((item) => item.repository === repository && item.number === number) ?? items[0]!
 		const labelsForRepository = (repository: string) => uniqueLabels(items.filter((item) => item.repository === repository))
 		const comments = (repository: string, number: number): readonly PullRequestComment[] => [
 			{
@@ -239,6 +315,10 @@ export const MockGitHubService = {
 				},
 				getRepositoryMergeMethods: () => Effect.succeed({ squash: true, merge: true, rebase: true }),
 				mergePullRequest: () => Effect.void,
+				dequeuePullRequest: (repository, number) =>
+					Effect.sync(() => {
+						dequeuedKeys.add(`${repository}#${number}`)
+					}),
 				closePullRequest: () => Effect.void,
 				createPullRequestComment: (input: CreatePullRequestCommentInput) =>
 					Effect.succeed({
@@ -303,6 +383,11 @@ export const MockGitHubService = {
 				listRepoLabels: (repository) => Effect.succeed(labelsForRepository(repository)),
 				addPullRequestLabel: () => Effect.void,
 				removePullRequestLabel: () => Effect.void,
+				listMergeQueueEntries: (targets: readonly MergeQueueTarget[]) =>
+					Effect.sync(() => {
+						lastQueueEntries = buildMockMergeQueueEntries(targets, username, dequeuedKeys)
+						return lastQueueEntries
+					}),
 				listPullRequestPage: (input: ItemListInput<"pullRequest">) => {
 					const filtered = filterByView(input.mode, userItems, username, strictUserScope)
 					return Effect.succeed(slicePage(filtered, input.cursor, input.pageSize))

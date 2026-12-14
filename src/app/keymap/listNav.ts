@@ -8,6 +8,7 @@ export interface ListNavCtx {
 	readonly hasFilter: boolean
 	readonly surfaces: readonly WorkspaceTab[]
 	readonly canScrollDetailPreview: boolean
+	readonly canDequeueSelected: boolean
 	readonly runCommandById: (id: string) => void
 	readonly openSelection: () => void
 	readonly switchQueueMode: (delta: 1 | -1) => void
@@ -33,15 +34,18 @@ export const listNavKeymap = List(
 	// Single-key command shortcuts (delegate to existing AppCommand registry)
 	{ id: "workspace.first", title: "First tab", keys: ["1"], run: (s) => (surfaceAt(s, 0) ? s.switchWorkspaceSurface(surfaceAt(s, 0)!) : undefined) },
 	{ id: "workspace.second", title: "Second tab", keys: ["2"], run: (s) => (surfaceAt(s, 1) ? s.switchWorkspaceSurface(surfaceAt(s, 1)!) : undefined) },
+	{ id: "workspace.third", title: "Third tab", keys: ["3"], run: (s) => (surfaceAt(s, 2) ? s.switchWorkspaceSurface(surfaceAt(s, 2)!) : undefined) },
 	{ id: "workspace.next-tab", title: "Next tab", keys: ["right", "l"], run: (s) => s.cycleWorkspaceSurface(1) },
 	{ id: "workspace.prev-tab", title: "Previous tab", keys: ["left", "h"], run: (s) => s.cycleWorkspaceSurface(-1) },
 	{ id: "list.inbox", title: "Assigned to me", keys: ["g i"], run: (s) => s.runCommandById("view.assigned") },
 	{ id: "list.mine", title: "My pull requests", keys: ["g m"], run: (s) => s.runCommandById("view.authored") },
+	{ id: "list.merge-queue", title: "Merge queue", keys: ["g q"], run: (s) => s.runCommandById("view.mergeQueue") },
 	{ id: "list.filter", title: "Filter", keys: ["/"], run: (s) => s.runCommandById("filter.open") },
 	{ id: "list.refresh", title: "Refresh", keys: ["r"], run: (s) => s.runCommandById("pull.refresh") },
 	{ id: "list.diff", title: "Open diff", keys: ["d"], run: (s) => s.runCommandById("diff.open") },
 	{ id: "list.runs", title: "Open workflow runs", keys: ["a"], run: (s) => s.runCommandById("runs.open") },
 	{ id: "list.comments", title: "Open comments", keys: ["c"], enabled: itemSelected, run: (s) => s.runCommandById("comments.open") },
+	{ id: "list.dequeue", title: "Remove from merge queue", keys: ["x"], when: (s) => s.canDequeueSelected, run: (s) => s.runCommandById("pull.dequeue") },
 	{ id: "list.open-browser", title: "Open in browser", keys: ["o"], run: (s) => s.runCommandById("pull.open-browser") },
 	{ id: "list.open-editor", title: "Open in editor", keys: ["e"], run: (s) => s.runCommandById("pull.open-editor") },
 	{ id: "list.copy-url", title: "Copy URL", keys: ["y"], run: (s) => s.runCommandById("pull.copy-url") },

@@ -6,6 +6,7 @@ import { commentModalKeymap, type CommentModalCtx } from "./commentModal.ts"
 import { commentsViewKeymap, type CommentsViewCtx } from "./commentsView.ts"
 import { commentThreadModalKeymap, type CommentThreadModalCtx } from "./commentThreadModal.ts"
 import { deleteCommentModalKeymap, type DeleteCommentModalCtx } from "./deleteCommentModal.ts"
+import { dequeueModalKeymap, type DequeueModalCtx } from "./dequeueModal.ts"
 import { detailViewKeymap, type DetailViewCtx } from "./detailView.ts"
 import { diffViewKeymap, type DiffViewCtx } from "./diffView.ts"
 import { filterModeKeymap, type FilterModeCtx } from "./filterMode.ts"
@@ -20,6 +21,7 @@ import { themeModalKeymap, type ThemeModalCtx } from "./themeModal.ts"
 export interface AppCtx {
 	// Active flags
 	readonly closeModalActive: boolean
+	readonly dequeueModalActive: boolean
 	readonly pullRequestStateModalActive: boolean
 	readonly mergeModalActive: boolean
 	readonly commentThreadModalActive: boolean
@@ -42,6 +44,7 @@ export interface AppCtx {
 
 	// Per-layer narrow contexts
 	readonly closeModal: CloseModalCtx
+	readonly dequeueModal: DequeueModalCtx
 	readonly pullRequestStateModal: PullRequestStateModalCtx
 	readonly mergeModal: MergeModalCtx
 	readonly commentThreadModal: CommentThreadModalCtx
@@ -68,6 +71,7 @@ const App = context<AppCtx>()
 
 const modalActive = (a: AppCtx): boolean =>
 	a.closeModalActive ||
+	a.dequeueModalActive ||
 	a.pullRequestStateModalActive ||
 	a.mergeModalActive ||
 	a.commentThreadModalActive ||
@@ -104,6 +108,7 @@ export const appKeymap = App(
 
 	// Modal layers
 	closeModalKeymap.scope((a) => a.closeModalActive && a.closeModal),
+	dequeueModalKeymap.scope((a) => a.dequeueModalActive && a.dequeueModal),
 	pullRequestStateModalKeymap.scope((a) => a.pullRequestStateModalActive && a.pullRequestStateModal),
 	mergeModalKeymap.scope((a) => a.mergeModalActive && a.mergeModal),
 	commentThreadModalKeymap.scope((a) => a.commentThreadModalActive && a.commentThreadModal),

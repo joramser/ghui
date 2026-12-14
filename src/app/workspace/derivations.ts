@@ -34,6 +34,8 @@ export interface WorkspaceDerivationsInput {
 	readonly pullRequestStatus: LoadStatus
 	readonly pullRequestError: string | null
 	readonly showInlinePullRequestAuthor: boolean
+	readonly mergeQueueMode?: boolean
+	readonly username?: string | null
 	readonly pullRequestListRows: readonly PullRequestListRow[]
 	readonly visibleGroups: PullRequestGroups
 	readonly pullRequestLoadMoreSlotAvailable: boolean
@@ -98,6 +100,8 @@ export const computeWorkspaceDerivations = (input: WorkspaceDerivationsInput): W
 		pullRequestStatus,
 		pullRequestError,
 		showInlinePullRequestAuthor,
+		mergeQueueMode = false,
+		username = null,
 		pullRequestListRows,
 		visibleGroups,
 		pullRequestLoadMoreSlotAvailable,
@@ -161,6 +165,8 @@ export const computeWorkspaceDerivations = (input: WorkspaceDerivationsInput): W
 		showRepositoryGroups: true,
 		compact: true,
 		showInlineAuthor: showInlinePullRequestAuthor,
+		mergeQueueMode,
+		username,
 	} as const
 	const showWideSplit = isWideLayout && !detailFullView && !diffFullView && !runsFullView && !commentsViewActive
 	const showPaneSplit = showWideSplit

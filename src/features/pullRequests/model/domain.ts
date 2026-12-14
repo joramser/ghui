@@ -5,19 +5,21 @@ export type LoadStatus = "loading" | "ready" | "error"
 export const pullRequestStates = ["open", "closed", "merged"] as const
 export type PullRequestState = (typeof pullRequestStates)[number]
 
-export const pullRequestQueueModes = ["authored", "assigned"] as const
+export const pullRequestQueueModes = ["authored", "assigned", "mergeQueue"] as const
 export type PullRequestUserQueueMode = (typeof pullRequestQueueModes)[number]
 export type PullRequestQueueMode = PullRequestUserQueueMode
 
 export const pullRequestQueueLabels = {
 	authored: "authored",
 	assigned: "assigned",
+	mergeQueue: "merge queue",
 } as const satisfies Record<PullRequestQueueMode, string>
 
 export const pullRequestQueueSearchQualifier = (mode: PullRequestQueueMode) => {
 	const qualifiers = {
 		authored: "author:@me",
 		assigned: "assignee:@me",
+		mergeQueue: "is:queued",
 	} as const satisfies Record<PullRequestQueueMode, string>
 	return `${qualifiers[mode]} archived:false`
 }
@@ -33,6 +35,25 @@ export type CheckRollupStatus = (typeof checkRollupStatuses)[number]
 
 export const reviewStatuses = ["draft", "approved", "changes", "review", "none"] as const
 export type ReviewStatus = (typeof reviewStatuses)[number]
+
+export const mergeQueueEntryStates = ["queued", "awaiting_checks", "mergeable", "unmergeable", "locked"] as const
+export type MergeQueueEntryState = (typeof mergeQueueEntryStates)[number]
+
+export interface PullRequestMergeQueueEntry {
+	readonly id: string | null
+	readonly pullRequestId: string | null
+	readonly branch: string
+	readonly position: number
+	readonly state: MergeQueueEntryState
+	readonly enqueuedAt: Date | null
+	readonly estimatedTimeToMergeSeconds: number | null
+	readonly enqueuer: string | null
+}
+
+export interface MergeQueueTarget {
+	readonly repository: string
+	readonly branch: string | null
+}
 
 export type Mergeable = "mergeable" | "conflicting" | "unknown"
 
@@ -164,6 +185,7 @@ export interface PullRequestItem {
 	readonly checkSummary: string | null
 	readonly checks: readonly CheckItem[]
 	readonly autoMergeEnabled: boolean
+	readonly mergeQueue?: PullRequestMergeQueueEntry
 	readonly detailLoaded: boolean
 	readonly createdAt: Date
 	readonly updatedAt: Date

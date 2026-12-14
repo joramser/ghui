@@ -1,7 +1,7 @@
 import type { PullRequestItem, PullRequestLabel, SubmitPullRequestReviewInput } from "./model/domain.js"
 import { errorMessage } from "../../errors.js"
 import { filterLabels } from "./filter/labels.js"
-import type { CloseModalState, LabelModalState, PullRequestStateModalState, SubmitReviewModalState } from "../../app/modals/types.js"
+import type { CloseModalState, DequeueModalState, LabelModalState, PullRequestStateModalState, SubmitReviewModalState } from "../../app/modals/types.js"
 
 interface SubmitReviewOption {
 	readonly event: SubmitPullRequestReviewInput["event"]
@@ -12,6 +12,8 @@ export interface UseItemModalActionsInput {
 	readonly pullRequestStateModal: PullRequestStateModalState
 	readonly setPullRequestStateModal: (next: PullRequestStateModalState | ((prev: PullRequestStateModalState) => PullRequestStateModalState)) => void
 	readonly closeModal: CloseModalState
+	readonly dequeueModal: DequeueModalState
+	readonly setDequeueModal: (next: DequeueModalState | ((prev: DequeueModalState) => DequeueModalState)) => void
 	readonly labelModal: LabelModalState
 	readonly setLabelModal: (next: LabelModalState | ((prev: LabelModalState) => LabelModalState)) => void
 	readonly submitReviewModal: SubmitReviewModalState
@@ -27,6 +29,8 @@ export interface UseItemModalActionsInput {
 	readonly refreshPullRequests: (message?: string, options?: { readonly resetTransientState?: boolean }) => void
 	readonly toggleDraftStatus: (input: { repository: string; number: number; isDraft: boolean }) => Promise<unknown>
 	readonly closePullRequest: (input: { repository: string; number: number }) => Promise<unknown>
+	readonly dequeuePullRequest: (input: { repository: string; number: number; pullRequestId?: string | null }) => Promise<unknown>
+	readonly refreshMergeQueue: () => void
 	readonly submitPullRequestReview: (input: SubmitPullRequestReviewInput) => Promise<unknown>
 	readonly addPullRequestLabel: (input: { repository: string; number: number; label: string }) => Promise<unknown>
 	readonly removePullRequestLabel: (input: { repository: string; number: number; label: string }) => Promise<unknown>
@@ -36,6 +40,7 @@ export interface ItemModalActions {
 	readonly movePullRequestStateSelection: () => void
 	readonly confirmPullRequestStateChange: () => void
 	readonly confirmCloseModal: () => void
+	readonly confirmDequeueModal: () => void
 	readonly toggleLabelAtIndex: () => void
 	readonly confirmSubmitReview: () => void
 }
@@ -45,6 +50,8 @@ export const useItemModalActions = (input: UseItemModalActionsInput): ItemModalA
 		pullRequestStateModal,
 		setPullRequestStateModal,
 		closeModal,
+		dequeueModal,
+		setDequeueModal,
 		labelModal,
 		setLabelModal,
 		submitReviewModal,
@@ -60,6 +67,8 @@ export const useItemModalActions = (input: UseItemModalActionsInput): ItemModalA
 		refreshPullRequests,
 		toggleDraftStatus,
 		closePullRequest,
+		dequeuePullRequest,
+		refreshMergeQueue,
 		submitPullRequestReview,
 		addPullRequestLabel,
 		removePullRequestLabel,
@@ -102,6 +111,23 @@ export const useItemModalActions = (input: UseItemModalActionsInput): ItemModalA
 			.catch((error) => {
 				if (previousPullRequest) restoreOptimisticPullRequest(previousPullRequest)
 				flashNotice(errorMessage(error))
+			})
+	}
+
+	const confirmDequeueModal = () => {
+		if (!dequeueModal.repository || dequeueModal.number === null || dequeueModal.running) return
+		const { repository, number, pullRequestId } = dequeueModal
+		setDequeueModal((current) => ({ ...current, running: true, error: null }))
+		void dequeuePullRequest({ repository, number, pullRequestId })
+			.then(() => {
+				closeActiveModal()
+				refreshMergeQueue()
+				refreshPullRequests(`Removed #${number} from merge queue`)
+			})
+			.catch((error) => {
+				const message = errorMessage(error)
+				setDequeueModal((current) => ({ ...current, running: false, error: message }))
+				flashNotice(message)
 			})
 	}
 
@@ -169,6 +195,7 @@ export const useItemModalActions = (input: UseItemModalActionsInput): ItemModalA
 		movePullRequestStateSelection,
 		confirmPullRequestStateChange,
 		confirmCloseModal,
+		confirmDequeueModal,
 		toggleLabelAtIndex,
 		confirmSubmitReview,
 	}

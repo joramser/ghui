@@ -8,6 +8,7 @@ import { CommentModal } from "../../features/pullRequests/comments/CommentModal.
 import { CommentThreadModal } from "../../features/pullRequests/comments/CommentThreadModal.js"
 import { DeleteCommentModal } from "../../features/pullRequests/comments/DeleteCommentModal.js"
 import { LabelModal } from "../../features/pullRequests/LabelModal.js"
+import { DequeueModal } from "../../features/pullRequests/merge/DequeueModal.js"
 import { MergeModal } from "../../features/pullRequests/merge/MergeModal.js"
 import { PullRequestStateModal } from "../../features/pullRequests/PullRequestStateModal.js"
 import { SubmitReviewModal } from "../../features/pullRequests/comments/SubmitReviewModal.js"
@@ -57,6 +58,7 @@ export const WorkspaceModals = (props: WorkspaceModalsProps) =>
 		None: () => null,
 		Label: (state) => <LabelModal state={state} currentLabels={props.selectedItemLabels} loadingIndicator={props.loadingIndicator} {...layoutToProps(props.layouts.Label)} />,
 		Close: (state) => <CloseModal state={state} loadingIndicator={props.loadingIndicator} {...layoutToProps(props.layouts.Close)} />,
+		Dequeue: (state) => <DequeueModal state={state} loadingIndicator={props.loadingIndicator} {...layoutToProps(props.layouts.Dequeue)} />,
 		PullRequestState: (state) => <PullRequestStateModal state={state} loadingIndicator={props.loadingIndicator} {...layoutToProps(props.layouts.PullRequestState)} />,
 		Merge: (state) => <MergeModal state={state} loadingIndicator={props.loadingIndicator} {...layoutToProps(props.layouts.Merge)} />,
 		Comment: (state) => (

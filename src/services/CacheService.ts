@@ -9,6 +9,7 @@ import {
 	checkConclusions,
 	checkRollupStatuses,
 	checkRunStatuses,
+	mergeQueueEntryStates,
 	pullRequestQueueModes,
 	pullRequestStates,
 	reviewStatuses,
@@ -33,6 +34,18 @@ const CheckRunStatusSchema = Schema.Literals(checkRunStatuses)
 const CheckRollupStatusSchema = Schema.Literals(checkRollupStatuses)
 const PullRequestStateSchema = Schema.Literals(pullRequestStates)
 const ReviewStatusSchema = Schema.Literals(reviewStatuses)
+const MergeQueueEntryStateSchema = Schema.Literals(mergeQueueEntryStates)
+
+const CachedPullRequestMergeQueueSchema = Schema.Struct({
+	id: Schema.NullOr(Schema.String),
+	pullRequestId: Schema.NullOr(Schema.String),
+	branch: Schema.String,
+	position: Schema.Number,
+	state: MergeQueueEntryStateSchema,
+	enqueuedAt: Schema.NullOr(Schema.String),
+	estimatedTimeToMergeSeconds: Schema.NullOr(Schema.Number),
+	enqueuer: Schema.NullOr(Schema.String),
+})
 
 const CachedPullRequestLabelSchema = Schema.Struct({
 	name: Schema.String,
@@ -75,6 +88,7 @@ const CachedPullRequestItemSchema = Schema.Struct({
 	checkSummary: Schema.NullOr(Schema.String),
 	checks: Schema.Array(CachedCheckItemSchema),
 	autoMergeEnabled: Schema.Boolean,
+	mergeQueue: Schema.optionalKey(CachedPullRequestMergeQueueSchema),
 	detailLoaded: Schema.Boolean,
 	createdAt: Schema.String,
 	updatedAt: Schema.optional(Schema.String),
@@ -128,6 +142,18 @@ const cachedPullRequestToDomain = (cached: CachedPullRequestItem): PullRequestIt
 	if (!updatedAt) return null
 	const closedAt = cached.closedAt === null ? null : parseDate(cached.closedAt)
 	if (cached.closedAt !== null && !closedAt) return null
+	const mergeQueue = cached.mergeQueue
+		? {
+				id: cached.mergeQueue.id,
+				pullRequestId: cached.mergeQueue.pullRequestId,
+				branch: cached.mergeQueue.branch,
+				position: cached.mergeQueue.position,
+				state: cached.mergeQueue.state,
+				enqueuedAt: cached.mergeQueue.enqueuedAt ? parseDate(cached.mergeQueue.enqueuedAt) : null,
+				estimatedTimeToMergeSeconds: cached.mergeQueue.estimatedTimeToMergeSeconds,
+				enqueuer: cached.mergeQueue.enqueuer,
+			}
+		: undefined
 	return {
 		repository: cached.repository,
 		author: cached.author,
@@ -149,6 +175,7 @@ const cachedPullRequestToDomain = (cached: CachedPullRequestItem): PullRequestIt
 		checkSummary: cached.checkSummary,
 		checks: cached.checks,
 		autoMergeEnabled: cached.autoMergeEnabled,
+		...(mergeQueue ? { mergeQueue } : {}),
 		...(cached.inbox ? { inbox: cached.inbox } : {}),
 		detailLoaded: cached.detailLoaded,
 		createdAt,
@@ -179,6 +206,20 @@ const encodePullRequest = (pullRequest: PullRequestItem): CachedPullRequestItem 
 	checkSummary: pullRequest.checkSummary,
 	checks: pullRequest.checks,
 	autoMergeEnabled: pullRequest.autoMergeEnabled,
+	...(pullRequest.mergeQueue
+		? {
+				mergeQueue: {
+					id: pullRequest.mergeQueue.id,
+					pullRequestId: pullRequest.mergeQueue.pullRequestId,
+					branch: pullRequest.mergeQueue.branch,
+					position: pullRequest.mergeQueue.position,
+					state: pullRequest.mergeQueue.state,
+					enqueuedAt: pullRequest.mergeQueue.enqueuedAt?.toISOString() ?? null,
+					estimatedTimeToMergeSeconds: pullRequest.mergeQueue.estimatedTimeToMergeSeconds,
+					enqueuer: pullRequest.mergeQueue.enqueuer,
+				},
+			}
+		: {}),
 	...(pullRequest.inbox ? { inbox: pullRequest.inbox } : {}),
 	detailLoaded: pullRequest.detailLoaded,
 	createdAt: pullRequest.createdAt.toISOString(),
