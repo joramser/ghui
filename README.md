@@ -6,7 +6,7 @@ Requires an authenticated GitHub CLI (`gh auth login`).
 
 ## Install
 
-Install via [mise](https://mise.jdx.dev/dev-tools/backends/github.html) (macOS and Linux, arm64/x64):
+Install via [mise](https://mise.jdx.dev/dev-tools/backends/github.html) on Apple Silicon Macs and on arm64 or x64 Linux:
 
 ```sh
 mise use -g github:joramser/ghui@latest

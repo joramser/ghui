@@ -35,7 +35,6 @@ jobs:
       matrix:
         include:
           - {target: darwin-arm64, runner: macos-15}
-          - {target: darwin-x64, runner: macos-15-intel}
           - {target: linux-arm64, runner: ubuntu-24.04-arm}
           - {target: linux-x64, runner: ubuntu-24.04}
     runs-on: ${{ matrix.runner }}
@@ -73,7 +72,7 @@ jobs:
           TAG: ${{ needs.version.outputs.tag }}
         run: |
           cat ghui-*.tar.gz.sha256 > checksums.txt
-          test "$(wc -l < checksums.txt)" -eq 4
+          test "$(wc -l < checksums.txt)" -eq 3
           sha256sum --check checksums.txt
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "$TAG" --generate-notes ghui-*.tar.gz checksums.txt
