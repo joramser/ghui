@@ -3,6 +3,35 @@ import { invokeHandoff, registerHandoff } from "../../../src/app/commands/handof
 import { runIsolatedProbe } from "../../isolatedProbe.ts"
 
 describe("command runtime", () => {
+	test("pull.copy-url copies the pull request URL", async () => {
+		const probe = `
+			import { Effect } from "effect"
+			import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+			import { dispatchCommand } from "./src/app/commands/dispatch.ts"
+			import { Clipboard } from "./src/services/Clipboard.ts"
+			import { noticeAtom } from "./src/app/notice/atoms.ts"
+			import { selectedPullRequestAtom } from "./src/features/pullRequests/atoms.ts"
+			const registry = AtomRegistry.make({ initialValues: [
+				[selectedPullRequestAtom, {
+					repository: "owner/repo", number: 42, title: "Fix metadata copying",
+					url: "https://github.com/owner/repo/pull/42",
+				}],
+			] })
+			const copies = []
+			await Effect.runPromise(dispatchCommand("pull.copy-url").pipe(
+				Effect.provideService(AtomRegistry.AtomRegistry, registry),
+				Effect.provideService(Clipboard, { copy: (text) => Effect.sync(() => { copies.push(text) }) }),
+			))
+			console.log(JSON.stringify({ copies, notice: registry.get(noticeAtom) }))
+			registry.dispose()
+		`
+		const stdout = await runIsolatedProbe(probe)
+		expect(JSON.parse(stdout)).toEqual({
+			copies: ["https://github.com/owner/repo/pull/42"],
+			notice: "Pull request URL copied",
+		})
+	})
+
 	test("pull.copy-metadata copies branch, review, and check metadata", async () => {
 		const probe = `
 			import { Effect } from "effect"

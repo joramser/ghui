@@ -408,12 +408,29 @@ export const globalCommands: readonly CommandDefinition[] = [
 		}),
 	}),
 	defineCommand({
+		id: "pull.copy-url",
+		title: "Copy pull request URL",
+		scope: "Pull request",
+		subtitle: selectedPullRequestLabelAtom,
+		shortcut: "y",
+		keywords: ["clipboard", "link", "github"],
+		disabledReason: noPullRequestReasonAtom,
+		run: Effect.gen(function* () {
+			const pr = yield* Atom.get(selectedPullRequestAtom)
+			if (!pr) return
+			yield* Clipboard.use((clipboard) => clipboard.copy(pr.url)).pipe(
+				Effect.tap(() => Atom.set(noticeAtom, "Pull request URL copied")),
+				Effect.catch(flashErrorEffect),
+			)
+		}),
+	}),
+	defineCommand({
 		id: "pull.copy-metadata",
 		title: "Copy pull request metadata",
 		scope: "Pull request",
 		subtitle: selectedPullRequestLabelAtom,
-		shortcut: "y",
-		keywords: ["clipboard", "url", "title"],
+		shortcut: "shift+y",
+		keywords: ["clipboard", "url", "title", "summary"],
 		disabledReason: noPullRequestReasonAtom,
 		run: Effect.gen(function* () {
 			const pr = yield* Atom.get(selectedPullRequestAtom)

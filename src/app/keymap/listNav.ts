@@ -44,7 +44,8 @@ export const listNavKeymap = List(
 	{ id: "list.comments", title: "Open comments", keys: ["c"], enabled: itemSelected, run: (s) => s.runCommandById("comments.open") },
 	{ id: "list.open-browser", title: "Open in browser", keys: ["o"], run: (s) => s.runCommandById("pull.open-browser") },
 	{ id: "list.open-editor", title: "Open in editor", keys: ["e"], run: (s) => s.runCommandById("pull.open-editor") },
-	{ id: "list.copy", title: "Copy metadata", keys: ["y"], run: (s) => s.runCommandById("pull.copy-metadata") },
+	{ id: "list.copy-url", title: "Copy URL", keys: ["y"], run: (s) => s.runCommandById("pull.copy-url") },
+	{ id: "list.copy-metadata", title: "Copy metadata", keys: ["shift+y"], run: (s) => s.runCommandById("pull.copy-metadata") },
 	{ id: "list.detail.open", title: "Open selected", keys: ["return"], enabled: itemSelected, run: (s) => s.openSelection() },
 
 	{

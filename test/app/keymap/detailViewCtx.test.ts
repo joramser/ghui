@@ -15,13 +15,14 @@ const detailCtx = () => {
 }
 
 describe("buildDetailViewCtx", () => {
-	test("routes pull request detail refresh and metadata actions", () => {
+	test("routes pull request detail refresh and copy actions", () => {
 		const { ctx, called } = detailCtx()
 
 		ctx.refresh()
+		ctx.copyUrl()
 		ctx.copyMetadata()
 		ctx.openInBrowser()
 
-		expect(called).toEqual(["pull.refresh", "pull.copy-metadata", "pull.open-browser"])
+		expect(called).toEqual(["pull.refresh", "pull.copy-url", "pull.copy-metadata", "pull.open-browser"])
 	})
 })

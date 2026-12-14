@@ -18,5 +18,6 @@ export const buildDetailViewCtx = ({ halfPage, scrollDetailFullViewBy, scrollDet
 	refresh: () => runCommandById("pull.refresh"),
 	openInBrowser: () => runCommandById("pull.open-browser"),
 	openInEditor: () => runCommandById("pull.open-editor"),
+	copyUrl: () => runCommandById("pull.copy-url"),
 	copyMetadata: () => runCommandById("pull.copy-metadata"),
 })

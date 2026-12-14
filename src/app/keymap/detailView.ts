@@ -9,6 +9,7 @@ export interface DetailViewCtx extends Scrollable {
 	readonly refresh: () => void
 	readonly openInBrowser: () => void
 	readonly openInEditor: () => void
+	readonly copyUrl: () => void
 	readonly copyMetadata: () => void
 }
 
@@ -23,5 +24,6 @@ export const detailViewKeymap = Detail(
 	{ id: "detail.refresh", title: "Refresh", keys: ["r"], run: (s) => s.refresh() },
 	{ id: "detail.open-browser", title: "Open in browser", keys: ["o"], run: (s) => s.openInBrowser() },
 	{ id: "detail.open-editor", title: "Open in editor", keys: ["e"], run: (s) => s.openInEditor() },
-	{ id: "detail.copy", title: "Copy metadata", keys: ["y"], run: (s) => s.copyMetadata() },
+	{ id: "detail.copy-url", title: "Copy URL", keys: ["y"], run: (s) => s.copyUrl() },
+	{ id: "detail.copy-metadata", title: "Copy metadata", keys: ["shift+y"], run: (s) => s.copyMetadata() },
 )
