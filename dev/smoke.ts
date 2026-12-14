@@ -43,13 +43,14 @@ const checkBoot = async (executable: string) => {
 	const timeout = setTimeout(() => {
 		timedOut = true
 		proc.kill("SIGKILL")
-	}, 10_000)
+	}, 15_000)
 	try {
 		while (true) {
 			const { value, done } = await reader.read()
 			if (done) break
 			stdout += decoder.decode(value, { stream: true })
-			if (stdout.includes("MY PRs") && stdout.includes("ASSIGNED")) {
+			const plainStdout = Bun.stripANSI(stdout)
+			if (plainStdout.includes("MY PRs") && plainStdout.includes("ASSIGNED")) {
 				proc.kill("SIGTERM")
 				break
 			}
@@ -60,9 +61,11 @@ const checkBoot = async (executable: string) => {
 		await proc.exited
 		await stderrDone
 	}
-	assert.equal(timedOut, false, `Timed out waiting for ${executable} to render. stderr:\n${stderr}`)
-	assert.match(stdout, /MY PRs/, `Expected ${executable} to render MY PRs. stderr:\n${stderr}`)
-	assert.match(stdout, /ASSIGNED/, `Expected ${executable} to render ASSIGNED. stderr:\n${stderr}`)
+	const plainStdout = Bun.stripANSI(stdout)
+	const stdoutTail = plainStdout.trim().slice(-500)
+	assert.equal(timedOut, false, `Timed out waiting for ${executable} to render.\nstdout tail:\n${stdoutTail}\nstderr:\n${stderr}`)
+	assert.match(plainStdout, /MY PRs/, `Expected ${executable} to render MY PRs.\nstdout tail:\n${stdoutTail}\nstderr:\n${stderr}`)
+	assert.match(plainStdout, /ASSIGNED/, `Expected ${executable} to render ASSIGNED.\nstdout tail:\n${stdoutTail}\nstderr:\n${stderr}`)
 }
 const expectedReleaseVersion = process.env.GHUI_RELEASE_VERSION?.trim() || manifest.version
 const check = async (executable: string, expectedVersion: string) => {

@@ -38,6 +38,7 @@ type AppBundle = {
 	readonly App: (typeof import("./app/App.js"))["App"]
 }
 
+let systemThemeGenerationCounter = 0
 let notifySystemThemeReload = () => {}
 
 const SYSTEM_THEME_READ_TIMEOUT_MS = 500
@@ -122,7 +123,10 @@ const systemThemeReloader = createSystemThemeReloader({
 		setSystemThemeColors(terminalColors)
 		renderer.setBackgroundColor(colors.background)
 	},
-	notify: () => notifySystemThemeReload(),
+	notify: () => {
+		systemThemeGenerationCounter += 1
+		notifySystemThemeReload()
+	},
 	isAutoReloadEnabled: () => Effect.runPromise(loadStoredSystemThemeAutoReload),
 	setTimer: (fn, ms) => globalThis.setTimeout(fn, ms),
 	clearTimer: (handle) => globalThis.clearTimeout(handle as ReturnType<typeof globalThis.setTimeout>),
@@ -166,23 +170,22 @@ process.on("SIGUSR2", () => {
 const Bootstrap = () => {
 	const [appBundle, setAppBundle] = useState<AppBundle | null>(resolvedAppBundle)
 	const [bootHint, setBootHint] = useState(() => (resolvedAppBundleError ? errorMessage(resolvedAppBundleError) : "Loading ghui app"))
-	const [systemThemeGeneration, setSystemThemeGeneration] = useState(0)
+	const [systemThemeGeneration, setSystemThemeGeneration] = useState(() => systemThemeGenerationCounter)
 
 	useEffect(() => {
 		let cancelled = false
-		notifySystemThemeReload = () => setSystemThemeGeneration((current) => current + 1)
-		if (!resolvedAppBundle && !resolvedAppBundleError) {
-			void appBundlePromise.then(
-				(bundle) => {
-					if (cancelled) return
-					setAppBundle(bundle)
-				},
-				(error) => {
-					if (cancelled) return
-					setBootHint(errorMessage(error))
-				},
-			)
-		}
+		notifySystemThemeReload = () => setSystemThemeGeneration(systemThemeGenerationCounter)
+		setSystemThemeGeneration(systemThemeGenerationCounter)
+		void appBundlePromise.then(
+			(bundle) => {
+				if (cancelled) return
+				setAppBundle(bundle)
+			},
+			(error) => {
+				if (cancelled) return
+				setBootHint(errorMessage(error))
+			},
+		)
 
 		return () => {
 			cancelled = true
