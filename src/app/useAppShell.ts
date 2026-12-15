@@ -51,7 +51,7 @@ import { useDiffViewState } from "../features/pullRequests/diff/useDiffViewState
 import { useViewModeState } from "./workspace/useViewModeState.js"
 import { DIFF_FILE_PANEL_AUTO_THRESHOLD, diffFilePanelOverrideAtom, selectedDiffKeyAtom, selectedDiffStateAtom } from "../features/pullRequests/diff/atoms.js"
 import { diffCommentThreadMapKey } from "../features/pullRequests/diff/comments.js"
-import { useDiffLineColors } from "../features/pullRequests/diff/useDiffLineColors.js"
+import { diffViewportWidth } from "../features/pullRequests/diff/diffModel.js"
 import { useDiffLocationPreservation } from "../features/pullRequests/diff/useDiffLocationPreservation.js"
 import { showScrollbarsAtom, themeIdAtom } from "../preferences/themeAtoms.js"
 import { useThemeModal } from "./modals/useThemeModal.js"
@@ -288,15 +288,13 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		diffCommentRangeActive,
 		selectedDiffCommentLabel,
 		selectedDiffCommentThread,
-		diffLineColorContextKey,
 		diffCommentThreadAnchors,
 	} = useDiffCommentDerivations({
 		selectedDiffState,
 		readyDiffFiles,
 		effectiveDiffRenderView,
 		diffWrapMode,
-		diffWhitespaceMode,
-		diffPaneWidth: diffFilePanelVisible ? diffPaneWidth : contentWidth,
+		diffContentWidth: diffViewportWidth(diffFilePanelVisible ? diffPaneWidth : contentWidth, showScrollbars),
 		diffFullView,
 		diffCommentAnchorIndex,
 		diffCommentRangeStartIndex,
@@ -429,22 +427,13 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		syncDiffScrollState,
 	})
 
-	const { setDiffRenderableRef, resetDiffLineColors } = useDiffLineColors({
-		diffLineColorContextKey,
-		effectiveDiffRenderView,
-		selectedDiffCommentAnchor,
-		selectedDiffCommentRangeAnchors,
-		diffCommentThreadAnchors,
-		suppressNextDiffCommentScrollRef,
-		ensureDiffLineVisible,
-	})
-
 	useEffect(() => {
-		if (!diffFullView) return
-		if (!selectedDiffCommentAnchor) return
-		ensureDiffLineVisible(selectedDiffCommentAnchor.renderLine)
+		const suppressed = suppressNextDiffCommentScrollRef.current
+		suppressNextDiffCommentScrollRef.current = false
+		if (diffFullView && selectedDiffCommentAnchor && !suppressed) ensureDiffLineVisible(selectedDiffCommentAnchor.renderLine)
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [diffFullView])
+	}, [diffFullView, selectedDiffCommentAnchor])
+
 	const selectedPullRequestDetailKey = selectedPullRequest ? pullRequestDetailKey(selectedPullRequest) : null
 	const { selectedPullRequestDetailError, isActiveSurfaceLoading, loadingFrame, loadingIndicator } = useLoadingStatus({
 		selectedPullRequestDetailKey,
@@ -508,7 +497,6 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 			setDiffCommentRangeStartIndex,
 			setDiffRenderView,
 			selectedPullRequest,
-			resetDiffLineColors,
 			loadPullRequestDiff,
 		})
 
@@ -948,12 +936,12 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 			diffScrollTop,
 			effectiveDiffRenderView,
 			diffWhitespaceMode,
-			diffWrapMode,
 			selectedDiffCommentAnchor,
 			selectedDiffCommentLabel,
 			selectedDiffCommentThread,
 			selectDiffCommentLine,
-			setDiffRenderableRef,
+			selectedDiffCommentRangeAnchors,
+			diffCommentThreadAnchors,
 			loadingIndicator,
 			themeId,
 			systemThemeGeneration,

@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import {
 	colors,
+	ensureContrast,
+	lineNumberTextColor,
+	mixHex,
 	filterThemeDefinitions,
 	getActiveThemeId,
 	isHexColor,
@@ -228,6 +231,31 @@ describe("setSystemThemeColors", () => {
 				expect(colors.repos.default).toBe("#2aa198")
 				expect(contrastRatio(bg, colors.status.failing)).toBeGreaterThanOrEqual(4.2)
 				expect(contrastRatio(bg, colors.accent)).toBeGreaterThanOrEqual(4.2)
+			},
+		)
+	})
+
+	test("preserves Solarized Light ANSI hues and keeps diff text readable", () => {
+		const bg = "#fdf6e3"
+		withSystemPalette(
+			{
+				defaultBackground: bg,
+				defaultForeground: "#657b83",
+				highlightBackground: null,
+				highlightForeground: null,
+				palette: "073642 dc322f 859900 b58900 268bd2 d33682 2aa198 eee8d5 002b36 cb4b16 586e75 657b83 839496 6c71c4 93a1a1 fdf6e3".split(" ").map((hex) => "#" + hex),
+			},
+			() => {
+				const [green, yellow, blue, cyan] = [colors.status.passing, colors.count, colors.accent, colors.link]
+				expect(green).toMatch(/^#[0-9a-f]{4}00$/)
+				expect(yellow).toMatch(/^#[0-9a-f]{4}00$/)
+				expect(green).not.toBe(yellow)
+				for (const color of [green, yellow, blue, cyan]) expect(contrastRatio(bg, color)).toBeGreaterThanOrEqual(4.2)
+				for (const gutter of [colors.diff.lineNumberBg, colors.diff.addedLineNumberBg, colors.diff.removedLineNumberBg]) {
+					expect(contrastRatio(gutter, lineNumberTextColor(gutter, colors.text))).toBeGreaterThanOrEqual(4.5)
+				}
+				const removedWordBg = mixHex(colors.diff.removedBg, colors.status.failing, 0.16)
+				expect(contrastRatio(removedWordBg, ensureContrast(colors.muted, removedWordBg, 4.5))).toBeGreaterThanOrEqual(4.5)
 			},
 		)
 	})

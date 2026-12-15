@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 
-import { addDefaultParsers, createCliRenderer } from "@opentui/core"
+import { createCliRenderer } from "@opentui/core"
 import { createRoot, useRenderer, useTerminalDimensions } from "@opentui/react"
 import { Effect } from "effect"
 import { appendFile } from "node:fs/promises"
@@ -14,18 +14,6 @@ import { LoadingLogoPane } from "./ui/LoadingLogo.js"
 import { SPINNER_INTERVAL_MS } from "./ui/spinner.js"
 
 process.env.OTUI_USE_ALTERNATE_SCREEN = "true"
-
-const addGhUiParsers = () =>
-	addDefaultParsers([
-		{
-			filetype: "bash",
-			aliases: ["sh", "shell", "zsh", "ksh"],
-			wasm: "https://github.com/tree-sitter/tree-sitter-bash/releases/download/v0.25.1/tree-sitter-bash.wasm",
-			queries: {
-				highlights: ["https://raw.githubusercontent.com/tree-sitter/tree-sitter-bash/v0.25.1/queries/highlights.scm"],
-			},
-		},
-	])
 
 const FOCUS_REPORTING_ENABLE = "\x1b[?1004h"
 const FOCUS_REPORTING_DISABLE = "\x1b[?1004l"
@@ -70,8 +58,6 @@ const StartupLogo = ({ hint }: { readonly hint: string }) => {
 		</box>
 	)
 }
-
-addGhUiParsers()
 
 let resolvedAppBundle: AppBundle | null = null
 let resolvedAppBundleError: unknown = null

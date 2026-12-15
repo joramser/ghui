@@ -13,7 +13,6 @@ import {
 	type StackedDiffFilePatch,
 	type PullRequestDiffState as PullRequestDiffStateType,
 } from "./diff.js"
-import { type DiffWhitespaceMode } from "../../../preferences/diffWhitespaceMode.js"
 import { diffCommentRangeContains, diffCommentRangeLabel, diffCommentRangeSelection, diffCommentThreadMapKey } from "./comments.js"
 
 export interface UseDiffCommentDerivationsInput {
@@ -21,13 +20,7 @@ export interface UseDiffCommentDerivationsInput {
 	readonly readyDiffFiles: readonly DiffFilePatch[]
 	readonly effectiveDiffRenderView: DiffView
 	readonly diffWrapMode: DiffWrapMode
-	readonly diffWhitespaceMode: DiffWhitespaceMode
-	// The outer width the diff pane actually renders at. When the docked file
-	// panel is hidden this matches contentWidth, but with the panel docked the
-	// diff lives in a narrower slice. buildStackedDiffFiles splits this in
-	// half for the split view, so passing the full contentWidth here causes
-	// the OLD/NEW columns to be unequal.
-	readonly diffPaneWidth: number
+	readonly diffContentWidth: number
 	readonly diffFullView: boolean
 	readonly diffCommentAnchorIndex: number
 	readonly diffCommentRangeStartIndex: number | null
@@ -47,7 +40,6 @@ export interface DiffCommentDerivations {
 	readonly diffCommentRangeActive: boolean
 	readonly selectedDiffCommentLabel: string | null
 	readonly selectedDiffCommentThread: readonly PullRequestReviewComment[]
-	readonly diffLineColorContextKey: string | null
 	readonly diffCommentThreadAnchors: readonly StackedDiffCommentAnchor[]
 }
 
@@ -57,8 +49,7 @@ export const useDiffCommentDerivations = (input: UseDiffCommentDerivationsInput)
 		readyDiffFiles,
 		effectiveDiffRenderView,
 		diffWrapMode,
-		diffWhitespaceMode,
-		diffPaneWidth,
+		diffContentWidth,
 		diffFullView,
 		diffCommentAnchorIndex,
 		diffCommentRangeStartIndex,
@@ -72,13 +63,10 @@ export const useDiffCommentDerivations = (input: UseDiffCommentDerivationsInput)
 		[selectedDiffState, readyDiffFiles],
 	)
 	const stackedDiffFiles = useMemo(
-		() => buildStackedDiffFiles(readyDiffFiles, effectiveDiffRenderView, diffWrapMode, diffPaneWidth),
-		[readyDiffFiles, effectiveDiffRenderView, diffWrapMode, diffPaneWidth],
+		() => buildStackedDiffFiles(readyDiffFiles, effectiveDiffRenderView, diffWrapMode, diffContentWidth),
+		[readyDiffFiles, effectiveDiffRenderView, diffWrapMode, diffContentWidth],
 	)
-	const diffCommentAnchors = useMemo(
-		() => (diffFullView ? getStackedDiffCommentAnchors(stackedDiffFiles, effectiveDiffRenderView, diffWrapMode, diffPaneWidth) : []),
-		[diffFullView, stackedDiffFiles, effectiveDiffRenderView, diffWrapMode, diffPaneWidth],
-	)
+	const diffCommentAnchors = useMemo(() => (diffFullView ? getStackedDiffCommentAnchors(stackedDiffFiles) : []), [diffFullView, stackedDiffFiles])
 	const selectedDiffCommentAnchorIndex = Math.max(0, Math.min(diffCommentAnchorIndex, diffCommentAnchors.length - 1))
 	const selectedDiffCommentAnchor = diffCommentAnchors[selectedDiffCommentAnchorIndex] ?? null
 	const diffCommentRangeStartAnchor =
@@ -99,7 +87,6 @@ export const useDiffCommentDerivations = (input: UseDiffCommentDerivationsInput)
 			: null
 	const selectedDiffCommentThreadKey = selectedDiffKey && selectedDiffCommentAnchor ? diffCommentThreadMapKey(selectedDiffKey, selectedDiffCommentAnchor) : null
 	const selectedDiffCommentThread = selectedDiffCommentThreadKey ? (diffCommentThreads[selectedDiffCommentThreadKey] ?? []) : []
-	const diffLineColorContextKey = selectedDiffKey ? `${selectedDiffKey}:${effectiveDiffRenderView}:${diffWrapMode}:${diffWhitespaceMode}` : null
 	const diffCommentThreadAnchors = useMemo(() => {
 		if (!selectedDiffKey) return [] as readonly StackedDiffCommentAnchor[]
 		const seen = new Set<string>()
@@ -124,7 +111,6 @@ export const useDiffCommentDerivations = (input: UseDiffCommentDerivationsInput)
 		diffCommentRangeActive,
 		selectedDiffCommentLabel,
 		selectedDiffCommentThread,
-		diffLineColorContextKey,
 		diffCommentThreadAnchors,
 	}
 }

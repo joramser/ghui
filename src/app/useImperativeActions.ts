@@ -21,7 +21,6 @@ export interface UseImperativeActionsInput {
 	readonly setDiffCommentRangeStartIndex: (next: number | null) => void
 	readonly setDiffRenderView: (next: "split" | "unified") => void
 	readonly selectedPullRequest: PullRequestItem | null
-	readonly resetDiffLineColors: () => void
 	readonly loadPullRequestDiff: (pr: PullRequestItem, options?: { readonly force?: boolean; readonly includeComments?: boolean }) => void
 }
 
@@ -58,7 +57,6 @@ export const useImperativeActions = ({
 	setDiffCommentRangeStartIndex,
 	setDiffRenderView,
 	selectedPullRequest,
-	resetDiffLineColors,
 	loadPullRequestDiff,
 }: UseImperativeActionsInput): ImperativeActions => ({
 	scrollDetailPreviewBy: (y) => {
@@ -87,7 +85,6 @@ export const useImperativeActions = ({
 	},
 	openDiffView: () => {
 		if (!selectedPullRequest) return
-		resetDiffLineColors()
 		setViewMode("diff")
 		setDiffFileIndex(0)
 		setDiffScrollTop(0)

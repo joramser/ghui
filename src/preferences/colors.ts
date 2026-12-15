@@ -83,12 +83,12 @@ const srgbChannel = (channel: number) => {
 	return normalized <= 0.03928 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4
 }
 
-const relativeLuminance = (hex: string) => {
+export const relativeLuminance = (hex: string) => {
 	const { r, g, b } = hexToRgb(hex)
 	return 0.2126 * srgbChannel(r) + 0.7152 * srgbChannel(g) + 0.0722 * srgbChannel(b)
 }
 
-const contrastRatio = (left: string, right: string) => {
+export const contrastRatio = (left: string, right: string) => {
 	const l1 = relativeLuminance(left)
 	const l2 = relativeLuminance(right)
 	return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
@@ -108,14 +108,40 @@ const rgbToHex = ({ r, g, b }: { readonly r: number; readonly g: number; readonl
 		)
 		.join("")}`
 
+export const surfaceBackground = (palette: Pick<ColorPalette, "background" | "modalBackground" | "diff"> = colors) =>
+	isHexColor(palette.background)
+		? palette.background
+		: isHexColor(palette.diff.contextBg)
+			? palette.diff.contextBg
+			: isHexColor(palette.modalBackground)
+				? palette.modalBackground
+				: "#1a1b26"
+
 export const mixHex = (base: string, overlay: string, amount: number) => {
-	const from = hexToRgb(base)
+	const safeBase = isHexColor(base) ? base : surfaceBackground()
+	if (!isHexColor(overlay)) return safeBase
+	const from = hexToRgb(safeBase)
 	const to = hexToRgb(overlay)
 	return rgbToHex({
 		r: from.r + (to.r - from.r) * amount,
 		g: from.g + (to.g - from.g) * amount,
 		b: from.b + (to.b - from.b) * amount,
 	})
+}
+
+export const ensureContrast = (foreground: string, background: string, minimum: number) => {
+	const bgLum = relativeLuminance(background)
+	const meetsContrast = (color: string) => {
+		const fgLum = relativeLuminance(color)
+		return (Math.max(bgLum, fgLum) + 0.05) / (Math.min(bgLum, fgLum) + 0.05) >= minimum
+	}
+	if (meetsContrast(foreground)) return foreground
+	const target = bgLum > 0.179 ? "#000000" : "#ffffff"
+	for (const amount of [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) {
+		const candidate = mixHex(foreground, target, amount)
+		if (meetsContrast(candidate)) return candidate
+	}
+	return target
 }
 
 export const rowHoverBackground = () => mixHex(colors.modalBackground, colors.selectedBg, 0.38)
@@ -127,8 +153,9 @@ const pickReadableAnsi = (background: string, normalCandidate: string | null | u
 	const brightContrast = contrastRatio(background, bright)
 	// Prefer the higher-contrast ANSI slot unless the bright slot is a desaturated
 	// neutral (e.g., Solarized Dark maps bright ANSI slots to gray base tones).
-	const brightPreservesHue = chroma(bright) >= 24 || chroma(bright) >= chroma(normal) * 0.5
-	const preferBright = (brightContrast > normalContrast + 0.35 && brightPreservesHue) || (normalContrast < 3 && brightContrast > normalContrast)
+	const normalChroma = chroma(normal)
+	const brightPreservesHue = normalChroma < 24 || chroma(bright) >= Math.max(24, normalChroma * 0.45)
+	const preferBright = brightPreservesHue && brightContrast > normalContrast + (normalContrast < 3 ? 0 : 0.35)
 	const chosen = preferBright ? bright : normal
 	if (contrastRatio(background, chosen) >= minContrast) return chosen
 	const liftTarget = contrastText(background)
@@ -181,7 +208,7 @@ export const lineNumberTextColor = (background: string, foreground: string) => {
 	const bg = readableHex(background, foreground)
 	const fg = readableHex(foreground, contrastText(bg))
 	const contrast = Math.abs(luminance(bg) - luminance(fg))
-	return mixHex(bg, fg, contrast < 90 ? 0.62 : 0.5)
+	return ensureContrast(mixHex(bg, fg, contrast < 90 ? 0.62 : 0.5), bg, 4.5)
 }
 
 const makeSystemColors = (terminal?: TerminalThemeColors): ColorPalette => {
@@ -202,7 +229,7 @@ const makeSystemColors = (terminal?: TerminalThemeColors): ColorPalette => {
 	const panel = mixHex(terminalBackground, text, isDark ? 0.08 : 0.06)
 	const border = mixHex(terminalBackground, text, isDark ? 0.26 : 0.24)
 	const lineNumberBg = isDark ? mixHex(terminalBackground, "#000000", 0.22) : mixHex(terminalBackground, text, 0.05)
-	const diffAlpha = isDark ? 0.22 : 0.14
+	const diffAlpha = isDark ? 0.15 : 0.12
 
 	return {
 		background: "transparent",

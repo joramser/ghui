@@ -1,0 +1,61 @@
+const extensions = new Map([
+	["ts", "typescript"],
+	["mts", "typescript"],
+	["cts", "typescript"],
+	["tsx", "tsx"],
+	["js", "javascript"],
+	["mjs", "javascript"],
+	["cjs", "javascript"],
+	["jsx", "jsx"],
+	["json", "json"],
+	["jsonc", "jsonc"],
+	["yaml", "yaml"],
+	["yml", "yaml"],
+	["toml", "toml"],
+	["md", "markdown"],
+	["markdown", "markdown"],
+	["sh", "bash"],
+	["bash", "bash"],
+	["zsh", "bash"],
+	["ksh", "bash"],
+	["css", "css"],
+	["html", "html"],
+	["htm", "html"],
+	["sql", "sql"],
+	["py", "python"],
+	["pyi", "python"],
+	["rs", "rust"],
+	["go", "go"],
+	["c", "c"],
+	["h", "c"],
+	["cpp", "cpp"],
+	["cc", "cpp"],
+	["cxx", "cpp"],
+	["hpp", "cpp"],
+	["java", "java"],
+	["rb", "ruby"],
+	["zig", "zig"],
+	["diff", "diff"],
+	["patch", "diff"],
+	["graphql", "graphql"],
+	["gql", "graphql"],
+	["nix", "nix"],
+	["swift", "swift"],
+	["kt", "kotlin"],
+	["kts", "kotlin"],
+	["lua", "lua"],
+	["hcl", "hcl"],
+	["tf", "hcl"],
+	["xml", "xml"],
+	["svg", "xml"],
+	["ini", "ini"],
+])
+
+export const diffLanguage = (path: string) => {
+	const name = path.split("/").at(-1)?.toLowerCase() ?? ""
+	if (/^(dockerfile|containerfile)(\.|$)/.test(name) || name.endsWith(".dockerfile")) return "dockerfile"
+	if (name === "makefile" || name === "gnumakefile") return "make"
+	if (/^\.(bash(rc|_profile|_login|_logout)|zsh(rc|env|profile|login|logout)|kshrc|profile)$/.test(name)) return "bash"
+	const dot = name.lastIndexOf(".")
+	return dot > 0 ? extensions.get(name.slice(dot + 1)) : undefined
+}

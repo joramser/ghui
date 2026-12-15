@@ -1,17 +1,14 @@
-import type { DiffRenderable, MouseEvent, ScrollBoxRenderable } from "@opentui/core"
-import { useRenderer } from "@opentui/react"
-import { useMemo, type Ref } from "react"
+import type { MouseEvent, ScrollBoxRenderable } from "@opentui/core"
+import { useEffect, useMemo, useState, type Ref } from "react"
 import type { DiffCommentSide, PullRequestItem, PullRequestReviewComment } from "../model/domain.js"
-import { colors, lineNumberTextColor, type ThemeId } from "../../../preferences/colors.js"
+import { colors, surfaceBackground, type ThemeId } from "../../../preferences/colors.js"
 import { CommentBodyLine, commentCountText, commentMetaSegments, CommentSegmentsLine } from "../comments/commentDisplay.js"
 import {
-	createDiffSyntaxStyle,
 	diffCommentAnchorLabel,
 	diffCommentLineLabel,
 	diffFileStats,
 	stackedDiffFileIndexAtLine,
 	type DiffView,
-	type DiffWrapMode,
 	type PullRequestDiffState,
 	type StackedDiffCommentAnchor,
 	type StackedDiffFilePatch,
@@ -22,6 +19,9 @@ import { LoadingPane, StatusCard } from "../../../ui/statusPane.js"
 import { DiffStats } from "../diffStats.js"
 import { Divider, fitCell, PaddedRow, PlainLine, TextLine } from "../../../ui/primitives.js"
 import { shortRepoName } from "../presentation.js"
+import { diffViewport, diffViewportWidth, splitDiffWidths } from "./diffModel.js"
+import { diffAnchorStyleKey, DiffRowView, type DiffRowStyle } from "./DiffRowView.js"
+import { highlightDiffFile, type DiffSyntax } from "./syntaxHighlight.js"
 
 const DiffPaneHeader = ({ pullRequest, paneWidth, loadingIndicator }: { pullRequest: PullRequestItem; paneWidth: number; loadingIndicator: string }) => {
 	const stats = diffStatText(pullRequest, loadingIndicator)
@@ -80,6 +80,63 @@ const FileHeader = ({
 	)
 }
 
+const VisibleDiffFile = ({
+	stackedFile,
+	from,
+	to,
+	width,
+	count,
+	themeId,
+	themeGeneration,
+	style,
+}: {
+	stackedFile: StackedDiffFilePatch
+	from: number
+	to: number
+	width: number
+	count: number
+	themeId: ThemeId
+	themeGeneration: number
+	style: DiffRowStyle
+}) => {
+	const { file, index, digits, rows } = stackedFile
+	const [highlight, setHighlight] = useState<{ file: typeof file; themeId: ThemeId; generation: number; syntax: DiffSyntax } | null>(null)
+	useEffect(() => {
+		if (!file.filetype) return
+		let active = true
+		const timer = setTimeout(() => {
+			void highlightDiffFile(file, colors, themeId, themeGeneration).then((syntax) => {
+				if (active) setHighlight({ file, themeId, generation: themeGeneration, syntax })
+			})
+		}, 0)
+		return () => {
+			active = false
+			clearTimeout(timer)
+		}
+	}, [file, themeId, themeGeneration])
+	const syntax = highlight?.file === file && highlight.themeId === themeId && highlight.generation === themeGeneration ? highlight.syntax : null
+	return (
+		<box height={to - from} width={width} flexDirection="column" flexShrink={0}>
+			{rows.slice(from, to).map((row, i) => {
+				const key = from + i
+				switch (row.kind) {
+					case "file-header":
+						return (
+							<PaddedRow key={key}>
+								<FileHeader file={file} index={index} count={count} width={width} />
+							</PaddedRow>
+						)
+					case "file-separator":
+					case "file-header-divider":
+						return <Divider key={key} width={width} />
+					default:
+						return <DiffRowView key={key} row={row} width={width} digits={digits} fileIndex={index} syntax={syntax} style={style} />
+				}
+			})}
+		</box>
+	)
+}
+
 export const PullRequestDiffPane = ({
 	pullRequest,
 	diffState,
@@ -87,12 +144,12 @@ export const PullRequestDiffPane = ({
 	scrollTop,
 	view,
 	whitespaceMode,
-	wrapMode,
 	paneWidth,
 	height,
 	loadingIndicator,
 	scrollRef,
-	setDiffRef,
+	selectedRangeAnchors,
+	threadAnchors,
 	selectedCommentAnchor,
 	selectedCommentLabel,
 	selectedCommentThread,
@@ -107,12 +164,12 @@ export const PullRequestDiffPane = ({
 	scrollTop: number
 	view: DiffView
 	whitespaceMode: DiffWhitespaceMode
-	wrapMode: DiffWrapMode
 	paneWidth: number
 	height: number
 	loadingIndicator: string
 	scrollRef: Ref<ScrollBoxRenderable>
-	setDiffRef: (index: number, diff: DiffRenderable | null) => void
+	selectedRangeAnchors: readonly StackedDiffCommentAnchor[]
+	threadAnchors: readonly StackedDiffCommentAnchor[]
 	selectedCommentAnchor: StackedDiffCommentAnchor | null
 	selectedCommentLabel: string | null
 	selectedCommentThread: readonly PullRequestReviewComment[]
@@ -122,9 +179,9 @@ export const PullRequestDiffPane = ({
 	showScrollbar: boolean
 }) => {
 	const readyFiles = diffState?._tag === "Ready" ? diffState.files : []
-	const renderer = useRenderer()
-	// oxlint-disable-next-line react-hooks/exhaustive-deps -- themeId/themeGeneration invalidate module-level theme colors
-	const syntaxStyle = useMemo(() => createDiffSyntaxStyle(renderer.nativeScene), [renderer, themeId, themeGeneration])
+	const range = useMemo(() => new Set(selectedRangeAnchors.map(diffAnchorStyleKey)), [selectedRangeAnchors])
+	const threads = useMemo(() => new Set(threadAnchors.map(diffAnchorStyleKey)), [threadAnchors])
+	const style = { selected: selectedCommentAnchor ? diffAnchorStyleKey(selectedCommentAnchor) : null, range, threads }
 
 	if (!pullRequest) {
 		return <LoadingPane content={{ title: "No pull request selected", hint: "Press b to go back" }} width={paneWidth} height={height} />
@@ -193,13 +250,43 @@ export const PullRequestDiffPane = ({
 		return `  ${selectedCommentLabel ?? diffCommentAnchorLabel(selectedCommentAnchor)}`
 	}
 	const stickyCommentColor = selectedCommentAnchor?.side === "LEFT" ? colors.status.failing : colors.status.passing
-	const diffLineNumberFg = lineNumberTextColor(colors.diff.lineNumberBg, colors.text)
+	const width = diffViewportWidth(paneWidth, showScrollbar)
+	const viewportHeight = Math.max(1, height - 2 - (commentPeek ? 3 : 0))
+	const lastFile = stackedFiles[stackedFiles.length - 1]!
+	const total = lastFile.diffStartLine + lastFile.diffHeight
+	const { start, end } = diffViewport(total, scrollTop, viewportHeight)
+	const firstVisibleFile = Math.max(0, stackedDiffFileIndexAtLine(stackedFiles, start))
+	const visibleFiles = []
+	for (let i = firstVisibleFile; i < stackedFiles.length; i++) {
+		const stackedFile = stackedFiles[i]!
+		const offset = stackedFile.headerLine - (i > 0 ? 1 : 0)
+		if (offset >= end) break
+		const from = Math.max(0, start - offset)
+		const to = Math.min(stackedFile.rows.length, end - offset)
+		if (from < to)
+			visibleFiles.push(
+				<VisibleDiffFile
+					key={stackedFile.index}
+					stackedFile={stackedFile}
+					from={from}
+					to={to}
+					width={width}
+					count={readyFiles.length}
+					themeId={themeId}
+					themeGeneration={themeGeneration}
+					style={style}
+				/>,
+			)
+	}
 	const handleDiffMouseDown = function (this: ScrollBoxRenderable, event: MouseEvent) {
 		if (event.button !== 0) return
 		const localY = event.y - this.viewport.y
 		if (localY < 0 || localY >= this.viewport.height) return
 		const localX = event.x - this.viewport.x
-		const side = view === "split" ? (localX < Math.floor(paneWidth / 2) ? "LEFT" : "RIGHT") : null
+		if (localX < 0 || localX >= this.viewport.width) return
+		const divider = splitDiffWidths(width).left
+		if (view === "split" && localX === divider) return
+		const side = view === "split" ? (localX < divider ? "LEFT" : "RIGHT") : null
 		onSelectCommentLine(Math.max(0, Math.floor(this.scrollTop + localY)), side)
 		event.preventDefault()
 		event.stopPropagation()
@@ -209,60 +296,22 @@ export const PullRequestDiffPane = ({
 		<box width={paneWidth} height={height} flexDirection="column">
 			<DiffPaneHeader pullRequest={pullRequest} paneWidth={paneWidth} loadingIndicator={loadingIndicator} />
 			<Divider width={paneWidth} />
-			<scrollbox
-				ref={scrollRef}
-				focusable={false}
-				flexGrow={1}
-				scrollY
-				scrollX={false}
-				{...(showScrollbar ? {} : { verticalScrollbarOptions: { visible: false } })}
-				onMouseDown={handleDiffMouseDown}
-			>
-				{stackedFiles.map((stackedFile) => (
-					<box key={`${pullRequest.url}-${stackedFile.index}-${view}-${wrapMode}`} flexDirection="column" flexShrink={0}>
-						{stackedFile.index > 0 ? <Divider width={paneWidth} /> : null}
-						<PaddedRow>
-							<FileHeader file={stackedFile.file} index={stackedFile.index} count={readyFiles.length} width={paneWidth} />
-						</PaddedRow>
-						<Divider width={paneWidth} />
-						<diff
-							ref={(diff: DiffRenderable | null) => setDiffRef(stackedFile.index, diff)}
-							diff={stackedFile.file.patch}
-							view={view}
-							syncScroll
-							filetype={stackedFile.file.filetype ?? "text"}
-							syntaxStyle={syntaxStyle}
-							fg={colors.text}
-							showLineNumbers
-							wrapMode={wrapMode}
-							addedBg={colors.diff.addedBg}
-							removedBg={colors.diff.removedBg}
-							contextBg={colors.diff.contextBg}
-							addedSignColor={colors.status.passing}
-							removedSignColor={colors.status.failing}
-							lineNumberFg={diffLineNumberFg}
-							lineNumberBg={colors.diff.lineNumberBg}
-							addedLineNumberBg={colors.diff.addedLineNumberBg}
-							removedLineNumberBg={colors.diff.removedLineNumberBg}
-							selectionBg={colors.selectedBg}
-							selectionFg={colors.selectedText}
-							height={stackedFile.diffHeight}
-							style={{ flexShrink: 0 }}
-						/>
-					</box>
-				))}
+			<scrollbox ref={scrollRef} focusable={false} flexGrow={1} scrollY scrollX={false} verticalScrollbarOptions={{ visible: showScrollbar }} onMouseDown={handleDiffMouseDown}>
+				<box height={start} flexShrink={0} />
+				{visibleFiles}
+				<box height={total - end} flexShrink={0} />
 			</scrollbox>
 			{stickyFile ? (
-				<box position="absolute" top={2} left={0} width={paneWidth} height={2} zIndex={10} flexDirection="column" backgroundColor={colors.background}>
+				<box position="absolute" top={2} left={0} width={width} height={2} zIndex={10} flexDirection="column" backgroundColor={surfaceBackground()}>
 					{incomingFile ? (
 						<>
-							<Divider width={paneWidth} />
-							<PaddedRow backgroundColor={colors.background}>
+							<Divider width={width} />
+							<PaddedRow backgroundColor={surfaceBackground()}>
 								<FileHeader
 									file={incomingFile.file}
 									index={incomingFile.index}
 									count={readyFiles.length}
-									width={paneWidth}
+									width={width}
 									suffix={stickyCommentLabelFor(incomingFile)}
 									suffixColor={stickyCommentColor}
 								/>
@@ -270,17 +319,17 @@ export const PullRequestDiffPane = ({
 						</>
 					) : (
 						<>
-							<PaddedRow backgroundColor={colors.background}>
+							<PaddedRow backgroundColor={surfaceBackground()}>
 								<FileHeader
 									file={stickyFile.file}
 									index={stickyFile.index}
 									count={readyFiles.length}
-									width={paneWidth}
+									width={width}
 									suffix={stickyCommentLabelFor(stickyFile)}
 									suffixColor={stickyCommentColor}
 								/>
 							</PaddedRow>
-							<Divider width={paneWidth} />
+							<Divider width={width} />
 						</>
 					)}
 				</box>

@@ -1,7 +1,7 @@
-import type { DiffRenderable, ScrollBoxRenderable } from "@opentui/core"
+import type { ScrollBoxRenderable } from "@opentui/core"
 import type { ComponentProps, RefObject, ReactNode } from "react"
 import type { DiffCommentSide, PullRequestComment, PullRequestItem, PullRequestReviewComment } from "./model/domain.js"
-import { stackedDiffFileIndexAtLine, type DiffView, type DiffWrapMode, type PullRequestDiffState, type StackedDiffCommentAnchor, type StackedDiffFilePatch } from "./diff/diff.js"
+import { stackedDiffFileIndexAtLine, type DiffView, type PullRequestDiffState, type StackedDiffCommentAnchor, type StackedDiffFilePatch } from "./diff/diff.js"
 import { type DiffWhitespaceMode } from "../../preferences/diffWhitespaceMode.js"
 import { type ThemeId, colors } from "../../preferences/colors.js"
 import { ActiveFilterBar, ACTIVE_FILTER_BAR_HEIGHT } from "./filter/ActiveFilterBar.js"
@@ -76,12 +76,12 @@ export interface PullRequestSurfaceProps {
 	readonly diffScrollTop: number
 	readonly effectiveDiffRenderView: DiffView
 	readonly diffWhitespaceMode: DiffWhitespaceMode
-	readonly diffWrapMode: DiffWrapMode
 	readonly selectedDiffCommentAnchor: StackedDiffCommentAnchor | null
 	readonly selectedDiffCommentLabel: string | null
 	readonly selectedDiffCommentThread: readonly PullRequestReviewComment[]
 	readonly selectDiffCommentLine: (renderLine: number, side: DiffCommentSide | null) => void
-	readonly setDiffRenderableRef: (index: number, diff: DiffRenderable | null) => void
+	readonly selectedDiffCommentRangeAnchors: readonly StackedDiffCommentAnchor[]
+	readonly diffCommentThreadAnchors: readonly StackedDiffCommentAnchor[]
 	readonly detailFullView: boolean
 	readonly loadingIndicator: string
 	readonly themeId: ThemeId
@@ -143,12 +143,12 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 		diffScrollTop,
 		effectiveDiffRenderView,
 		diffWhitespaceMode,
-		diffWrapMode,
 		selectedDiffCommentAnchor,
 		selectedDiffCommentLabel,
 		selectedDiffCommentThread,
 		selectDiffCommentLine,
-		setDiffRenderableRef,
+		selectedDiffCommentRangeAnchors,
+		diffCommentThreadAnchors,
 		detailFullView,
 		loadingIndicator,
 		themeId,
@@ -241,12 +241,12 @@ export const PullRequestSurface = (props: PullRequestSurfaceProps) => {
 				scrollTop={diffScrollTop}
 				view={effectiveDiffRenderView}
 				whitespaceMode={diffWhitespaceMode}
-				wrapMode={diffWrapMode}
 				paneWidth={diffPaneWidth}
 				height={wideBodyHeight}
 				loadingIndicator={loadingIndicator}
 				scrollRef={diffScrollRef}
-				setDiffRef={setDiffRenderableRef}
+				selectedRangeAnchors={selectedDiffCommentRangeAnchors}
+				threadAnchors={diffCommentThreadAnchors}
 				selectedCommentAnchor={selectedDiffCommentAnchor}
 				selectedCommentLabel={selectedDiffCommentLabel}
 				selectedCommentThread={selectedDiffCommentThread}

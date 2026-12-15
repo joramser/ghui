@@ -1,10 +1,10 @@
-import type { ScrollBoxRenderable, DiffRenderable } from "@opentui/core"
+import type { ScrollBoxRenderable } from "@opentui/core"
 import type { RefObject } from "react"
 import type { DiffCommentSide, PullRequestComment, PullRequestItem, PullRequestReviewComment } from "../../features/pullRequests/model/domain.js"
 import type { ThemeId } from "../../preferences/colors.js"
 import type { DetailCommentsStatus } from "../../features/pullRequests/detail/DetailsPane.js"
 import type { StatusPaneContent } from "../../ui/statusPane.js"
-import type { DiffView, DiffWrapMode, PullRequestDiffState, StackedDiffCommentAnchor, StackedDiffFilePatch } from "../../features/pullRequests/diff/diff.js"
+import type { DiffView, PullRequestDiffState, StackedDiffCommentAnchor, StackedDiffFilePatch } from "../../features/pullRequests/diff/diff.js"
 import type { DiffWhitespaceMode } from "../../preferences/diffWhitespaceMode.js"
 import type { DiffFilePanelBundle } from "../../features/pullRequests/diff/DiffFilePanel.js"
 import type { OrderedComment } from "../../features/pullRequests/comments/CommentsPane.js"
@@ -38,12 +38,12 @@ export interface WorkspaceContentProps {
 	readonly diffScrollTop: number
 	readonly effectiveDiffRenderView: DiffView
 	readonly diffWhitespaceMode: DiffWhitespaceMode
-	readonly diffWrapMode: DiffWrapMode
 	readonly selectedDiffCommentAnchor: StackedDiffCommentAnchor | null
 	readonly selectedDiffCommentLabel: string | null
 	readonly selectedDiffCommentThread: readonly PullRequestReviewComment[]
 	readonly selectDiffCommentLine: (renderLine: number, side: DiffCommentSide | null) => void
-	readonly setDiffRenderableRef: (index: number, diff: DiffRenderable | null) => void
+	readonly selectedDiffCommentRangeAnchors: readonly StackedDiffCommentAnchor[]
+	readonly diffCommentThreadAnchors: readonly StackedDiffCommentAnchor[]
 	readonly loadingIndicator: string
 	readonly themeId: ThemeId
 	readonly systemThemeGeneration: number
@@ -108,12 +108,12 @@ export const WorkspaceContent = (props: WorkspaceContentProps) => {
 			diffScrollTop={props.diffScrollTop}
 			effectiveDiffRenderView={props.effectiveDiffRenderView}
 			diffWhitespaceMode={props.diffWhitespaceMode}
-			diffWrapMode={props.diffWrapMode}
 			selectedDiffCommentAnchor={props.selectedDiffCommentAnchor}
 			selectedDiffCommentLabel={props.selectedDiffCommentLabel}
 			selectedDiffCommentThread={props.selectedDiffCommentThread}
 			selectDiffCommentLine={props.selectDiffCommentLine}
-			setDiffRenderableRef={props.setDiffRenderableRef}
+			selectedDiffCommentRangeAnchors={props.selectedDiffCommentRangeAnchors}
+			diffCommentThreadAnchors={props.diffCommentThreadAnchors}
 			detailFullView={detailFullView}
 			loadingIndicator={props.loadingIndicator}
 			themeId={props.themeId}

@@ -6,6 +6,7 @@ import {
 	type StackedDiffCommentAnchor,
 	type StackedDiffFilePatch,
 	diffAnchorOnSide,
+	diffAnchorAtRenderLine,
 	diffCommentLocationKey,
 	safeDiffFileIndex,
 	stackedDiffFileIndexAtLine,
@@ -121,7 +122,7 @@ export const useDiffCommentNavigator = (input: DiffCommentNavigatorInput): DiffC
 	const ensureDiffLineVisible = (line: number) => {
 		const scroll = diffScrollRef.current
 		if (!scroll) return
-		const viewportHeight = Math.max(1, wideBodyHeight - (selectedDiffCommentThread.length > 0 ? 6 : 3))
+		const viewportHeight = Math.max(1, wideBodyHeight - (selectedDiffCommentThread.length > 0 ? 5 : 2))
 		const nextTop = scrollTopForVisibleLine(scroll.scrollTop, viewportHeight, line, DIFF_STICKY_HEADER_LINES)
 		if (nextTop !== scroll.scrollTop) {
 			scroll.scrollTo({ x: 0, y: nextTop })
@@ -131,8 +132,13 @@ export const useDiffCommentNavigator = (input: DiffCommentNavigatorInput): DiffC
 
 	useEffect(() => {
 		if (!diffFullView) return
-		const interval = globalThis.setInterval(syncDiffScrollState, 80)
-		return () => globalThis.clearInterval(interval)
+		const bar = diffScrollRef.current?.verticalScrollBar
+		if (!bar) return
+		bar.on("change", syncDiffScrollState)
+		syncDiffScrollState()
+		return () => {
+			bar.off("change", syncDiffScrollState)
+		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [diffFullView, stackedDiffFiles])
 
@@ -237,11 +243,9 @@ export const useDiffCommentNavigator = (input: DiffCommentNavigatorInput): DiffC
 		const stackedFile = stackedDiffFiles[fileIndex]
 		if (!stackedFile || renderLine < stackedFile.diffStartLine || renderLine >= stackedFile.diffStartLine + stackedFile.diffHeight) return
 		const fileAnchors = diffCommentAnchors.filter((anchor) => anchor.fileIndex === fileIndex)
-		const lineAnchors = fileAnchors.filter((anchor) => anchor.renderLine === renderLine)
-		const nextAnchor =
-			(side ? lineAnchors.find((anchor) => anchor.side === side) : undefined) ?? lineAnchors[0] ?? [...fileAnchors].reverse().find((anchor) => anchor.renderLine <= renderLine)
+		const nextAnchor = diffAnchorAtRenderLine(fileAnchors, renderLine, side)
 		if (!nextAnchor) return
-		suppressNextDiffCommentScrollRef.current = true
+		if (nextAnchor !== selectedDiffCommentAnchor) suppressNextDiffCommentScrollRef.current = true
 		setDiffPreferredSide(side ?? nextAnchor.side)
 		if (diffCommentRangeStartAnchor && !sameDiffCommentTarget(diffCommentRangeStartAnchor, nextAnchor)) {
 			setDiffCommentRangeStartIndex(null)

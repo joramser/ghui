@@ -41,6 +41,10 @@
 		"@effect/sql-sqlite-bun": "4.2.1",
 		"@opentui/core": "0.9.17",
 		"@opentui/react": "0.9.17",
+		"@shikijs/core": "^4.6.1",
+		"@shikijs/engine-javascript": "^4.6.1",
+		"@shikijs/langs": "^4.6.1",
+		"@shikijs/themes": "^4.6.1",
 		"effect": "4.2.1",
 		"react": "19.3.1",
 		"scheduler": "0.28.0"
