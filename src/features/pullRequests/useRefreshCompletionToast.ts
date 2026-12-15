@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useState } from "react"
+import type { FlashNotice } from "../../app/notice/useFlashNotice.js"
 import type { LoadStatus, PullRequestItem } from "./model/domain.js"
 import type { PullRequestLoad } from "./model/pullRequestLoad.js"
 
@@ -9,7 +10,7 @@ export interface UseRefreshCompletionToastInput {
 	readonly pullRequestLoad: PullRequestLoad | null
 	readonly selectedPullRequest: PullRequestItem | null
 	readonly lastPullRequestRefreshAtRef: RefObject<number>
-	readonly flashNotice: (message: string) => void
+	readonly flashNotice: FlashNotice
 }
 
 export interface UseRefreshCompletionToastResult {
@@ -54,11 +55,11 @@ export const useRefreshCompletionToast = ({
 		if (!refreshCompletionMessage || refreshStartedAt === null) return
 		const isHydratingDetails = pullRequestStatus === "ready" && selectedPullRequest?.state === "open" && !selectedPullRequest.detailLoaded
 		if (pullRequestStatus === "ready" && fetchedAt !== undefined && fetchedAt !== refreshStartedAt && !isHydratingDetails) {
-			flashNotice(`✓ ${refreshCompletionMessage}`)
+			flashNotice(refreshCompletionMessage, "success")
 			setRefreshCompletionMessage(null)
 			setRefreshStartedAt(null)
 		} else if (pullRequestStatus === "error" || pullRequestError) {
-			flashNotice(pullRequestLoad ? "Refresh failed; showing cached data" : "Refresh failed")
+			flashNotice(pullRequestLoad ? "Refresh failed; showing cached data" : "Refresh failed", "error")
 			setRefreshCompletionMessage(null)
 			setRefreshStartedAt(null)
 		}

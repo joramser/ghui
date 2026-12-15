@@ -24,7 +24,7 @@ export interface UseWorkspaceNavigationInput {
 	readonly setDiffCommentRangeStartIndex: (next: number | null) => void
 	readonly setFilterDraft: (next: string) => void
 	readonly setFilterMode: (next: boolean) => void
-	readonly setNotice: (next: string | null) => void
+	readonly clearToasts: () => void
 	readonly cancelRefreshToast: () => void
 	readonly filterQuery: string
 	readonly filterMode: boolean
@@ -56,7 +56,7 @@ export const useWorkspaceNavigation = (input: UseWorkspaceNavigationInput): Work
 		setDiffCommentRangeStartIndex,
 		setFilterDraft,
 		setFilterMode,
-		setNotice,
+		clearToasts,
 		cancelRefreshToast,
 		filterQuery,
 		filterMode,
@@ -81,7 +81,7 @@ export const useWorkspaceNavigation = (input: UseWorkspaceNavigationInput): Work
 		resetLoadingMore()
 		setDiffCommentRangeStartIndex(null)
 		setFilterDraft(filterQuery)
-		setNotice(null)
+		clearToasts()
 		cancelRefreshToast()
 	}
 

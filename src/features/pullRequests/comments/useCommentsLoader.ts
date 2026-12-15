@@ -1,4 +1,5 @@
 import { type PullRequestComment, type PullRequestItem, pullRequestDiffKey } from "../model/domain.js"
+import type { FlashNotice } from "../../../app/notice/useFlashNotice.js"
 import { errorMessage } from "../../../errors.js"
 import { capRecord } from "../recordCap.js"
 import type { StoredCommentLoadState } from "./loadState.js"
@@ -11,7 +12,7 @@ export interface UseCommentsLoaderInput {
 	readonly setPullRequestComments: (next: (prev: Record<string, readonly PullRequestComment[]>) => Record<string, readonly PullRequestComment[]>) => void
 	readonly setPullRequestCommentsLoaded: (next: (prev: Record<string, StoredCommentLoadState>) => Record<string, StoredCommentLoadState>) => void
 	readonly listPullRequestComments: (input: { repository: string; number: number }) => Promise<readonly PullRequestComment[]>
-	readonly flashNotice: (msg: string) => void
+	readonly flashNotice: FlashNotice
 }
 
 export interface CommentsLoader {
@@ -47,7 +48,7 @@ export const useCommentsLoader = ({
 				if (readCommentsLoadState()[key] !== pending) return
 				const message = errorMessage(error)
 				setPullRequestCommentsLoaded((current) => capRecord({ ...current, [key]: { status: "error", error: message, cached } }, COMMENTS_CACHE_CAP))
-				flashNotice(message)
+				flashNotice(message, "error")
 			})
 	}
 

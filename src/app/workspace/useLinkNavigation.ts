@@ -1,5 +1,6 @@
 import type { ViewMode } from "./viewMode.js"
 import type { PullRequestItem } from "../../features/pullRequests/model/domain.js"
+import type { FlashNotice } from "../notice/useFlashNotice.js"
 import { errorMessage } from "../../errors.js"
 import { parseIssueReferenceUrl } from "../../features/pullRequests/inlineSegments.js"
 
@@ -8,7 +9,7 @@ export interface UseLinkNavigationInput {
 	readonly setViewMode: (mode: ViewMode) => void
 	readonly selectPullRequestByUrl: (url: string) => void
 	readonly openUrl: (url: string) => Promise<unknown>
-	readonly flashNotice: (msg: string) => void
+	readonly flashNotice: FlashNotice
 }
 
 export interface LinkNavigation {
@@ -39,7 +40,7 @@ export const useLinkNavigation = ({ pullRequests, setViewMode, selectPullRequest
 		if (issueReference && navigateIssueReference(issueReference.repository, issueReference.number)) return
 		void openUrl(targetUrl)
 			.then(() => flashNotice(`Opened ${targetUrl}`))
-			.catch((error) => flashNotice(errorMessage(error)))
+			.catch((error) => flashNotice(errorMessage(error), "error"))
 	}
 
 	return { navigateIssueReference, openInlineLink }

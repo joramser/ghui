@@ -1,4 +1,5 @@
 import type { PullRequestItem, PullRequestLabel, SubmitPullRequestReviewInput } from "./model/domain.js"
+import type { FlashNotice } from "../../app/notice/useFlashNotice.js"
 import { errorMessage } from "../../errors.js"
 import { filterLabels } from "./filter/labels.js"
 import type { CloseModalState, DequeueModalState, LabelModalState, PullRequestStateModalState, SubmitReviewModalState } from "../../app/modals/types.js"
@@ -22,7 +23,7 @@ export interface UseItemModalActionsInput {
 	readonly reviewStatusAfterSubmit: Readonly<Record<string, PullRequestItem["reviewStatus"] | null>>
 	readonly pullRequests: readonly PullRequestItem[]
 	readonly closeActiveModal: () => void
-	readonly flashNotice: (msg: string) => void
+	readonly flashNotice: FlashNotice
 	readonly updatePullRequest: (url: string, transform: (pr: PullRequestItem) => PullRequestItem) => void
 	readonly markPullRequestCompleted: (pr: PullRequestItem, state: "closed" | "merged") => void
 	readonly restoreOptimisticPullRequest: (pr: PullRequestItem) => void
@@ -91,10 +92,10 @@ export const useItemModalActions = (input: UseItemModalActionsInput): ItemModalA
 			updatePullRequest(url, (pullRequest) => ({ ...pullRequest, reviewStatus: nextReviewStatus }))
 		}
 		closeActiveModal()
-		flashNotice(selectedIsDraft ? `Converted #${number} to draft` : `Marked #${number} ready for review`)
+		flashNotice(selectedIsDraft ? `Converted #${number} to draft` : `Marked #${number} ready for review`, "success")
 		void toggleDraftStatus({ repository, number, isDraft }).catch((error) => {
 			if (previousPullRequest) updatePullRequest(url, () => previousPullRequest)
-			flashNotice(errorMessage(error))
+			flashNotice(errorMessage(error), "error")
 		})
 	}
 
@@ -102,7 +103,7 @@ export const useItemModalActions = (input: UseItemModalActionsInput): ItemModalA
 		if (!closeModal.repository || closeModal.number === null || !closeModal.url) return
 		const { repository, number, url } = closeModal
 		closeActiveModal()
-		flashNotice(`Closed #${number}`)
+		flashNotice(`Closed #${number}`, "success")
 
 		const previousPullRequest = pullRequests.find((pullRequest) => pullRequest.url === url) ?? null
 		if (previousPullRequest) markPullRequestCompleted(previousPullRequest, "closed")
@@ -110,7 +111,7 @@ export const useItemModalActions = (input: UseItemModalActionsInput): ItemModalA
 			.then(() => refreshPullRequests())
 			.catch((error) => {
 				if (previousPullRequest) restoreOptimisticPullRequest(previousPullRequest)
-				flashNotice(errorMessage(error))
+				flashNotice(errorMessage(error), "error")
 			})
 	}
 
@@ -127,7 +128,7 @@ export const useItemModalActions = (input: UseItemModalActionsInput): ItemModalA
 			.catch((error) => {
 				const message = errorMessage(error)
 				setDequeueModal((current) => ({ ...current, running: false, error: message }))
-				flashNotice(message)
+				flashNotice(message, "error")
 			})
 	}
 
@@ -150,18 +151,18 @@ export const useItemModalActions = (input: UseItemModalActionsInput): ItemModalA
 		if (isActive) {
 			updateSelectedLabels(target.labels.filter((l) => l.name.toLowerCase() !== label.name.toLowerCase()))
 			void removePullRequestLabel({ repository, number, label: label.name })
-				.then(() => flashNotice(`Removed ${label.name} from #${number}`))
+				.then(() => flashNotice(`Removed ${label.name} from #${number}`, "success"))
 				.catch((error) => {
 					restorePreviousLabels()
-					flashNotice(errorMessage(error))
+					flashNotice(errorMessage(error), "error")
 				})
 		} else {
 			updateSelectedLabels([...target.labels, { name: label.name, color: label.color }])
 			void addPullRequestLabel({ repository, number, label: label.name })
-				.then(() => flashNotice(`Added ${label.name} to #${number}`))
+				.then(() => flashNotice(`Added ${label.name} to #${number}`, "success"))
 				.catch((error) => {
 					restorePreviousLabels()
-					flashNotice(errorMessage(error))
+					flashNotice(errorMessage(error), "error")
 				})
 		}
 	}
@@ -183,11 +184,11 @@ export const useItemModalActions = (input: UseItemModalActionsInput): ItemModalA
 					updatePullRequest(targetPullRequest.url, (pullRequest) => ({ ...pullRequest, reviewStatus: nextReviewStatus }))
 				}
 				closeActiveModal()
-				flashNotice(`Submitted ${option.title.toLowerCase()} review for #${number}`)
+				flashNotice(`Submitted ${option.title.toLowerCase()} review for #${number}`, "success")
 			})
 			.catch((error) => {
 				setSubmitReviewModal((current) => ({ ...current, running: false, error: errorMessage(error) }))
-				flashNotice(errorMessage(error))
+				flashNotice(errorMessage(error), "error")
 			})
 	}
 

@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react"
 import type { ViewMode } from "../../../app/workspace/viewMode.js"
 import type { PullRequestComment, PullRequestItem } from "../model/domain.js"
+import type { FlashNotice } from "../../../app/notice/useFlashNotice.js"
 import { errorMessage } from "../../../errors.js"
 
 const COMMENTS_REFRESH_MS = 30_000
@@ -23,7 +24,7 @@ export interface UseCommentsViewActionsInput {
 	readonly openNewIssueCommentModal: () => void
 	readonly openReplyToSelectedComment: () => void
 	readonly openUrl: (url: string) => Promise<unknown>
-	readonly flashNotice: (msg: string) => void
+	readonly flashNotice: FlashNotice
 }
 
 export interface CommentsViewActions {
@@ -84,7 +85,7 @@ export const useCommentsViewActions = ({
 		if (!comment?.url) return
 		void openUrl(comment.url)
 			.then(() => flashNotice(`Opened ${comment.url}`))
-			.catch((error) => flashNotice(errorMessage(error)))
+			.catch((error) => flashNotice(errorMessage(error), "error"))
 	}
 
 	const refreshSelectedComments = () => {

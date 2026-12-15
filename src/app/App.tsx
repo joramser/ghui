@@ -5,6 +5,7 @@ import { WorkspaceTabs } from "./workspace/WorkspaceTabs.js"
 import { WorkspaceContent } from "./workspace/WorkspaceContent.js"
 import { WorkspaceFooter } from "./workspace/WorkspaceFooter.js"
 import { WorkspaceHeader } from "./workspace/WorkspaceHeader.js"
+import { ToastViewport } from "./notice/ToastViewport.js"
 import { WorkspaceModals } from "./workspace/WorkspaceModals.js"
 import { useAppShell } from "./useAppShell.js"
 
@@ -76,6 +77,7 @@ export const App = ({ systemThemeGeneration = 0, onRefreshSystemTheme }: AppProp
 			<Divider width={shell.contentWidth} junctions={shell.preFooterDividerJunctions} />
 			<WorkspaceFooter {...shell.footerProps} />
 			<WorkspaceModals {...shell.modalsProps} />
+			<ToastViewport {...shell.toastProps} />
 		</box>
 	)
 }

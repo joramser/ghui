@@ -16,7 +16,7 @@ import { filterDraftAtom, filterModeAtom, filterQueryAtom } from "../../features
 import { activeModalAtom } from "../modals/atoms.js"
 import { submitReviewOptions } from "../../features/pullRequests/comments/reviewOptions.js"
 import { initialCommandPaletteState, initialCommentModalState, Modal } from "../modals/types.js"
-import { noticeAtom } from "../notice/atoms.js"
+import { pushToastEffect } from "../notice/toasts.js"
 import { type PullRequestUserQueueMode, pullRequestQueueModes } from "../../features/pullRequests/model/domain.js"
 import { pullRequestMetadataText } from "../../features/pullRequests/presentation.js"
 import { labelCacheAtom, selectedPullRequestAtom } from "../../features/pullRequests/atoms.js"
@@ -84,10 +84,7 @@ const queueViewCommands = pullRequestQueueModes.map((mode): CommandDefinition =>
 	}),
 )
 
-const flashErrorEffect = (error: unknown) =>
-	Effect.gen(function* () {
-		yield* Atom.set(noticeAtom, errorMessage(error))
-	})
+const flashErrorEffect = (error: unknown) => pushToastEffect(errorMessage(error), "error")
 
 export const globalCommands: readonly CommandDefinition[] = [
 	defineCommand({
@@ -464,7 +461,7 @@ export const globalCommands: readonly CommandDefinition[] = [
 			const pr = yield* Atom.get(selectedPullRequestAtom)
 			if (!pr) return
 			yield* Clipboard.use((clipboard) => clipboard.copy(pr.url)).pipe(
-				Effect.tap(() => Atom.set(noticeAtom, "Pull request URL copied")),
+				Effect.tap(() => pushToastEffect("Pull request URL copied", "success")),
 				Effect.catch(flashErrorEffect),
 			)
 		}),
@@ -482,7 +479,7 @@ export const globalCommands: readonly CommandDefinition[] = [
 			if (!pr) return
 			const text = pullRequestMetadataText(pr)
 			yield* Clipboard.use((clipboard) => clipboard.copy(text)).pipe(
-				Effect.tap(() => Atom.set(noticeAtom, "Pull request metadata copied")),
+				Effect.tap(() => pushToastEffect("Pull request metadata copied", "success")),
 				Effect.catch(flashErrorEffect),
 			)
 		}),
@@ -536,7 +533,7 @@ export const globalCommands: readonly CommandDefinition[] = [
 			const next = current === "off" ? "auto" : "off"
 			yield* Atom.set(avatarModeAtom, next)
 			yield* saveStoredAvatarMode(next).pipe(Effect.catch(flashErrorEffect))
-			yield* Atom.set(noticeAtom, next === "off" ? "Avatars disabled" : "Avatars enabled (auto)")
+			yield* pushToastEffect(next === "off" ? "Avatars disabled" : "Avatars enabled (auto)", "info")
 		}),
 	}),
 

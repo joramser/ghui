@@ -22,7 +22,7 @@ export interface UsePullRequestRefreshInput {
 	readonly setRecentlyCompletedPullRequests: (next: Readonly<Record<string, PullRequestItem>>) => void
 	readonly setPullRequestComments: (next: Readonly<Record<string, readonly PullRequestComment[]>>) => void
 	readonly setPullRequestCommentsLoaded: (next: Readonly<Record<string, StoredCommentLoadState>>) => void
-	readonly setNotice: (next: string | null) => void
+	readonly clearToasts: () => void
 	readonly armRefreshToast: (message: string) => void
 	readonly refreshPullRequestsAtom: () => void
 }
@@ -61,7 +61,7 @@ export const usePullRequestRefresh = ({
 	setRecentlyCompletedPullRequests,
 	setPullRequestComments,
 	setPullRequestCommentsLoaded,
-	setNotice,
+	clearToasts,
 	armRefreshToast,
 	refreshPullRequestsAtom,
 }: UsePullRequestRefreshInput): PullRequestRefresh => {
@@ -77,7 +77,7 @@ export const usePullRequestRefresh = ({
 			setPullRequestCommentsLoaded({})
 		}
 		if (message) {
-			setNotice(null)
+			clearToasts()
 			armRefreshToast(message)
 		}
 		refreshPullRequestsAtom()

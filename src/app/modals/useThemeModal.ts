@@ -1,6 +1,7 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import { Effect } from "effect"
 import { useEffect, useRef } from "react"
+import type { FlashNotice } from "../notice/useFlashNotice.js"
 import { errorMessage } from "../../errors.js"
 import { detectSystemAppearance } from "../../preferences/systemAppearance.js"
 import { fixedThemeConfig, resolveThemeId, systemThemeConfigForTheme, type ThemeConfig, themeConfigWithSelection, type ThemeMode } from "../../preferences/themeConfig.js"
@@ -17,7 +18,7 @@ export interface UseThemeModalInput {
 	readonly themeModal: ThemeModalState
 	readonly setThemeModal: (next: ThemeModalState | ((prev: ThemeModalState) => ThemeModalState)) => void
 	readonly closeActiveModal: () => void
-	readonly flashNotice: (message: string) => void
+	readonly flashNotice: FlashNotice
 	readonly onRefreshSystemTheme?: (() => void) | undefined
 }
 
@@ -125,7 +126,7 @@ export const useThemeModal = ({ themeModal, setThemeModal, closeActiveModal, fla
 		} else {
 			const nextConfig = themeConfigFromModal(themeModal)
 			applyThemeConfig(nextConfig)
-			void Effect.runPromise(saveStoredThemeConfig(nextConfig)).catch((error) => flashNotice(errorMessage(error)))
+			void Effect.runPromise(saveStoredThemeConfig(nextConfig)).catch((error) => flashNotice(errorMessage(error), "error"))
 			const selectedTheme = themeDefinitions.find((theme) => theme.id === resolveThemeId(nextConfig, systemAppearanceRef.current))
 			flashNotice(nextConfig.mode === "system" ? "Theme: Follow System" : `Theme: ${selectedTheme?.name ?? themeIdRef.current}`)
 		}

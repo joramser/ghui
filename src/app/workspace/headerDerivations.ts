@@ -10,7 +10,6 @@ export interface HeaderDerivations {
 export const computeHeaderDerivations = (input: {
 	readonly title: string
 	readonly username: string | null
-	readonly notice: string | null
 	readonly filterMode: boolean
 	readonly visibleFilterText: string
 	readonly filterPlaceholder: string
@@ -18,12 +17,11 @@ export const computeHeaderDerivations = (input: {
 	readonly loadingIndicator: string | null
 	readonly headerFooterWidth: number
 }): HeaderDerivations => {
-	const { username, notice, headerFooterWidth, retryProgress, visibleFilterText, loadingIndicator } = input
+	const { username, headerFooterWidth, retryProgress, visibleFilterText, loadingIndicator } = input
 	const homeCrumb = input.title
 	const available = headerFooterWidth - homeCrumb.length - 1
 	const status = () => {
 		if (input.filterMode) return visibleFilterText ? `/ ${visibleFilterText.slice(-(available - 3))}█` : `/ █ ${input.filterPlaceholder}`
-		if (notice) return notice
 		if (retryProgress._tag === "Retrying") return `Retry ${retryProgress.attempt}/${retryProgress.max}`
 		if (visibleFilterText) return `/ ${visibleFilterText}`
 		if (loadingIndicator) return `${loadingIndicator} loading`

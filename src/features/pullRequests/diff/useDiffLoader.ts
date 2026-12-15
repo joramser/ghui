@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { type PullRequestItem, type PullRequestReviewComment, pullRequestDiffKey } from "../model/domain.js"
+import type { FlashNotice } from "../../../app/notice/useFlashNotice.js"
 import { errorMessage } from "../../../errors.js"
 import { capRecord } from "../recordCap.js"
 import { diffCommentsLoadedAtom, pullRequestDiffCacheAtom, pullRequestDiffForRevision, pullRequestReviewCommentsForRevision } from "./atoms.js"
@@ -20,7 +21,7 @@ export interface UseDiffLoaderInput {
 	readonly setPullRequestDiffCache: (next: (prev: Record<string, PullRequestDiffStateType>) => Record<string, PullRequestDiffStateType>) => void
 	readonly setDiffCommentsLoaded: (next: (prev: Record<string, LoadStatus>) => Record<string, LoadStatus>) => void
 	readonly setDiffCommentThreads: (next: (prev: Record<string, readonly PullRequestReviewComment[]>) => Record<string, readonly PullRequestReviewComment[]>) => void
-	readonly flashNotice: (msg: string) => void
+	readonly flashNotice: FlashNotice
 }
 
 export interface DiffLoader {
@@ -74,7 +75,7 @@ export const useDiffLoader = ({ registry, setPullRequestDiffCache, setDiffCommen
 					delete next[key]
 					return next
 				})
-				flashNotice(errorMessage(error))
+				flashNotice(errorMessage(error), "error")
 			})
 	}
 
@@ -111,7 +112,7 @@ export const useDiffLoader = ({ registry, setPullRequestDiffCache, setDiffCommen
 						DIFF_CACHE_CAP,
 					),
 				)
-				flashNotice(errorMessage(error))
+				flashNotice(errorMessage(error), "error")
 			})
 	}
 

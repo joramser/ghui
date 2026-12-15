@@ -21,8 +21,8 @@ import {
 } from "../features/pullRequests/comments/atoms.js"
 import { filterDraftAtom, filterModeAtom, filterQueryAtom } from "../features/pullRequests/filter/atoms.js"
 import { selectedIndexAtom } from "../features/pullRequests/selection.js"
-import { noticeAtom } from "./notice/atoms.js"
 import { useFlashNotice } from "./notice/useFlashNotice.js"
+import { useToastManager } from "./notice/useToastManager.js"
 import { useCommentMutations } from "../features/pullRequests/comments/useCommentMutations.js"
 import { MERGE_QUEUE_VIEW, pullRequestDetailKey, pullRequestQueueFor, queueSelectionAtom, usernameAtom } from "../features/pullRequests/atoms.js"
 
@@ -76,12 +76,7 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 
 	const setQueueSelection = useAtomSet(queueSelectionAtom)
 	const [selectedIndex, setSelectedIndex] = useAtom(selectedIndexAtom)
-	const [notice, setNotice] = useAtom(noticeAtom)
-	useEffect(() => {
-		if (notice === null) return
-		const handle = globalThis.setTimeout(() => setNotice((current) => (current === notice ? null : current)), 2500)
-		return () => globalThis.clearTimeout(handle)
-	}, [notice, setNotice])
+	const { toasts, dismissToast, clearToasts } = useToastManager()
 	const [filterQuery, setFilterQuery] = useAtom(filterQueryAtom)
 	const [filterDraft, setFilterDraft] = useAtom(filterDraftAtom)
 	const [filterMode, setFilterMode] = useAtom(filterModeAtom)
@@ -223,6 +218,7 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		visibleFilterText,
 		listVisible: showWorkspaceTabs,
 		flashNotice,
+		clearToasts,
 		prListScrollRef,
 		prListScrollPersistedRef,
 	})
@@ -326,7 +322,7 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		setDiffCommentRangeStartIndex,
 		setFilterDraft,
 		setFilterMode,
-		setNotice,
+		clearToasts,
 		cancelRefreshToast,
 		filterQuery,
 		filterMode,
@@ -897,7 +893,6 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 
 	const { headerRight, headerLeftWidth, homeCrumb } = computeHeaderDerivations({
 		username,
-		notice,
 		filterMode,
 		visibleFilterText,
 		filterPlaceholder,
@@ -998,6 +993,12 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 			onCommentSubmit: submitCommentModal,
 			layouts: modalLayouts,
 			suppressChangedFilesModal: diffFilePanelVisible,
+		},
+		toastProps: {
+			toasts,
+			terminalWidth,
+			terminalHeight,
+			onDismiss: dismissToast,
 		},
 	}
 }

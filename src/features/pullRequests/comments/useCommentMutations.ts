@@ -1,4 +1,5 @@
 import type { CreatePullRequestCommentInput, PullRequestComment, PullRequestReviewComment } from "../model/domain.js"
+import type { FlashNotice } from "../../../app/notice/useFlashNotice.js"
 import { errorMessage } from "../../../errors.js"
 import { quotedReplyBody } from "./commentDisplay.js"
 import {
@@ -59,7 +60,7 @@ export interface UseCommentMutationsInput {
 
 	// App-level helpers
 	readonly closeActiveModal: () => void
-	readonly flashNotice: (message: string) => void
+	readonly flashNotice: FlashNotice
 
 	// Diff-comment thread key encoding (reused by App for color/anchor work)
 	readonly diffCommentThreadMapKey: (diffKey: string, location: Pick<PullRequestReviewComment, "path" | "side" | "line">) => string
@@ -136,12 +137,12 @@ export const useCommentMutations = (input: UseCommentMutationsInput): UseComment
 			.then((created) => {
 				setPullRequestComments((current) => ({ ...current, [key]: (current[key] ?? []).map((entry) => (entry.id === optimistic.id ? created : entry)) }))
 				onCreated?.(optimistic, created)
-				flashNotice(successMessage)
+				flashNotice(successMessage, "success")
 			})
 			.catch((error) => {
 				setPullRequestComments((current) => ({ ...current, [key]: (current[key] ?? []).filter((entry) => entry.id !== optimistic.id) }))
 				onRevert?.(optimistic)
-				flashNotice(errorMessage(error))
+				flashNotice(errorMessage(error), "error")
 			})
 	}
 
@@ -381,7 +382,7 @@ export const useCommentMutations = (input: UseCommentMutationsInput): UseComment
 						[threadKey]: replaceInList(current[threadKey] ?? [], updated),
 					}))
 				}
-				flashNotice("Comment updated")
+				flashNotice("Comment updated", "success")
 			})
 			.catch((error) => {
 				setPullRequestComments((current) => ({ ...current, [key]: replaceInList(current[key] ?? [], previous) }))
@@ -391,7 +392,7 @@ export const useCommentMutations = (input: UseCommentMutationsInput): UseComment
 						[threadKey]: replaceInList(current[threadKey] ?? [], previousReview),
 					}))
 				}
-				flashNotice(errorMessage(error))
+				flashNotice(errorMessage(error), "error")
 			})
 	}
 
@@ -472,7 +473,7 @@ export const useCommentMutations = (input: UseCommentMutationsInput): UseComment
 				: () => deleteReviewComment({ repository, commentId: target.commentId })
 
 		void request()
-			.then(() => flashNotice("Comment deleted"))
+			.then(() => flashNotice("Comment deleted", "success"))
 			.catch((error) => {
 				// Splice the previous entry back at its original index in both caches.
 				setPullRequestComments((current) => {
@@ -492,7 +493,7 @@ export const useCommentMutations = (input: UseCommentMutationsInput): UseComment
 						return { ...current, [threadKey]: restored }
 					})
 				}
-				flashNotice(errorMessage(error))
+				flashNotice(errorMessage(error), "error")
 			})
 	}
 

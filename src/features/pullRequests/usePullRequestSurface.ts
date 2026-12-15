@@ -14,7 +14,7 @@ import { useFocusReturnRefresh, AUTO_REFRESH_JITTER_MS, FOCUS_RETURN_REFRESH_MIN
 import { usePullRequestRefresh } from "./usePullRequestRefresh.js"
 import { RetryProgress } from "../../item/retry.js"
 import { pullRequestCommentsAtom, pullRequestCommentsLoadedAtom } from "./comments/atoms.js"
-import { noticeAtom } from "../../app/notice/atoms.js"
+import type { FlashNotice } from "../../app/notice/useFlashNotice.js"
 import { effectiveFilterQueryAtom } from "./filter/atoms.js"
 import {
 	activeViewAtom,
@@ -62,7 +62,8 @@ export interface UsePullRequestSurfaceInput {
 	readonly setQueueSelection: SetState<Partial<Record<string, number>>>
 	readonly visibleFilterText: string
 	readonly listVisible: boolean
-	readonly flashNotice: (message: string) => void
+	readonly flashNotice: FlashNotice
+	readonly clearToasts: () => void
 	readonly prListScrollRef: RefObject<ScrollBoxRenderable | null>
 	readonly prListScrollPersistedRef: RefObject<number>
 }
@@ -141,6 +142,7 @@ export const usePullRequestSurface = (input: UsePullRequestSurfaceInput): PullRe
 		visibleFilterText,
 		listVisible,
 		flashNotice,
+		clearToasts,
 		prListScrollRef,
 		prListScrollPersistedRef,
 	} = input
@@ -177,7 +179,6 @@ export const usePullRequestSurface = (input: UsePullRequestSurfaceInput): PullRe
 	const setRecentlyCompletedPullRequests = useAtomSet(recentlyCompletedPullRequestsAtom)
 	const setPullRequestComments = useAtomSet(pullRequestCommentsAtom)
 	const setPullRequestCommentsLoaded = useAtomSet(pullRequestCommentsLoadedAtom)
-	const setNotice = useAtomSet(noticeAtom)
 	const retryProgress = useAtomValue(retryProgressFor(activeView))
 
 	const pullRequestLoad = useMemo(() => resolveLoad(activeView, queueLoadCache, pullRequestResult), [activeView, queueLoadCache, pullRequestResult])
@@ -318,7 +319,7 @@ export const usePullRequestSurface = (input: UsePullRequestSurfaceInput): PullRe
 		setRecentlyCompletedPullRequests,
 		setPullRequestComments,
 		setPullRequestCommentsLoaded,
-		setNotice,
+		clearToasts,
 		armRefreshToast,
 		refreshPullRequestsAtom,
 	})

@@ -1,4 +1,5 @@
 import { type RefObject, useRef } from "react"
+import type { FlashNotice } from "../app/notice/useFlashNotice.js"
 import { errorMessage } from "../errors.js"
 
 type LoadMoreLoad = {
@@ -22,7 +23,7 @@ export interface UseItemLoadMoreInput<Load extends LoadMoreLoad, Page> {
 	readonly mergePage: (current: Load, page: Page) => Load
 	readonly setLoadCache: (next: (current: Partial<Record<string, Load>>) => Partial<Record<string, Load>>) => void
 	readonly persistLoad: (load: Load) => Promise<void> | void
-	readonly flashNotice: (message: string) => void
+	readonly flashNotice: FlashNotice
 	readonly timeoutMessage: string
 }
 
@@ -86,7 +87,7 @@ export const useItemLoadMore = <Load extends LoadMoreLoad, Page>({
 				if (persistedLoad) void Promise.resolve(persistLoad(persistedLoad)).catch(() => {})
 			})
 			.catch((error) => {
-				flashNotice(errorMessage(error))
+				flashNotice(errorMessage(error), "error")
 			})
 			.finally(() => {
 				if (timeoutId !== null) globalThis.clearTimeout(timeoutId)

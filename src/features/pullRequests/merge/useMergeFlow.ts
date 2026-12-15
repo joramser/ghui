@@ -8,6 +8,7 @@ import {
 	type RepositoryMergeMethods,
 	pullRequestMergeMethods,
 } from "../model/domain.js"
+import type { FlashNotice } from "../../../app/notice/useFlashNotice.js"
 import { errorMessage } from "../../../errors.js"
 import { getMergeKindDefinition, mergeInfoFromPullRequest, requiresMarkReady, visibleMergeKinds } from "../model/mergeActions.js"
 import type { MergeModalState } from "../../../app/modals/types.js"
@@ -36,7 +37,7 @@ export interface UseMergeFlowInput {
 	readonly selectedPullRequest: PullRequestItem | null
 	readonly pullRequests: readonly PullRequestItem[]
 	readonly closeActiveModal: () => void
-	readonly flashNotice: (message: string) => void
+	readonly flashNotice: FlashNotice
 	readonly updatePullRequest: (url: string, transform: (pr: PullRequestItem) => PullRequestItem) => void
 	readonly markPullRequestCompleted: (pullRequest: PullRequestItem, state: "closed" | "merged") => void
 	readonly restoreOptimisticPullRequest: (pullRequest: PullRequestItem) => void
@@ -175,7 +176,7 @@ export const useMergeFlow = ({
 				if (kindDef.refreshOnSuccess) {
 					refreshPullRequests(`${pastTense} #${number}`)
 				} else {
-					flashNotice(`${pastTense} #${number}`)
+					flashNotice(`${pastTense} #${number}`, "success")
 				}
 			})
 			.catch((error) => {
@@ -184,7 +185,7 @@ export const useMergeFlow = ({
 				} else if (previousPullRequest && (!queueRequest || markReady)) {
 					restoreOptimisticPullRequest(previousPullRequest)
 				}
-				flashNotice(errorMessage(error))
+				flashNotice(errorMessage(error), "error")
 			})
 	}
 

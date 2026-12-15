@@ -3,6 +3,7 @@ import { Effect } from "effect"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 import { type RefObject, useContext, useEffect, useRef, useState } from "react"
 import type { LoadStatus, PullRequestItem } from "../model/domain.js"
+import type { FlashNotice } from "../../../app/notice/useFlashNotice.js"
 import { errorMessage } from "../../../errors.js"
 import { pullRequestDetailKey, pullRequestDetailsForRevision, pullRequestRevisionAtomKey } from "../atoms.js"
 
@@ -28,7 +29,7 @@ export interface UseDetailHydrationInput {
 	/** Timestamp of the latest queue fetch. When this advances we force-rehydrate
 	 * the selected PR so its checks/labels reflect the latest server state. */
 	readonly queueFetchedAtMs: number | null
-	readonly flashNotice: (message: string) => void
+	readonly flashNotice: FlashNotice
 }
 
 export interface UseDetailHydrationResult {
@@ -116,7 +117,7 @@ export const useDetailHydration = ({
 				if (entry.notifyError && generation === refreshGenerationRef.current && detailHydrationRef.current.get(detailKey) === entry) {
 					const message = errorMessage(error)
 					setDetailHydrationState((current) => ({ ...current, [detailKey]: { _tag: "Error", message } }))
-					flashNotice(message)
+					flashNotice(message, "error")
 				}
 			})
 			.finally(() => {
