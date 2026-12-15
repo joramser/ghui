@@ -386,6 +386,8 @@ export const globalCommands: readonly CommandDefinition[] = [
 		title: "Manage labels",
 		scope: "Labels",
 		subtitle: selectedItemLabelAtom,
+		shortcut: "t",
+		keywords: ["tags", "tag"],
 		disabledReason: noSelectedItemReasonAtom,
 		run: Effect.gen(function* () {
 			const subject = yield* Atom.get(selectedCommentSubjectAtom)

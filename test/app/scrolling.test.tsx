@@ -371,9 +371,9 @@ describe("PR list scrolling", () => {
 		for (const name of ["b", "h", "l"]) await press(mockInput, renderOnce, { kind: "key", name })
 		expect(captureCharFrame().split("\n")[0]).toContain("bhl")
 		await press(mockInput, renderOnce, { kind: "escape" })
-		expect(await settle(renderOnce, () => footer().includes("enter view")), captureCharFrame()).toBe(true)
+		expect(await settle(renderOnce, () => footer().includes("y copy")), captureCharFrame()).toBe(true)
 		await press(mockInput, renderOnce, { kind: "key", name: "r" })
-		expect(footer()).toContain("enter view")
+		expect(footer()).toContain("y copy")
 		expect(footer()).toContain("? help")
 		renderer.destroy()
 	})
@@ -786,6 +786,29 @@ describe("PR list scrolling", () => {
 			const listBody = afterDequeue.split("\n").slice(4).join("\n")
 			expect(leftPaneNumbers(listBody), afterDequeue).toEqual([2001, 2002, 2010, 2011])
 			expect(afterDequeue).toContain("Merge queue #1 (main)")
+		} finally {
+			renderer.destroy()
+		}
+	})
+
+	test("t opens the Labels modal from list and detail views without leaking into the query", async () => {
+		const { mockInput, renderOnce, captureCharFrame, renderer } = await setupApp(120, 26)
+		try {
+			expect(captureCharFrame()).toContain("t labels")
+
+			await press(mockInput, renderOnce, { kind: "key", name: "t" }, 3)
+			expect(await settle(renderOnce, () => captureCharFrame().includes("Labels │ filter labels")), captureCharFrame()).toBe(true)
+			await press(mockInput, renderOnce, { kind: "escape" }, 3)
+			expect(await settle(renderOnce, () => !captureCharFrame().includes("Labels │")), captureCharFrame()).toBe(true)
+
+			await press(mockInput, renderOnce, { kind: "enter" }, 3)
+			expect(await settle(renderOnce, () => captureCharFrame().includes("b back")), captureCharFrame()).toBe(true)
+			expect(captureCharFrame()).toContain("t labels")
+
+			await press(mockInput, renderOnce, { kind: "key", name: "t" }, 3)
+			expect(await settle(renderOnce, () => captureCharFrame().includes("Labels │ filter labels")), captureCharFrame()).toBe(true)
+			await press(mockInput, renderOnce, { kind: "escape" }, 3)
+			expect(await settle(renderOnce, () => !captureCharFrame().includes("Labels │")), captureCharFrame()).toBe(true)
 		} finally {
 			renderer.destroy()
 		}

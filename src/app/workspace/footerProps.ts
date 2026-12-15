@@ -15,7 +15,6 @@ export interface ComputeFooterPropsInput {
 	readonly selectedCommentsStatus: "idle" | "loading" | "ready" | "error"
 	readonly selectedOrderedComment: PullRequestComment | null
 	readonly username: string | null
-	readonly selectedCommentsLength: number
 	readonly selectedPullRequest: PullRequestItem | null
 	readonly pullRequestStatus: LoadStatus
 }
@@ -33,10 +32,7 @@ export const computeFooterProps = (input: ComputeFooterPropsInput): WorkspaceFoo
 	commentsViewOnRealComment:
 		input.commentsViewActive && input.selectedCommentsStatus !== "idle" && input.selectedCommentsStatus !== "loading" && input.selectedOrderedComment !== null,
 	commentsViewCanEditSelected: canEditComment(input.selectedOrderedComment, input.username),
-	commentsViewCount: input.selectedCommentsLength,
-	canOpenDetails: input.selectedPullRequest !== null,
-	canOpenDiff: input.selectedPullRequest !== null,
-	canOpenComments: input.selectedPullRequest !== null,
+	hasSelectedPullRequest: input.selectedPullRequest !== null,
 	canDequeue: input.selectedPullRequest?.mergeQueue !== undefined,
 	hasError: input.pullRequestStatus === "error",
 })

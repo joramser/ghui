@@ -15,6 +15,7 @@ export const buildDetailViewCtx = ({ halfPage, scrollDetailFullViewBy, scrollDet
 	openDiff: () => runCommandById("diff.open"),
 	openRuns: () => runCommandById("runs.open"),
 	openComments: () => runCommandById("comments.open"),
+	openLabels: () => runCommandById("pull.labels"),
 	refresh: () => runCommandById("pull.refresh"),
 	openInBrowser: () => runCommandById("pull.open-browser"),
 	openInEditor: () => runCommandById("pull.open-editor"),

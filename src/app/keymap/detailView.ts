@@ -6,6 +6,7 @@ export interface DetailViewCtx extends Scrollable {
 	readonly openDiff: () => void
 	readonly openRuns: () => void
 	readonly openComments: () => void
+	readonly openLabels: () => void
 	readonly refresh: () => void
 	readonly openInBrowser: () => void
 	readonly openInEditor: () => void
@@ -21,6 +22,7 @@ export const detailViewKeymap = Detail(
 	{ id: "detail.diff", title: "Open diff", keys: ["d"], run: (s) => s.openDiff() },
 	{ id: "detail.runs", title: "Open workflow runs", keys: ["a"], run: (s) => s.openRuns() },
 	{ id: "detail.comments", title: "Open comments", keys: ["c"], run: (s) => s.openComments() },
+	{ id: "detail.labels", title: "Manage labels", keys: ["t"], run: (s) => s.openLabels() },
 	{ id: "detail.refresh", title: "Refresh", keys: ["r"], run: (s) => s.refresh() },
 	{ id: "detail.open-browser", title: "Open in browser", keys: ["o"], run: (s) => s.openInBrowser() },
 	{ id: "detail.open-editor", title: "Open in editor", keys: ["e"], run: (s) => s.openInEditor() },

@@ -19,10 +19,11 @@ describe("buildDetailViewCtx", () => {
 		const { ctx, called } = detailCtx()
 
 		ctx.refresh()
+		ctx.openLabels()
 		ctx.copyUrl()
 		ctx.copyMetadata()
 		ctx.openInBrowser()
 
-		expect(called).toEqual(["pull.refresh", "pull.copy-url", "pull.copy-metadata", "pull.open-browser"])
+		expect(called).toEqual(["pull.refresh", "pull.labels", "pull.copy-url", "pull.copy-metadata", "pull.open-browser"])
 	})
 })

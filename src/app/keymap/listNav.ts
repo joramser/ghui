@@ -45,6 +45,7 @@ export const listNavKeymap = List(
 	{ id: "list.diff", title: "Open diff", keys: ["d"], run: (s) => s.runCommandById("diff.open") },
 	{ id: "list.runs", title: "Open workflow runs", keys: ["a"], run: (s) => s.runCommandById("runs.open") },
 	{ id: "list.comments", title: "Open comments", keys: ["c"], enabled: itemSelected, run: (s) => s.runCommandById("comments.open") },
+	{ id: "list.labels", title: "Manage labels", keys: ["t"], enabled: itemSelected, run: (s) => s.runCommandById("pull.labels") },
 	{ id: "list.dequeue", title: "Remove from merge queue", keys: ["x"], when: (s) => s.canDequeueSelected, run: (s) => s.runCommandById("pull.dequeue") },
 	{ id: "list.open-browser", title: "Open in browser", keys: ["o"], run: (s) => s.runCommandById("pull.open-browser") },
 	{ id: "list.open-editor", title: "Open in editor", keys: ["e"], run: (s) => s.runCommandById("pull.open-editor") },

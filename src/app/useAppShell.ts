@@ -879,7 +879,6 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		selectedCommentsStatus,
 		selectedOrderedComment,
 		username,
-		selectedCommentsLength: selectedComments.length,
 		selectedPullRequest,
 		pullRequestStatus,
 	})
