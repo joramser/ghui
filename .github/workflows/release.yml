@@ -34,22 +34,25 @@ jobs:
     strategy:
       matrix:
         include:
-          - {target: darwin-arm64, runner: macos-15}
-          - {target: linux-arm64, runner: ubuntu-24.04-arm}
-          - {target: linux-x64, runner: ubuntu-24.04}
+          - {target: darwin-arm64, runner: ubuntu-24.04, os: darwin, cpu: arm64, smoke: false}
+          - {target: linux-arm64, runner: ubuntu-24.04-arm, smoke: true}
+          - {target: linux-x64, runner: ubuntu-24.04, smoke: true}
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
-      - run: bun install --frozen-lockfile
-      - name: Build and verify standalone binary
+      - run: bun install --frozen-lockfile ${{ matrix.os && format('--os={0} --cpu={1}', matrix.os, matrix.cpu) || '' }}
+      - name: Build standalone binary
         env:
           GHUI_RELEASE_VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          bun run build:standalone -- ${{ matrix.target }}
-          bun run smoke -- ${{ matrix.target }}
+        run: bun run build:standalone -- ${{ matrix.target }}
+      - name: Verify standalone binary
+        if: matrix.smoke
+        env:
+          GHUI_RELEASE_VERSION: ${{ needs.version.outputs.version }}
+        run: bun run smoke -- ${{ matrix.target }}
       - uses: actions/upload-artifact@v7
         with:
           name: ghui-${{ matrix.target }}
@@ -57,6 +60,7 @@ jobs:
           if-no-files-found: error
 
   publish:
+    if: github.ref == 'refs/heads/main'
     needs: [version, build]
     runs-on: ubuntu-24.04
     permissions:

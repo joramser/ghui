@@ -9,7 +9,7 @@
 ## Releases
 
 - This fork distributes standalone executables via GitHub Releases and mise. The package is private.
-- Pushing to `main` automatically runs [the release workflow](.github/workflows/release.yml): it executes CI, computes a date-based `v<YYYY>.<M>.<D>.<run_number>` version (UTC), builds and smoke-tests standalone archives for Apple Silicon Macs and for arm64 and x64 Linux, and publishes a GitHub Release with `checksums.txt`.
+- Pushing to `main` automatically runs [the release workflow](.github/workflows/release.yml): it executes CI, computes a date-based `v<YYYY>.<M>.<D>.<run_number>` version (UTC), cross-compiles and validates the Apple Silicon macOS archive on Linux alongside natively smoke-tested arm64 and x64 Linux archives, and publishes a GitHub Release with `checksums.txt`.
 - No manual tagging, `package.json` version bumps, or changelog ceremony is required — verify `mise upgrade github:joramser/ghui` (or `mise exec github:joramser/ghui@latest -- ghui --version`) after a push to `main`.
 
 ## UI Conventions

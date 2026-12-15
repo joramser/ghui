@@ -1,12 +1,14 @@
 export interface ReleaseTarget {
 	readonly id: string
 	readonly bunTarget: string
+	readonly os: "darwin" | "linux"
+	readonly cpu: "arm64" | "x64"
 }
 
 export const releaseTargets: readonly ReleaseTarget[] = [
-	{ id: "darwin-arm64", bunTarget: "bun-darwin-arm64" },
-	{ id: "linux-arm64", bunTarget: "bun-linux-arm64" },
-	{ id: "linux-x64", bunTarget: "bun-linux-x64" },
+	{ id: "darwin-arm64", bunTarget: "bun-darwin-arm64", os: "darwin", cpu: "arm64" },
+	{ id: "linux-arm64", bunTarget: "bun-linux-arm64", os: "linux", cpu: "arm64" },
+	{ id: "linux-x64", bunTarget: "bun-linux-x64", os: "linux", cpu: "x64" },
 ]
 
 export const currentReleaseTargetId = () => {
