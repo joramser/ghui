@@ -3,33 +3,32 @@ import { trimCell } from "../../ui/primitives.js"
 
 export interface HeaderDerivations {
 	readonly headerRight: string
-	readonly headerLeftWidth: number
-	readonly homeCrumb: string
 }
 
 export const computeHeaderDerivations = (input: {
-	readonly title: string
 	readonly username: string | null
 	readonly filterMode: boolean
 	readonly visibleFilterText: string
 	readonly filterPlaceholder: string
 	readonly retryProgress: RetryProgress
 	readonly loadingIndicator: string | null
-	readonly headerFooterWidth: number
+	readonly availableWidth: number
 }): HeaderDerivations => {
-	const { username, headerFooterWidth, retryProgress, visibleFilterText, loadingIndicator } = input
-	const homeCrumb = input.title
-	const available = headerFooterWidth - homeCrumb.length - 1
+	const { username, availableWidth, retryProgress, visibleFilterText, loadingIndicator } = input
+	if (availableWidth <= 0) return { headerRight: "" }
 	const status = () => {
-		if (input.filterMode) return visibleFilterText ? `/ ${visibleFilterText.slice(-(available - 3))}█` : `/ █ ${input.filterPlaceholder}`
+		if (input.filterMode) {
+			if (!visibleFilterText) return `/ █ ${input.filterPlaceholder}`
+			const tailWidth = availableWidth - 3
+			return tailWidth > 0 ? `/ ${visibleFilterText.slice(-tailWidth)}█` : "/ █"
+		}
 		if (retryProgress._tag === "Retrying") return `Retry ${retryProgress.attempt}/${retryProgress.max}`
 		if (visibleFilterText) return `/ ${visibleFilterText}`
 		if (loadingIndicator) return `${loadingIndicator} loading`
 		return username ? `@${username}` : ""
 	}
-	const headerRight = trimCell(status(), available)
-	const headerLeftWidth = headerFooterWidth - headerRight.length
-	return { headerRight, headerLeftWidth, homeCrumb }
+	const headerRight = trimCell(status(), availableWidth)
+	return { headerRight }
 }
 
 /**

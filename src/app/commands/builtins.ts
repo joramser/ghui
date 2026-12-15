@@ -105,6 +105,7 @@ export const globalCommands: readonly CommandDefinition[] = [
 		keywords: ["search"],
 		run: Effect.gen(function* () {
 			const query = yield* Atom.get(filterQueryAtom)
+			yield* Atom.set(viewModeAtom, "list")
 			yield* Atom.set(filterDraftAtom, query)
 			yield* Atom.set(filterModeAtom, true)
 		}),

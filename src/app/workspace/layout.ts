@@ -58,11 +58,11 @@ export const computeLayout = ({ terminalWidth, terminalHeight, showWorkspaceTabs
 	const dividerJunctionAt = Math.max(1, leftPaneWidth)
 	const leftContentWidth = isWideLayout ? Math.max(24, leftPaneWidth - 2) : Math.max(24, contentWidth - sectionPadding * 2)
 	const rightContentWidth = isWideLayout ? Math.max(24, rightPaneWidth - sectionPadding * 2) : Math.max(24, contentWidth - sectionPadding * 2)
-	const wideDetailLines = Math.max(8, terminalHeight - 10)
-	const wideBodyHeight = Math.max(8, terminalHeight - (showWorkspaceTabs ? 6 : 4))
+	const wideDetailLines = Math.max(8, terminalHeight - 9)
+	const wideBodyHeight = Math.max(8, terminalHeight - (showWorkspaceTabs ? 5 : 3))
 	const headerFooterWidth = Math.max(24, contentWidth - 2)
 	const fullscreenContentWidth = Math.max(24, contentWidth - 2)
-	const fullscreenBodyLines = Math.max(8, terminalHeight - 8)
+	const fullscreenBodyLines = Math.max(8, terminalHeight - 7)
 	// The docked file panel eats into the diff's outer width. We clamp so the
 	// diff retains at least 60 cols of *outer* width even at edge cases — past
 	// that point the auto-visibility threshold is the real guard.

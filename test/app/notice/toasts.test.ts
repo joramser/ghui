@@ -72,15 +72,38 @@ describe("toast state and layout", () => {
 
 	test("header keeps @username instead of flashing notices", () => {
 		const header = computeHeaderDerivations({
-			title: "HOME",
 			username: "jorge",
 			filterMode: false,
 			visibleFilterText: "",
 			filterPlaceholder: "filter",
 			retryProgress: RetryProgress.Idle(),
 			loadingIndicator: null,
-			headerFooterWidth: 80,
+			availableWidth: 40,
 		})
 		expect(header.headerRight).toBe("@jorge")
+
+		const squeezed = computeHeaderDerivations({
+			username: "jorge",
+			filterMode: true,
+			visibleFilterText: "very-long-filter-query",
+			filterPlaceholder: "filter",
+			retryProgress: RetryProgress.Idle(),
+			loadingIndicator: null,
+			availableWidth: 10,
+		})
+		expect(squeezed.headerRight.length).toBeLessThanOrEqual(10)
+		expect(squeezed.headerRight.endsWith("█")).toBe(true)
+
+		expect(
+			computeHeaderDerivations({
+				username: "jorge",
+				filterMode: false,
+				visibleFilterText: "",
+				filterPlaceholder: "filter",
+				retryProgress: RetryProgress.Idle(),
+				loadingIndicator: null,
+				availableWidth: 0,
+			}).headerRight,
+		).toBe("")
 	})
 })

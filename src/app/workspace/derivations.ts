@@ -72,7 +72,7 @@ export interface WorkspaceDerivations {
 	readonly filterPlaceholder: string
 	readonly workspaceTabJunctions: readonly number[]
 	readonly workspaceTopDividerJunctions: readonly { readonly at: number; readonly char: string }[]
-	readonly workspaceBottomDividerJunctions: readonly { readonly at: number; readonly char: string }[]
+	readonly workspaceTabsDividerJunctions: readonly { readonly at: number; readonly char: string }[]
 	readonly preFooterDividerJunctions: readonly { readonly at: number; readonly char: string }[]
 	readonly diffFilePanelDividerColumn: number | null
 }
@@ -176,8 +176,11 @@ export const computeWorkspaceDerivations = (input: WorkspaceDerivationsInput): W
 		...(showWorkspaceTabs ? workspaceTabJunctions.map((at) => ({ at, char: "┬" })) : []),
 		...(diffFilePanelDividerColumn !== null ? [{ at: diffFilePanelDividerColumn, char: "┬" }] : []),
 	]
-	const workspaceBottomDividerJunctions = showWorkspaceTabs
-		? [...workspaceTabJunctions.map((at) => ({ at, char: "┴" })), ...(showPaneSplit ? [{ at: dividerJunctionAt, char: "┬" }] : [])]
+	const workspaceTabsDividerJunctions = showWorkspaceTabs
+		? [
+				...workspaceTabJunctions.map((at) => ({ at, char: showPaneSplit && at === dividerJunctionAt ? "┼" : "┴" })),
+				...(showPaneSplit && !workspaceTabJunctions.includes(dividerJunctionAt) ? [{ at: dividerJunctionAt, char: "┬" }] : []),
+			]
 		: []
 	const preFooterDividerJunctions = [
 		...(showPaneSplit ? [{ at: dividerJunctionAt, char: "┴" }] : []),
@@ -205,7 +208,7 @@ export const computeWorkspaceDerivations = (input: WorkspaceDerivationsInput): W
 		filterPlaceholder,
 		workspaceTabJunctions,
 		workspaceTopDividerJunctions,
-		workspaceBottomDividerJunctions,
+		workspaceTabsDividerJunctions,
 		preFooterDividerJunctions,
 		diffFilePanelDividerColumn,
 	}

@@ -160,11 +160,13 @@ describe("PR list scrolling", () => {
 		const tabsWithCounts = "MY PRs 80 │ ASSIGNED 80 │ MERGE QUEUE 5 │"
 		expect(await settle(renderOnce, () => captureCharFrame().includes(tabsWithCounts)), captureCharFrame()).toBe(true)
 		const frame = captureCharFrame()
+		const rows = frame.split("\n")
+		expect(rows[0]).toContain("─┬─")
+		expect(rows[1]).toContain(tabsWithCounts)
+		expect(rows[1]).toContain("@")
+		expect(frame).not.toContain("HOME")
 		expect(frame).not.toContain("ISSUES")
-		const list = frame
-			.split("\n")
-			.slice(4)
-			.map((line) => line.split("│")[0]!)
+		const list = rows.slice(3).map((line) => line.split("│")[0]!)
 		expect(list[0]).toContain("Today")
 		expect(list[1]).toContain("#1000")
 		expect(list[1]).not.toContain("repo-0")
@@ -364,12 +366,12 @@ describe("PR list scrolling", () => {
 		expect(footer(), captureCharFrame()).toContain("? help")
 		expect(captureCharFrame(), captureCharFrame()).toContain("Assigned to @")
 		await press(mockInput, renderOnce, { kind: "key", name: "/" })
-		expect(captureCharFrame().split("\n")[0]).toContain("filter pull requests")
+		expect(captureCharFrame().split("\n")[1]).toContain("/ █ filter")
 		expect(captureCharFrame().split("\n")[14]).toBe("─".repeat(60))
 		expect(footer()).toContain("enter apply filter")
 		expect(footer()).toContain("esc cancel")
 		for (const name of ["b", "h", "l"]) await press(mockInput, renderOnce, { kind: "key", name })
-		expect(captureCharFrame().split("\n")[0]).toContain("bhl")
+		expect(captureCharFrame().split("\n")[1]).toContain("bhl")
 		await press(mockInput, renderOnce, { kind: "escape" })
 		expect(await settle(renderOnce, () => footer().includes("y copy")), captureCharFrame()).toBe(true)
 		await press(mockInput, renderOnce, { kind: "key", name: "r" })
@@ -401,7 +403,7 @@ describe("PR list scrolling", () => {
 	})
 
 	test("the side preview keeps checks pinned while scrolling the description", async () => {
-		const { captureCharFrame, renderer, mockInput, renderOnce } = await setupApp(100, 20)
+		const { captureCharFrame, renderer, mockInput, renderOnce } = await setupApp(100, 19)
 		const preview = () =>
 			captureCharFrame()
 				.split("\n")
@@ -411,7 +413,7 @@ describe("PR list scrolling", () => {
 		const beforeScroll = preview().split("\n")
 		const checksRow = beforeScroll.findIndex((line) => line.trimStart().startsWith("Checks"))
 		expect(beforeScroll[checksRow + 1], captureCharFrame()).toContain("✗ check-7")
-		expect(beforeScroll[17], captureCharFrame()).toContain("check-6")
+		expect(beforeScroll[16], captureCharFrame()).toContain("check-6")
 		await press(mockInput, renderOnce, { kind: "key", name: "END" })
 		const afterScroll = preview().split("\n")
 		expect(afterScroll.slice(checksRow)).toEqual(beforeScroll.slice(checksRow))
@@ -498,7 +500,7 @@ describe("PR list scrolling", () => {
 	test("Comments and Checks keep the expanded PR header", async () => {
 		const { captureCharFrame, renderOnce, renderer, mockInput } = await setupApp(120, 26)
 		const prHeader = () => {
-			const rows = captureCharFrame().split("\n").slice(2)
+			const rows = captureCharFrame().split("\n").slice(1)
 			return rows.slice(0, rows.findIndex((row) => row.startsWith("────")) + 1)
 		}
 
@@ -783,7 +785,7 @@ describe("PR list scrolling", () => {
 			await press(mockInput, renderOnce, { kind: "enter" }, 6)
 			expect(await settle(renderOnce, () => captureCharFrame().includes("MERGE QUEUE 4 │")), captureCharFrame()).toBe(true)
 			const afterDequeue = captureCharFrame()
-			const listBody = afterDequeue.split("\n").slice(4).join("\n")
+			const listBody = afterDequeue.split("\n").slice(3).join("\n")
 			expect(leftPaneNumbers(listBody), afterDequeue).toEqual([2001, 2002, 2010, 2011])
 			expect(afterDequeue).toContain("Merge queue #1 (main)")
 		} finally {

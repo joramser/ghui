@@ -4,7 +4,6 @@ import { centerCell, Divider, TextLine } from "../ui/primitives.js"
 import { WorkspaceTabs } from "./workspace/WorkspaceTabs.js"
 import { WorkspaceContent } from "./workspace/WorkspaceContent.js"
 import { WorkspaceFooter } from "./workspace/WorkspaceFooter.js"
-import { WorkspaceHeader } from "./workspace/WorkspaceHeader.js"
 import { ToastViewport } from "./notice/ToastViewport.js"
 import { WorkspaceModals } from "./workspace/WorkspaceModals.js"
 import { useAppShell } from "./useAppShell.js"
@@ -48,16 +47,6 @@ export const App = ({ systemThemeGeneration = 0, onRefreshSystemTheme }: AppProp
 
 	return (
 		<box width={shell.terminalWidth} height={shell.terminalHeight} flexDirection="column" backgroundColor={colors.background}>
-			<box paddingLeft={1} paddingRight={1} flexDirection="column" backgroundColor={colors.background}>
-				<box width={shell.headerFooterWidth} height={1} flexDirection="row">
-					<WorkspaceHeader {...shell.headerProps} />
-					{shell.headerRight ? (
-						<TextLine width={shell.headerRight.length}>
-							<span fg={colors.muted}>{shell.headerRight}</span>
-						</TextLine>
-					) : null}
-				</box>
-			</box>
 			<Divider width={shell.contentWidth} junctions={shell.workspaceTopDividerJunctions} />
 			{shell.showWorkspaceTabs ? (
 				<>
@@ -67,10 +56,11 @@ export const App = ({ systemThemeGeneration = 0, onRefreshSystemTheme }: AppProp
 							width={Math.max(24, shell.contentWidth - 1)}
 							surfaces={shell.workspaceTabSurfaces}
 							counts={shell.workspaceTabCounts}
+							rightText={shell.headerRight}
 							onSelect={shell.switchWorkspaceSurface}
 						/>
 					</box>
-					<Divider width={shell.contentWidth} junctions={shell.workspaceBottomDividerJunctions} />
+					<Divider width={shell.contentWidth} junctions={shell.workspaceTabsDividerJunctions} />
 				</>
 			) : null}
 			<WorkspaceContent {...shell.contentProps} />

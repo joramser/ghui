@@ -36,9 +36,11 @@ describe("computeLayout", () => {
 		expect(layout.rightPaneWidth).toBeGreaterThanOrEqual(28)
 	})
 
-	it("subtracts more vertical space when workspace tabs are shown", () => {
+	it("subtracts 5 chrome rows with workspace tabs and 3 without", () => {
 		const tabbed = computeLayout({ terminalWidth: 120, terminalHeight: 40, showWorkspaceTabs: true, ...noPanel })
 		const untabbed = computeLayout({ terminalWidth: 120, terminalHeight: 40, showWorkspaceTabs: false, ...noPanel })
+		expect(tabbed.wideBodyHeight).toBe(35)
+		expect(untabbed.wideBodyHeight).toBe(37)
 		expect(untabbed.wideBodyHeight).toBe(tabbed.wideBodyHeight + 2)
 	})
 

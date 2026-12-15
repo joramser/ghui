@@ -1,7 +1,7 @@
 import { TextAttributes } from "@opentui/core"
 import { useState } from "react"
 import { colors, mixHex, rowHoverBackground } from "../../preferences/colors.js"
-import { fitCell, TextLine } from "../../ui/primitives.js"
+import { fitCell, TextLine, trimCell } from "../../ui/primitives.js"
 import { workspaceTabLabels, workspaceTabs, type WorkspaceTab } from "./tabs.js"
 
 export type WorkspaceTabCounts = Partial<Record<WorkspaceTab, number | string>>
@@ -23,17 +23,22 @@ export const workspaceTabSeparatorColumns = (counts: WorkspaceTabCounts, surface
 	return columns
 }
 
+export const workspaceTabsWidth = (counts: WorkspaceTabCounts, surfaces: readonly WorkspaceTab[] = workspaceTabs) =>
+	surfaces.reduce((sum, surface) => sum + tabText(surface, counts).length + 1, 0)
+
 export const WorkspaceTabs = ({
 	activeSurface,
 	width,
 	surfaces = workspaceTabs,
 	counts = {},
+	rightText = "",
 	onSelect,
 }: {
 	activeSurface: WorkspaceTab
 	width: number
 	surfaces?: readonly WorkspaceTab[]
 	counts?: WorkspaceTabCounts
+	rightText?: string
 	onSelect: (surface: WorkspaceTab) => void
 }) => {
 	const [hoveredSurface, setHoveredSurface] = useState<WorkspaceTab | null>(null)
@@ -46,7 +51,9 @@ export const WorkspaceTabs = ({
 		return { surface, active, label, count, text }
 	})
 	const textWidth = rendered.reduce((sum, tab) => sum + tab.text.length, 0) + rendered.length
-	const filler = Math.max(0, width - textWidth)
+	const maxRightWidth = Math.max(0, width - textWidth - 1)
+	const statusText = rightText && maxRightWidth > 0 ? trimCell(rightText, maxRightWidth) : ""
+	const filler = Math.max(0, width - textWidth - statusText.length)
 
 	return (
 		<box width={width} height={1} flexDirection="row">
@@ -95,6 +102,11 @@ export const WorkspaceTabs = ({
 				</text>
 			</box>
 			{filler > 0 ? <TextLine width={filler}>{fitCell("", filler)}</TextLine> : null}
+			{statusText ? (
+				<TextLine width={statusText.length}>
+					<span fg={colors.muted}>{statusText}</span>
+				</TextLine>
+			) : null}
 		</box>
 	)
 }

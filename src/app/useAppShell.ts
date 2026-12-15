@@ -12,6 +12,7 @@ import { computeModalLayouts } from "./workspace/modalLayouts.js"
 import { computeWorkspaceDerivations } from "./workspace/derivations.js"
 import { computeFooterProps } from "./workspace/footerProps.js"
 import { computeHeaderDerivations, groupIndexAt } from "./workspace/headerDerivations.js"
+import { workspaceTabsWidth } from "./workspace/WorkspaceTabs.js"
 import {
 	commentsRowCountAtom,
 	orderedCommentsAtom,
@@ -845,7 +846,7 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		},
 		diffFilePanelDividerColumn: diffFilePanelVisible ? diffFilePanelEffectiveWidth : null,
 	})
-	const { showPaneSplit, filterPlaceholder, workspaceTopDividerJunctions, workspaceBottomDividerJunctions, preFooterDividerJunctions } = derivations
+	const { showPaneSplit, filterPlaceholder, workspaceTopDividerJunctions, workspaceTabsDividerJunctions, preFooterDividerJunctions } = derivations
 
 	const modalLayouts = computeModalLayouts({
 		contentWidth,
@@ -891,7 +892,8 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		}
 	}
 
-	const { headerRight, headerLeftWidth, homeCrumb } = computeHeaderDerivations({
+	const workspaceTabsBarWidth = Math.max(24, contentWidth - 1)
+	const { headerRight } = computeHeaderDerivations({
 		username,
 		filterMode,
 		visibleFilterText,
@@ -901,8 +903,7 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 			isActiveSurfaceLoading || closeModal.running || dequeueModal.running || pullRequestStateModal.running || mergeModal.running || submitReviewModal.running
 				? loadingIndicator
 				: null,
-		headerFooterWidth,
-		title: "HOME",
+		availableWidth: Math.max(0, workspaceTabsBarWidth - workspaceTabsWidth(workspaceTabCounts, workspaceTabSurfaces) - 1),
 	})
 	return {
 		isInitialLoading: false as const,
@@ -910,7 +911,6 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		terminalWidth,
 		terminalHeight,
 		contentWidth,
-		headerFooterWidth,
 		headerRight,
 		showWorkspaceTabs,
 		activeTab,
@@ -918,16 +918,12 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		workspaceTabCounts,
 		switchWorkspaceSurface,
 		workspaceTopDividerJunctions,
-		workspaceBottomDividerJunctions,
+		workspaceTabsDividerJunctions,
 		preFooterDividerJunctions,
 		showPaneSplit,
 		dividerJunctionAt,
 		layout,
 		derivations,
-		headerProps: {
-			homeCrumb,
-			headerLeftWidth,
-		},
 		contentProps: {
 			showScrollbars,
 			commentsViewActive,
