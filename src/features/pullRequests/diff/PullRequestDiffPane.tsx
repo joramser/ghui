@@ -20,6 +20,7 @@ import { DiffStats } from "../diffStats.js"
 import { Divider, fitCell, PaddedRow, PlainLine, TextLine } from "../../../ui/primitives.js"
 import { shortRepoName } from "../presentation.js"
 import { diffViewport, diffViewportWidth, splitDiffWidths } from "./diffModel.js"
+import { fileIconForPath } from "./fileIcons.js"
 import { diffAnchorStyleKey, DiffRowView, type DiffRowStyle } from "./DiffRowView.js"
 import { highlightDiffFile, type DiffSyntax } from "./syntaxHighlight.js"
 
@@ -68,10 +69,12 @@ const FileHeader = ({
 	const counter = `${index + 1}/${count}`
 	const stats = diffFileStats(file)
 	const statsText = diffFileStatsText(stats)
-	const nameWidth = Math.max(1, width - counter.length - statsText.length - suffix.length - 5)
+	const icon = fileIconForPath(file.name)
+	const nameWidth = Math.max(1, width - counter.length - statsText.length - suffix.length - 7)
 	return (
 		<TextLine>
 			<span fg={colors.muted}>{counter} </span>
+			<span fg={icon.color}>{`${icon.glyph} `}</span>
 			<span fg={colors.text}>{fitCell(file.name, nameWidth)}</span>
 			{statsText ? <span fg={colors.muted}> </span> : null}
 			<FileStats stats={stats} />

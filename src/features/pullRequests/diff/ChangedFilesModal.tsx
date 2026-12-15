@@ -1,5 +1,6 @@
 import { colors } from "../../../preferences/colors.js"
 import { diffFileStats } from "./diff.js"
+import { fileIconForPath } from "./fileIcons.js"
 import { diffFileStatsText } from "../diffStatistics.js"
 import { centerCell, Filler, fitCell, HintRow, MatchedCell, PlainLine, searchModalDims, SearchModalFrame, TextLine } from "../../../ui/primitives.js"
 import type { ChangedFileSearchResult } from "./fileSearch.js"
@@ -64,7 +65,8 @@ export const ChangedFilesModal = ({
 					const isSelected = actualIndex === selectedIndex
 					const stats = diffFileStatsText(diffFileStats(entry.file)) || "0"
 					const statsWidth = Math.min(10, Math.max(3, stats.length))
-					const nameWidth = Math.max(1, rowWidth - statsWidth)
+					const icon = fileIconForPath(entry.file.name)
+					const nameWidth = Math.max(1, rowWidth - statsWidth - 2)
 					return (
 						<TextLine
 							key={`${entry.index}:${entry.file.name}`}
@@ -72,6 +74,7 @@ export const ChangedFilesModal = ({
 							bg={isSelected ? colors.selectedBg : undefined}
 							fg={isSelected ? colors.selectedText : colors.text}
 						>
+							<span fg={icon.color}>{`${icon.glyph} `}</span>
 							<MatchedCell text={entry.file.name} width={nameWidth} query={state.query} matchIndexes={entry.matchIndexes} />
 							<span fg={colors.muted}>{fitCell(stats, statsWidth, "right")}</span>
 						</TextLine>
