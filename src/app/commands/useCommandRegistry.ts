@@ -22,6 +22,8 @@ export interface UseCommandRegistryInput {
 		readonly readyDiffFileCount: number
 		readonly diffFileIndex: number
 		readonly selectedDiffCommentAnchorLabel: string | null
+		readonly selectedDiffCopyText: string | null
+		readonly selectedDiffCopyLineCount: number
 		readonly selectedDiffCommentThreadCount: number
 		readonly hasDiffCommentThreads: boolean
 		readonly diffRangeActive: boolean
@@ -76,6 +78,8 @@ export const useCommandRegistry = ({
 			readyDiffFileCount: runtimeSnapshot.readyDiffFileCount,
 			diffFileIndex: runtimeSnapshot.diffFileIndex,
 			selectedDiffCommentAnchorLabel: runtimeSnapshot.selectedDiffCommentAnchorLabel,
+			selectedDiffCopyText: runtimeSnapshot.selectedDiffCopyText,
+			selectedDiffCopyLineCount: runtimeSnapshot.selectedDiffCopyLineCount,
 			selectedDiffCommentThreadCount: runtimeSnapshot.selectedDiffCommentThreadCount,
 			hasDiffCommentThreads: runtimeSnapshot.hasDiffCommentThreads,
 			diffRangeActive: runtimeSnapshot.diffRangeActive,
@@ -88,6 +92,8 @@ export const useCommandRegistry = ({
 		runtimeSnapshot.readyDiffFileCount,
 		runtimeSnapshot.diffFileIndex,
 		runtimeSnapshot.selectedDiffCommentAnchorLabel,
+		runtimeSnapshot.selectedDiffCopyText,
+		runtimeSnapshot.selectedDiffCopyLineCount,
 		runtimeSnapshot.selectedDiffCommentThreadCount,
 		runtimeSnapshot.hasDiffCommentThreads,
 		runtimeSnapshot.diffRangeActive,

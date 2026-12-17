@@ -20,6 +20,8 @@ export interface CommandRuntimeSnapshot {
 	readonly readyDiffFileCount: number
 	readonly diffFileIndex: number
 	readonly selectedDiffCommentAnchorLabel: string | null
+	readonly selectedDiffCopyText: string | null
+	readonly selectedDiffCopyLineCount: number
 	readonly selectedDiffCommentThreadCount: number
 	readonly hasDiffCommentThreads: boolean
 	readonly diffRangeActive: boolean
@@ -31,6 +33,8 @@ const initialSnapshot: CommandRuntimeSnapshot = {
 	readyDiffFileCount: 0,
 	diffFileIndex: 0,
 	selectedDiffCommentAnchorLabel: null,
+	selectedDiffCopyText: null,
+	selectedDiffCopyLineCount: 0,
 	selectedDiffCommentThreadCount: 0,
 	hasDiffCommentThreads: false,
 	diffRangeActive: false,

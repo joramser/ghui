@@ -129,19 +129,33 @@ export const mixHex = (base: string, overlay: string, amount: number) => {
 	})
 }
 
+const contrastCache = new Map<string, string>()
+const MAX_CONTRAST_CACHE_SIZE = 1024
+
 export const ensureContrast = (foreground: string, background: string, minimum: number) => {
+	const key = `${foreground}\0${background}\0${minimum}`
+	const cached = contrastCache.get(key)
+	if (cached !== undefined) return cached
 	const bgLum = relativeLuminance(background)
 	const meetsContrast = (color: string) => {
 		const fgLum = relativeLuminance(color)
 		return (Math.max(bgLum, fgLum) + 0.05) / (Math.min(bgLum, fgLum) + 0.05) >= minimum
 	}
-	if (meetsContrast(foreground)) return foreground
-	const target = bgLum > 0.179 ? "#000000" : "#ffffff"
-	for (const amount of [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) {
-		const candidate = mixHex(foreground, target, amount)
-		if (meetsContrast(candidate)) return candidate
+	let result = foreground
+	if (!meetsContrast(foreground)) {
+		const target = bgLum > 0.179 ? "#000000" : "#ffffff"
+		result = target
+		for (const amount of [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) {
+			const candidate = mixHex(foreground, target, amount)
+			if (meetsContrast(candidate)) {
+				result = candidate
+				break
+			}
+		}
 	}
-	return target
+	if (contrastCache.size >= MAX_CONTRAST_CACHE_SIZE) contrastCache.clear()
+	contrastCache.set(key, result)
+	return result
 }
 
 export const rowHoverBackground = () => mixHex(colors.modalBackground, colors.selectedBg, 0.38)

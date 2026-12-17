@@ -13,6 +13,8 @@ export type DiffWrapMode = Schema.Schema.Type<typeof DiffWrapMode>
 export const DiffCommentKind = Schema.Literals(["addition", "deletion", "context"])
 export type DiffCommentKind = Schema.Schema.Type<typeof DiffCommentKind>
 
+export type DiffFileStatus = "A" | "M" | "D" | "R"
+
 export interface DiffFilePatch {
 	readonly name: string
 	readonly filetype: string | undefined
@@ -347,6 +349,31 @@ export const diffCommentLineLabel = (anchor: Pick<DiffCommentAnchor, "side" | "l
 
 export const diffCommentAnchorLabel = (anchor: Pick<DiffCommentAnchor, "side" | "line">) => `${diffCommentSideLabel(anchor)} ${diffCommentLineLabel(anchor)}`
 
+const fileStatusCache = new WeakMap<DiffFilePatch, DiffFileStatus>()
+
+export const diffFileStatus = (file: DiffFilePatch): DiffFileStatus => {
+	const cached = fileStatusCache.get(file)
+	if (cached) return cached
+	let status: DiffFileStatus = "M"
+	for (const line of file.patch.split("\n")) {
+		if (line.startsWith("@@ ")) break
+		if (line.startsWith("rename from ") || line.startsWith("rename to ")) {
+			status = "R"
+			break
+		}
+		if (line === "--- /dev/null" || line.startsWith("new file mode ")) {
+			status = "A"
+			break
+		}
+		if (line === "+++ /dev/null" || line.startsWith("deleted file mode ")) {
+			status = "D"
+			break
+		}
+	}
+	fileStatusCache.set(file, status)
+	return status
+}
+
 const fileStatsCache = new WeakMap<DiffFilePatch, DiffFileStats>()
 
 export const diffFileStats = (file: DiffFilePatch): DiffFileStats => {
@@ -448,6 +475,62 @@ export const nearestDiffCommentAnchorIndex = (anchors: readonly DiffCommentAncho
 	if (anchors.length === 0) return 0
 	const nextIndex = anchors.findIndex((anchor) => anchor.renderLine >= renderLine)
 	return nextIndex >= 0 ? nextIndex : anchors.length - 1
+}
+
+export interface DiffHunkTarget<Anchor extends Pick<DiffCommentAnchor, "renderLine" | "side">> {
+	readonly headerRenderLine: number
+	readonly anchor: Anchor
+}
+
+export const diffHunkHeaderRenderLines = (stackedFiles: readonly StackedDiffFilePatch[]): readonly number[] => {
+	const lines: number[] = []
+	for (const stackedFile of stackedFiles) {
+		const offset = stackedFile.headerLine - (stackedFile.index > 0 ? 1 : 0)
+		for (const [rowIndex, row] of stackedFile.rows.entries()) {
+			if (row.kind === "hunk-header") lines.push(offset + rowIndex)
+		}
+	}
+	return lines
+}
+
+export const adjacentDiffHunkTarget = <Anchor extends Pick<DiffCommentAnchor, "renderLine" | "side">>(
+	stackedFiles: readonly StackedDiffFilePatch[],
+	anchors: readonly Anchor[],
+	currentAnchor: Anchor | null,
+	delta: 1 | -1,
+	preferredSide: DiffCommentSide | null = null,
+): DiffHunkTarget<Anchor> | null => {
+	if (anchors.length === 0) return null
+	const targetSide = preferredSide ?? currentAnchor?.side ?? null
+	const hunkTargets: DiffHunkTarget<Anchor>[] = []
+	for (const headerRenderLine of diffHunkHeaderRenderLines(stackedFiles)) {
+		const first = anchors.find((anchor) => anchor.renderLine > headerRenderLine)
+		if (!first) continue
+		const preferred = targetSide ? anchors.find((anchor) => anchor.renderLine === first.renderLine && anchor.side === targetSide) : undefined
+		hunkTargets.push({ headerRenderLine, anchor: preferred ?? first })
+	}
+	if (hunkTargets.length === 0) return null
+	if (!currentAnchor) return delta > 0 ? hunkTargets[0]! : hunkTargets[hunkTargets.length - 1]!
+	if (delta > 0) {
+		return hunkTargets.find((target) => target.anchor.renderLine > currentAnchor.renderLine) ?? null
+	}
+	for (let index = hunkTargets.length - 1; index >= 0; index--) {
+		if (hunkTargets[index]!.anchor.renderLine < currentAnchor.renderLine) return hunkTargets[index]!
+	}
+	return null
+}
+
+export const formatDiffSelectionForCopy = (
+	selectedAnchor: Pick<DiffCommentAnchor, "text"> | null,
+	rangeAnchors: readonly Pick<DiffCommentAnchor, "text">[],
+): { readonly text: string; readonly lineCount: number } | null => {
+	if (rangeAnchors.length > 0) {
+		return { text: rangeAnchors.map((anchor) => anchor.text).join("\n"), lineCount: rangeAnchors.length }
+	}
+	if (selectedAnchor) {
+		return { text: selectedAnchor.text, lineCount: 1 }
+	}
+	return null
 }
 
 export const patchRenderableLineCount = (patch: string, view: DiffView, wrapMode: DiffWrapMode, width: number) =>

@@ -129,25 +129,74 @@ export interface DiffSyntax {
 	readonly new: ReadonlyMap<number, readonly SyntaxSpan[]>
 }
 
+interface SyntaxCacheEntry {
+	readonly key: string
+	readonly promise: Promise<DiffSyntax>
+	resolved?: DiffSyntax
+	evicted?: boolean
+}
+
 const emptySyntax: DiffSyntax = { old: new Map(), new: new Map() }
-const cache = new Map<string, Promise<DiffSyntax>>()
-const cacheSize = 24
+const cache = new Map<string, SyntaxCacheEntry>()
+const fileEntryCache = new WeakMap<DiffFilePatch, Map<string, SyntaxCacheEntry>>()
+const cacheSize = 32
 const maxPatchLength = 100_000
 const maxLineLength = 2_000
+
+const themeGenerationKey = (themeId: ThemeId, generation: number) => `${themeId}:${generation}`
+const syntaxCacheKey = (file: DiffFilePatch, themeId: ThemeId, generation: number) => `${file.filetype}\0${themeId}\0${generation}\0${file.patch.length}\0${Bun.hash(file.patch)}`
+
+const rememberFileEntry = (file: DiffFilePatch, themeKey: string, entry: SyntaxCacheEntry) => {
+	let byTheme = fileEntryCache.get(file)
+	if (!byTheme) {
+		byTheme = new Map()
+		fileEntryCache.set(file, byTheme)
+	}
+	byTheme.set(themeKey, entry)
+}
+
+const touchCacheEntry = (entry: SyntaxCacheEntry) => {
+	cache.delete(entry.key)
+	cache.set(entry.key, entry)
+}
+
+export const getCachedDiffSyntax = (file: DiffFilePatch, themeId: ThemeId, generation: number): DiffSyntax | null => {
+	const lang = file.filetype
+	if (!lang || !grammarLoaders.has(lang) || file.patch.length > maxPatchLength) return emptySyntax
+	const themeKey = themeGenerationKey(themeId, generation)
+	const fastEntry = fileEntryCache.get(file)?.get(themeKey)
+	if (fastEntry && !fastEntry.evicted) {
+		if (!fastEntry.resolved) return null
+		touchCacheEntry(fastEntry)
+		return fastEntry.resolved
+	}
+	const key = syntaxCacheKey(file, themeId, generation)
+	const entry = cache.get(key)
+	if (!entry?.resolved) return null
+	rememberFileEntry(file, themeKey, entry)
+	touchCacheEntry(entry)
+	return entry.resolved
+}
 
 export const highlightDiffFile = (file: DiffFilePatch, palette: ColorPalette, themeId: ThemeId, generation: number): Promise<DiffSyntax> => {
 	const lang = file.filetype
 	const load = lang ? grammarLoaders.get(lang) : undefined
 	if (!lang || !load || file.patch.length > maxPatchLength) return Promise.resolve(emptySyntax)
-	const key = JSON.stringify([file.patch, file.filetype, themeId, generation])
+	const themeKey = themeGenerationKey(themeId, generation)
+	const fastEntry = fileEntryCache.get(file)?.get(themeKey)
+	if (fastEntry && !fastEntry.evicted) {
+		touchCacheEntry(fastEntry)
+		return fastEntry.promise
+	}
+	const key = syntaxCacheKey(file, themeId, generation)
 	const cached = cache.get(key)
 	if (cached) {
-		cache.delete(key)
-		cache.set(key, cached)
-		return cached
+		rememberFileEntry(file, themeKey, cached)
+		touchCacheEntry(cached)
+		return cached.promise
 	}
 	const replacements = themeId === "system" ? { colorReplacements: paletteReplacements(palette) } : {}
-	const pending = (async () => {
+	const promise = (async () => {
 		const shiki = await getHighlighter()
 		const [shikiThemeName] = await Promise.all([themeId === "system" ? systemThemeName : loadTheme(themeId, shiki), loadLanguage(lang, shiki, load)])
 		const old = new Map<number, readonly SyntaxSpan[]>()
@@ -181,9 +230,19 @@ export const highlightDiffFile = (file: DiffFilePatch, palette: ColorPalette, th
 		}
 		return { old, new: updated }
 	})().catch(() => emptySyntax)
-	cache.set(key, pending)
-	if (cache.size > cacheSize) cache.delete(cache.keys().next().value!)
-	return pending
+	const entry: SyntaxCacheEntry = { key, promise }
+	void promise.then((resolved) => {
+		entry.resolved = resolved
+	})
+	rememberFileEntry(file, themeKey, entry)
+	cache.set(key, entry)
+	if (cache.size > cacheSize) {
+		const oldestKey = cache.keys().next().value!
+		const oldest = cache.get(oldestKey)
+		if (oldest) oldest.evicted = true
+		cache.delete(oldestKey)
+	}
+	return promise
 }
 
 export interface RenderedDiffSpan {
@@ -192,6 +251,7 @@ export interface RenderedDiffSpan {
 	readonly fg?: string
 	readonly italic?: boolean
 	readonly bold?: boolean
+	readonly muted?: boolean
 }
 
 const firstIntersectingSpan = (spans: readonly TextRange[], start: number) => {
@@ -235,6 +295,6 @@ export const mergeAndSliceSpans = (
 		if (end === change?.end) changeIndex++
 		offset = end
 	}
-	if (slice.suffix) spans.push({ text: slice.suffix, bg: baseBg, ...(suffixFg ? { fg: suffixFg } : {}) })
+	if (slice.suffix) spans.push({ text: slice.suffix, bg: baseBg, muted: true, ...(suffixFg ? { fg: suffixFg } : {}) })
 	return spans
 }

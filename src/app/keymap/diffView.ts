@@ -22,6 +22,9 @@ export interface DiffViewCtx {
 	readonly toggleFilePanel: () => void
 	readonly nextFile: () => void
 	readonly previousFile: () => void
+	readonly nextHunk: () => void
+	readonly previousHunk: () => void
+	readonly copyLines: () => void
 	readonly openInBrowser: () => void
 	readonly openInEditor: () => void
 }
@@ -82,6 +85,9 @@ export const diffViewKeymap = Diff(
 	{ id: "diff.toggle-file-panel", title: "Toggle file panel", keys: ["shift+f"], run: (s) => s.toggleFilePanel() },
 	{ id: "diff.next-file", title: "Next file", keys: ["]"], run: (s) => s.nextFile() },
 	{ id: "diff.previous-file", title: "Previous file", keys: ["["], run: (s) => s.previousFile() },
+	{ id: "diff.next-hunk", title: "Next hunk", keys: ["}"], run: (s) => s.nextHunk() },
+	{ id: "diff.previous-hunk", title: "Previous hunk", keys: ["{"], run: (s) => s.previousHunk() },
+	{ id: "diff.copy-lines", title: "Copy line/range", keys: ["y"], run: (s) => s.copyLines() },
 
 	// Boundary jumps + align
 	{ id: "diff.first", title: "First comment", keys: ["g g"], run: (s) => s.moveAnchorToBoundary("first") },

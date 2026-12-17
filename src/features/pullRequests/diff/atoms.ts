@@ -5,6 +5,7 @@ import { githubRuntime } from "../../../services/runtime.js"
 import { parsePullRequestRevisionAtomKey, selectedPullRequestAtom } from "../atoms.js"
 import { initialDiffWhitespaceMode } from "../../../preferences/themeAtoms.js"
 import { type DiffFilePatch, type DiffView, type DiffWrapMode, minimizeWhitespaceDiffFiles, type PullRequestDiffState } from "./diff.js"
+import { orderDiffFilesInTreeOrder } from "./fileTree.js"
 import { type DiffWhitespaceMode } from "../../../preferences/diffWhitespaceMode.js"
 
 export { initialDiffWhitespaceMode }
@@ -64,5 +65,6 @@ export const diffReadyAtom = Atom.make((get) => get(selectedDiffStateAtom)?._tag
 export const readyDiffFilesAtom = Atom.make((get): readonly DiffFilePatch[] => {
 	const state = get(selectedDiffStateAtom)
 	if (state?._tag !== "Ready") return []
-	return get(diffWhitespaceModeAtom) === "ignore" ? minimizeWhitespaceDiffFiles(state.files) : state.files
+	const files = get(diffWhitespaceModeAtom) === "ignore" ? minimizeWhitespaceDiffFiles(state.files) : state.files
+	return orderDiffFilesInTreeOrder(files)
 })

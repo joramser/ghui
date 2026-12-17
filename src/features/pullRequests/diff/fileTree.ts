@@ -18,11 +18,31 @@ export type DiffFileTreeRow =
 			readonly ancestorPaths: readonly string[]
 	  }
 
+interface TreeFileEntry {
+	readonly file: DiffFilePatch
+	readonly index: number
+	readonly label: string
+}
+
 interface MutableDirNode {
-	name: string
-	path: string
+	readonly name: string
+	readonly path: string
 	readonly dirs: Map<string, MutableDirNode>
-	readonly files: Array<{ readonly file: DiffFilePatch; readonly index: number; readonly label: string }>
+	readonly files: TreeFileEntry[]
+}
+
+interface CompactedDirNode {
+	readonly label: string
+	readonly path: string
+	readonly fileCount: number
+	readonly dirs: readonly CompactedDirNode[]
+	readonly files: readonly TreeFileEntry[]
+}
+
+export interface DiffFileTree {
+	readonly dirs: readonly CompactedDirNode[]
+	readonly files: readonly TreeFileEntry[]
+	readonly ancestorsByFileIndex: ReadonlyMap<number, readonly string[]>
 }
 
 const createDirNode = (name: string, path: string): MutableDirNode => ({
@@ -32,34 +52,24 @@ const createDirNode = (name: string, path: string): MutableDirNode => ({
 	files: [],
 })
 
-const compactDir = (node: MutableDirNode): MutableDirNode => {
-	let current = node
-	while (current.files.length === 0 && current.dirs.size === 1) {
-		const onlyChild = current.dirs.values().next().value!
-		current = {
-			name: `${current.name}/${onlyChild.name}`,
-			path: onlyChild.path,
-			dirs: onlyChild.dirs,
-			files: onlyChild.files,
-		}
-	}
-	const compactedChildren = new Map<string, MutableDirNode>()
-	for (const child of current.dirs.values()) {
-		const next = compactDir(child)
-		compactedChildren.set(next.name, next)
-	}
-	return { ...current, dirs: compactedChildren }
-}
-
-const countFiles = (node: MutableDirNode): number => {
-	let count = node.files.length
-	for (const child of node.dirs.values()) count += countFiles(child)
-	return count
-}
-
 const compareNames = (left: string, right: string) => left.localeCompare(right, undefined, { sensitivity: "base" })
 
-export const buildDiffFileTree = (files: readonly DiffFilePatch[], collapsedDirs: ReadonlySet<string> = new Set()): readonly DiffFileTreeRow[] => {
+const compactDir = (node: MutableDirNode): CompactedDirNode => {
+	let current = node
+	let label = node.name
+	while (current.files.length === 0 && current.dirs.size === 1) {
+		const onlyChild = current.dirs.values().next().value!
+		label = `${label}/${onlyChild.name}`
+		current = onlyChild
+	}
+	const dirs = [...current.dirs.values()].map(compactDir).sort((a, b) => compareNames(a.label, b.label))
+	const files = [...current.files].sort((a, b) => compareNames(a.label, b.label))
+	let fileCount = files.length
+	for (const child of dirs) fileCount += child.fileCount
+	return { label, path: current.path, fileCount, dirs, files }
+}
+
+export const createDiffFileTree = (files: readonly DiffFilePatch[]): DiffFileTree => {
 	const root = createDirNode("", "")
 
 	for (const [index, file] of files.entries()) {
@@ -83,25 +93,35 @@ export const buildDiffFileTree = (files: readonly DiffFilePatch[], collapsedDirs
 		cursor.files.push({ file, index, label: parts[parts.length - 1]! })
 	}
 
-	const rows: DiffFileTreeRow[] = []
-	const visit = (node: MutableDirNode, depth: number, ancestors: readonly string[]) => {
-		const sortedDirs = [...node.dirs.values()].map(compactDir).sort((a, b) => compareNames(a.name, b.name))
-		const sortedFiles = [...node.files].sort((a, b) => compareNames(a.label, b.label))
+	const dirs = [...root.dirs.values()].map(compactDir).sort((a, b) => compareNames(a.label, b.label))
+	const rootFiles = [...root.files].sort((a, b) => compareNames(a.label, b.label))
+	const ancestorsByFileIndex = new Map<number, readonly string[]>()
 
-		for (const dir of sortedDirs) {
+	const indexAncestors = (nodes: readonly CompactedDirNode[], nodeFiles: readonly TreeFileEntry[], ancestors: readonly string[]) => {
+		for (const dir of nodes) indexAncestors(dir.dirs, dir.files, [...ancestors, dir.path])
+		for (const entry of nodeFiles) ancestorsByFileIndex.set(entry.index, ancestors)
+	}
+	indexAncestors(dirs, rootFiles, [])
+
+	return { dirs, files: rootFiles, ancestorsByFileIndex }
+}
+
+export const flattenDiffFileTree = (tree: DiffFileTree, collapsedDirs: ReadonlySet<string> = new Set()): readonly DiffFileTreeRow[] => {
+	const rows: DiffFileTreeRow[] = []
+	const visit = (dirs: readonly CompactedDirNode[], files: readonly TreeFileEntry[], depth: number, ancestors: readonly string[]) => {
+		for (const dir of dirs) {
 			const collapsed = collapsedDirs.has(dir.path)
 			rows.push({
 				kind: "dir",
 				path: dir.path,
-				label: dir.name,
+				label: dir.label,
 				depth,
 				collapsed,
-				fileCount: countFiles(dir),
+				fileCount: dir.fileCount,
 			})
-			if (!collapsed) visit(dir, depth + 1, [...ancestors, dir.path])
+			if (!collapsed) visit(dir.dirs, dir.files, depth + 1, [...ancestors, dir.path])
 		}
-
-		for (const entry of sortedFiles) {
+		for (const entry of files) {
 			rows.push({
 				kind: "file",
 				file: entry.file,
@@ -112,13 +132,21 @@ export const buildDiffFileTree = (files: readonly DiffFilePatch[], collapsedDirs
 			})
 		}
 	}
-
-	visit(root, 0, [])
+	visit(tree.dirs, tree.files, 0, [])
 	return rows
 }
 
-export const ancestorDirPathsForFile = (files: readonly DiffFilePatch[], fileIndex: number): readonly string[] => {
-	const allRows = buildDiffFileTree(files)
-	const match = allRows.find((row) => row.kind === "file" && row.index === fileIndex)
-	return match?.kind === "file" ? match.ancestorPaths : []
+export const buildDiffFileTree = (files: readonly DiffFilePatch[], collapsedDirs: ReadonlySet<string> = new Set()): readonly DiffFileTreeRow[] =>
+	flattenDiffFileTree(createDiffFileTree(files), collapsedDirs)
+
+export const orderDiffFilesInTreeOrder = (files: readonly DiffFilePatch[]): readonly DiffFilePatch[] => {
+	if (files.length <= 1) return files
+	const ordered: DiffFilePatch[] = []
+	for (const row of buildDiffFileTree(files)) {
+		if (row.kind === "file") ordered.push(row.file)
+	}
+	return ordered.length === files.length ? ordered : files
 }
+
+export const ancestorDirPathsForFile = (files: readonly DiffFilePatch[], fileIndex: number): readonly string[] =>
+	createDiffFileTree(files).ancestorsByFileIndex.get(fileIndex) ?? []

@@ -1,12 +1,13 @@
 import type { MouseEvent } from "@opentui/core"
-import { useEffect, useMemo, useState } from "react"
-import { colors } from "../../../preferences/colors.js"
-import { type DiffFilePatch, diffFileStats } from "./diff.js"
+import { type ReactNode, useEffect, useMemo, useState } from "react"
+import { colors, rowHoverBackground } from "../../../preferences/colors.js"
+import { type DiffFilePatch, diffFileStats, diffFileStatus } from "./diff.js"
 import { diffFileStatsText, type DiffFileStats } from "../diffStatistics.js"
 import type { ChangedFileSearchResult } from "./fileSearch.js"
-import { fileIconForPath, folderIcon } from "./fileIcons.js"
-import { ancestorDirPathsForFile, buildDiffFileTree } from "./fileTree.js"
+import { diffFileStatusColor, fileIconForPath, folderIcon } from "./fileIcons.js"
+import { createDiffFileTree, flattenDiffFileTree } from "./fileTree.js"
 import { Divider, fitCell, HintRow, MatchedCell, PaddedRow, PlainLine, TextLine } from "../../../ui/primitives.js"
+import { useHoverState } from "../../../ui/SelectableRow.js"
 
 export interface DiffFilePanelBundle {
 	readonly visible: boolean
@@ -73,32 +74,82 @@ const CompactFileStats = ({ stats, width, selected }: { stats: DiffFileStats; wi
 	)
 }
 
+const PanelRowBox = ({
+	innerWidth,
+	selected,
+	hovered,
+	fg,
+	onClick,
+	onHoverChange,
+	children,
+}: {
+	innerWidth: number
+	selected: boolean
+	hovered: boolean
+	fg: string
+	onClick: () => void
+	onHoverChange: (next: boolean) => void
+	children: ReactNode
+}) => {
+	const bg = selected ? colors.selectedBg : hovered ? rowHoverBackground() : undefined
+	const handleMouseDown = function (this: unknown, event: MouseEvent) {
+		if (event.button !== 0) return
+		onClick()
+	}
+	return (
+		<box
+			flexDirection="row"
+			height={1}
+			paddingLeft={1}
+			paddingRight={1}
+			onMouseDown={handleMouseDown}
+			onMouseOver={() => onHoverChange(true)}
+			onMouseOut={() => onHoverChange(false)}
+			backgroundColor={bg ?? colors.background}
+		>
+			<TextLine width={innerWidth} bg={bg} fg={fg}>
+				{children}
+			</TextLine>
+		</box>
+	)
+}
+
 // Docked left-rail file tree for the diff full-view. Renders in two modes:
 //
 //   1. Passive — picker inactive. Shows a compact directory tree with
 //      filetype icons, highlights the file the diff is currently scrolled
-//      to, and lets clicks toggle folders or jump to files.
+//      to, and lets clicks toggle folders or jump to files. Supports
+//      independent mouse-wheel scrolling and hover feedback.
 //   2. Picker — picker active (changedFilesModalActive). Shows the query
 //      at the top, the flat fuzzy-scored result set with filetype icons,
 //      and tracks the picker's own selection cursor.
 export const DiffFilePanel = ({ files, currentFileIndex, width, height, pickerActive, pickerQuery, pickerSelectedIndex, pickerResults, onSelectFile }: DiffFilePanelProps) => {
 	const [collapsedDirs, setCollapsedDirs] = useState<ReadonlySet<string>>(() => new Set())
+	const [manualScrollStart, setManualScrollStart] = useState<number | null>(null)
+	const { isHovered, onHoverChange } = useHoverState<string>()
+
+	const fileTree = useMemo(() => createDiffFileTree(files), [files])
 
 	useEffect(() => {
 		setCollapsedDirs(new Set())
+		setManualScrollStart(null)
 	}, [files])
 
 	useEffect(() => {
+		setManualScrollStart(null)
+	}, [currentFileIndex, pickerActive, pickerSelectedIndex, pickerQuery])
+
+	useEffect(() => {
 		if (pickerActive) return
-		const ancestors = ancestorDirPathsForFile(files, currentFileIndex)
-		if (ancestors.length === 0) return
+		const ancestors = fileTree.ancestorsByFileIndex.get(currentFileIndex)
+		if (!ancestors || ancestors.length === 0) return
 		setCollapsedDirs((current) => {
 			if (!ancestors.some((path) => current.has(path))) return current
 			const next = new Set(current)
 			for (const path of ancestors) next.delete(path)
 			return next
 		})
-	}, [files, currentFileIndex, pickerActive])
+	}, [fileTree, currentFileIndex, pickerActive])
 
 	const toggleDir = (path: string) => {
 		setCollapsedDirs((current) => {
@@ -116,16 +167,29 @@ export const DiffFilePanel = ({ files, currentFileIndex, width, height, pickerAc
 	const totalCount = files.length
 	const title = pickerActive ? `Files ${pickerResults.length}/${totalCount}` : `Files ${totalCount}`
 
-	const treeRows = useMemo(() => (pickerActive ? [] : buildDiffFileTree(files, collapsedDirs)), [files, collapsedDirs, pickerActive])
+	const treeRows = useMemo(() => (pickerActive ? [] : flattenDiffFileTree(fileTree, collapsedDirs)), [fileTree, collapsedDirs, pickerActive])
 
 	const rowCount = pickerActive ? pickerResults.length : treeRows.length
+	const maxScrollStart = Math.max(0, rowCount - visibleRows)
 	const rawSelected = pickerActive ? pickerSelectedIndex : treeRows.findIndex((row) => row.kind === "file" && row.index === currentFileIndex)
 	const selectedRow = rowCount === 0 ? 0 : Math.max(0, Math.min(rawSelected < 0 ? 0 : rawSelected, rowCount - 1))
-	const scrollStart = Math.min(Math.max(0, rowCount - visibleRows), Math.max(0, selectedRow - Math.floor(visibleRows / 2)))
+	const autoScrollStart = Math.min(maxScrollStart, Math.max(0, selectedRow - Math.floor(visibleRows / 2)))
+	const scrollStart = manualScrollStart === null ? autoScrollStart : Math.max(0, Math.min(maxScrollStart, manualScrollStart))
 	const visiblePickerSlice = pickerActive ? pickerResults.slice(scrollStart, scrollStart + visibleRows) : []
 	const visibleTreeSlice = pickerActive ? [] : treeRows.slice(scrollStart, scrollStart + visibleRows)
 	const renderedCount = rowCount === 0 ? 1 : pickerActive ? visiblePickerSlice.length : visibleTreeSlice.length
 	const blankRows = Math.max(0, visibleRows - renderedCount)
+
+	const handlePanelMouseScroll = function (this: unknown, event: MouseEvent) {
+		if (maxScrollStart <= 0) return
+		const direction = event.scroll?.direction
+		if (direction !== "up" && direction !== "down") return
+		const step = Math.max(3, event.scroll?.delta ?? 3)
+		const delta = direction === "up" ? -step : step
+		setManualScrollStart((current) => Math.max(0, Math.min(maxScrollStart, (current ?? autoScrollStart) + delta)))
+		event.preventDefault()
+		event.stopPropagation()
+	}
 
 	const hintItems = pickerActive
 		? [
@@ -134,13 +198,13 @@ export const DiffFilePanel = ({ files, currentFileIndex, width, height, pickerAc
 				{ key: "⎋", label: "back" },
 			]
 		: [
-				{ key: "[]", label: "prev/next" },
+				{ key: "[]", label: "file" },
 				{ key: "f", label: "filter" },
 				{ key: "⇧F", label: "hide" },
 			]
 
 	return (
-		<box width={width} height={height} flexDirection="column" backgroundColor={colors.background}>
+		<box width={width} height={height} flexDirection="column" backgroundColor={colors.background} onMouseScroll={handlePanelMouseScroll}>
 			<PaddedRow>
 				<PlainLine text={fitCell(title, innerWidth)} fg={colors.muted} />
 			</PaddedRow>
@@ -162,100 +226,96 @@ export const DiffFilePanel = ({ files, currentFileIndex, width, height, pickerAc
 				</PaddedRow>
 			) : pickerActive ? (
 				visiblePickerSlice.map((entry) => {
+					const rowKey = `picker:${entry.index}:${entry.file.name}`
 					const stats = diffFileStats(entry.file)
 					const statsText = diffFileStatsText(stats) || "0"
 					const statsWidth = Math.min(10, Math.max(3, statsText.length))
 					const icon = fileIconForPath(entry.file.name)
-					const iconPrefixWidth = 2
-					const nameWidth = Math.max(1, innerWidth - iconPrefixWidth - statsWidth - 1)
+					const nameWidth = Math.max(1, innerWidth - 2 - statsWidth - 1)
 					const isSelected = entry.index === pickerResults[selectedRow]?.index
-					const handleMouseDown = function (this: unknown, event: MouseEvent) {
-						if (event.button !== 0) return
-						onSelectFile(entry.index)
-					}
 					const truncated = truncatePath(entry.file.name, nameWidth)
 					// MatchedCell indices reference positions in the *original* string; if we
 					// head-truncated, those indices no longer line up, so drop the highlight.
 					const showMatches = Boolean(entry.matchIndexes && truncated === entry.file.name)
 					return (
-						<box
-							key={`${entry.index}:${entry.file.name}`}
-							flexDirection="row"
-							height={1}
-							paddingLeft={1}
-							paddingRight={1}
-							onMouseDown={handleMouseDown}
-							backgroundColor={isSelected ? colors.selectedBg : colors.background}
+						<PanelRowBox
+							key={rowKey}
+							innerWidth={innerWidth}
+							selected={isSelected}
+							hovered={isHovered(rowKey)}
+							fg={isSelected ? colors.selectedText : colors.text}
+							onClick={() => onSelectFile(entry.index)}
+							onHoverChange={onHoverChange(rowKey)}
 						>
-							<TextLine width={innerWidth} bg={isSelected ? colors.selectedBg : undefined} fg={isSelected ? colors.selectedText : colors.text}>
-								<span fg={icon.color}>{`${icon.glyph} `}</span>
-								{showMatches ? (
-									<MatchedCell text={truncated} width={nameWidth} query={pickerQuery} matchIndexes={entry.matchIndexes ?? []} />
-								) : (
-									<span fg={isSelected ? colors.selectedText : colors.text}>{fitCell(truncated, nameWidth)}</span>
-								)}
-								<span> </span>
-								<CompactFileStats stats={stats} width={statsWidth} selected={isSelected} />
-							</TextLine>
-						</box>
+							<span fg={icon.color}>{`${icon.glyph} `}</span>
+							{showMatches ? (
+								<MatchedCell text={truncated} width={nameWidth} query={pickerQuery} matchIndexes={entry.matchIndexes ?? []} />
+							) : (
+								<span fg={isSelected ? colors.selectedText : colors.text}>{fitCell(truncated, nameWidth)}</span>
+							)}
+							<span> </span>
+							<CompactFileStats stats={stats} width={statsWidth} selected={isSelected} />
+						</PanelRowBox>
 					)
 				})
 			) : (
 				visibleTreeSlice.map((row) => {
-					const indent = "  ".repeat(row.depth)
+					const indent = " ".repeat(row.depth)
 					if (row.kind === "dir") {
+						const rowKey = `dir:${row.path}`
+						const hovered = isHovered(rowKey)
 						const folder = folderIcon(row.collapsed)
 						const chevron = row.collapsed ? "▸" : "▾"
-						const prefixWidth = indent.length + 4
 						const countSuffix = row.collapsed ? ` ${row.fileCount}` : ""
-						const labelWidth = Math.max(1, innerWidth - prefixWidth - countSuffix.length)
+						const labelWidth = Math.max(1, innerWidth - indent.length - 3 - countSuffix.length)
 						const label = truncatePath(row.label, labelWidth)
-						const handleMouseDown = function (this: unknown, event: MouseEvent) {
-							if (event.button !== 0) return
-							toggleDir(row.path)
-						}
+						const fg = hovered ? colors.text : colors.muted
 						return (
-							<box key={`dir:${row.path}`} flexDirection="row" height={1} paddingLeft={1} paddingRight={1} onMouseDown={handleMouseDown} backgroundColor={colors.background}>
-								<TextLine width={innerWidth} fg={colors.muted}>
-									<span>{indent}</span>
-									<span fg={colors.muted}>{`${chevron} `}</span>
-									<span fg={folder.color}>{`${folder.glyph} `}</span>
-									<span fg={colors.muted}>{fitCell(label, labelWidth)}</span>
-									{countSuffix ? <span fg={colors.separator}>{countSuffix}</span> : null}
-								</TextLine>
-							</box>
+							<PanelRowBox
+								key={rowKey}
+								innerWidth={innerWidth}
+								selected={false}
+								hovered={hovered}
+								fg={fg}
+								onClick={() => toggleDir(row.path)}
+								onHoverChange={onHoverChange(rowKey)}
+							>
+								<span>{indent}</span>
+								<span fg={fg}>{chevron}</span>
+								<span fg={folder.color}>{`${folder.glyph} `}</span>
+								<span fg={fg}>{fitCell(label, labelWidth)}</span>
+								{countSuffix ? <span fg={colors.separator}>{countSuffix}</span> : null}
+							</PanelRowBox>
 						)
 					}
 
+					const rowKey = `file:${row.index}:${row.file.name}`
+					const status = diffFileStatus(row.file)
+					const showStatus = status !== "M"
 					const stats = diffFileStats(row.file)
 					const statsText = diffFileStatsText(stats) || "0"
 					const statsWidth = Math.min(10, Math.max(3, statsText.length))
 					const icon = fileIconForPath(row.file.name)
-					const prefixWidth = indent.length + 2
-					const nameWidth = Math.max(1, innerWidth - prefixWidth - statsWidth - 1)
+					const statusWidth = showStatus ? 2 : 0
+					const nameWidth = Math.max(1, innerWidth - indent.length - 2 - statusWidth - statsWidth - 1)
 					const isSelected = row.index === currentFileIndex
-					const handleMouseDown = function (this: unknown, event: MouseEvent) {
-						if (event.button !== 0) return
-						onSelectFile(row.index)
-					}
 					return (
-						<box
-							key={`file:${row.index}:${row.file.name}`}
-							flexDirection="row"
-							height={1}
-							paddingLeft={1}
-							paddingRight={1}
-							onMouseDown={handleMouseDown}
-							backgroundColor={isSelected ? colors.selectedBg : colors.background}
+						<PanelRowBox
+							key={rowKey}
+							innerWidth={innerWidth}
+							selected={isSelected}
+							hovered={isHovered(rowKey)}
+							fg={isSelected ? colors.selectedText : colors.text}
+							onClick={() => onSelectFile(row.index)}
+							onHoverChange={onHoverChange(rowKey)}
 						>
-							<TextLine width={innerWidth} bg={isSelected ? colors.selectedBg : undefined} fg={isSelected ? colors.selectedText : colors.text}>
-								<span>{indent}</span>
-								<span fg={icon.color}>{`${icon.glyph} `}</span>
-								<span fg={isSelected ? colors.selectedText : colors.text}>{fitCell(row.label, nameWidth)}</span>
-								<span> </span>
-								<CompactFileStats stats={stats} width={statsWidth} selected={isSelected} />
-							</TextLine>
-						</box>
+							<span>{indent}</span>
+							<span fg={icon.color}>{`${icon.glyph} `}</span>
+							<span fg={isSelected ? colors.selectedText : colors.text}>{fitCell(row.label, nameWidth)}</span>
+							{showStatus ? <span fg={diffFileStatusColor(status)}>{` ${status}`}</span> : null}
+							<span> </span>
+							<CompactFileStats stats={stats} width={statsWidth} selected={isSelected} />
+						</PanelRowBox>
 					)
 				})
 			)}

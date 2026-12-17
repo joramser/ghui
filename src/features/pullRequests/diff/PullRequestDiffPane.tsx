@@ -7,6 +7,7 @@ import {
 	diffCommentAnchorLabel,
 	diffCommentLineLabel,
 	diffFileStats,
+	diffFileStatus,
 	stackedDiffFileIndexAtLine,
 	type DiffView,
 	type PullRequestDiffState,
@@ -20,9 +21,9 @@ import { DiffStats } from "../diffStats.js"
 import { Divider, fitCell, PaddedRow, PlainLine, TextLine } from "../../../ui/primitives.js"
 import { shortRepoName } from "../presentation.js"
 import { diffViewport, diffViewportWidth, splitDiffWidths } from "./diffModel.js"
-import { fileIconForPath } from "./fileIcons.js"
-import { diffAnchorStyleKey, DiffRowView, type DiffRowStyle } from "./DiffRowView.js"
-import { highlightDiffFile, type DiffSyntax } from "./syntaxHighlight.js"
+import { diffFileStatusColor, fileIconForPath } from "./fileIcons.js"
+import { diffAnchorStyleKey, diffCellStyleFlags, DiffRowView, type DiffRowStyle } from "./DiffRowView.js"
+import { getCachedDiffSyntax, highlightDiffFile, type DiffSyntax } from "./syntaxHighlight.js"
 
 const DiffPaneHeader = ({ pullRequest, paneWidth, loadingIndicator }: { pullRequest: PullRequestItem; paneWidth: number; loadingIndicator: string }) => {
 	const stats = diffStatText(pullRequest, loadingIndicator)
@@ -67,13 +68,15 @@ const FileHeader = ({
 	suffixColor?: string
 }) => {
 	const counter = `${index + 1}/${count}`
+	const status = diffFileStatus(file)
 	const stats = diffFileStats(file)
 	const statsText = diffFileStatsText(stats)
 	const icon = fileIconForPath(file.name)
-	const nameWidth = Math.max(1, width - counter.length - statsText.length - suffix.length - 7)
+	const nameWidth = Math.max(1, width - counter.length - statsText.length - suffix.length - 9)
 	return (
 		<TextLine>
 			<span fg={colors.muted}>{counter} </span>
+			<span fg={diffFileStatusColor(status)}>{`${status} `}</span>
 			<span fg={icon.color}>{`${icon.glyph} `}</span>
 			<span fg={colors.text}>{fitCell(file.name, nameWidth)}</span>
 			{statsText ? <span fg={colors.muted}> </span> : null}
@@ -103,9 +106,10 @@ const VisibleDiffFile = ({
 	style: DiffRowStyle
 }) => {
 	const { file, index, digits, rows } = stackedFile
+	const cachedSyntax = getCachedDiffSyntax(file, themeId, themeGeneration)
 	const [highlight, setHighlight] = useState<{ file: typeof file; themeId: ThemeId; generation: number; syntax: DiffSyntax } | null>(null)
 	useEffect(() => {
-		if (!file.filetype) return
+		if (!file.filetype || cachedSyntax) return
 		let active = true
 		const timer = setTimeout(() => {
 			void highlightDiffFile(file, colors, themeId, themeGeneration).then((syntax) => {
@@ -116,8 +120,9 @@ const VisibleDiffFile = ({
 			active = false
 			clearTimeout(timer)
 		}
-	}, [file, themeId, themeGeneration])
-	const syntax = highlight?.file === file && highlight.themeId === themeId && highlight.generation === themeGeneration ? highlight.syntax : null
+	}, [file, themeId, themeGeneration, cachedSyntax])
+	const syntax = cachedSyntax ?? (highlight?.file === file && highlight.themeId === themeId && highlight.generation === themeGeneration ? highlight.syntax : null)
+	const themeKey = `${themeId}:${themeGeneration}`
 	return (
 		<box height={to - from} width={width} flexDirection="column" flexShrink={0}>
 			{rows.slice(from, to).map((row, i) => {
@@ -132,8 +137,11 @@ const VisibleDiffFile = ({
 					case "file-separator":
 					case "file-header-divider":
 						return <Divider key={key} width={width} />
-					default:
-						return <DiffRowView key={key} row={row} width={width} digits={digits} fileIndex={index} syntax={syntax} style={style} />
+					default: {
+						const leftFlags = row.kind === "unified-line" ? diffCellStyleFlags(row.cell, index, style) : row.kind === "split-line" ? diffCellStyleFlags(row.left, index, style) : 0
+						const rightFlags = row.kind === "split-line" ? diffCellStyleFlags(row.right, index, style) : 0
+						return <DiffRowView key={key} row={row} width={width} digits={digits} syntax={syntax} themeKey={themeKey} leftFlags={leftFlags} rightFlags={rightFlags} />
+					}
 				}
 			})}
 		</box>
@@ -185,6 +193,20 @@ export const PullRequestDiffPane = ({
 	const range = useMemo(() => new Set(selectedRangeAnchors.map(diffAnchorStyleKey)), [selectedRangeAnchors])
 	const threads = useMemo(() => new Set(threadAnchors.map(diffAnchorStyleKey)), [threadAnchors])
 	const style = { selected: selectedCommentAnchor ? diffAnchorStyleKey(selectedCommentAnchor) : null, range, threads }
+	const prefetchBaseIndex = stackedFiles.length > 0 ? Math.max(0, stackedDiffFileIndexAtLine(stackedFiles, Math.max(0, Math.floor(scrollTop)))) : -1
+
+	useEffect(() => {
+		if (prefetchBaseIndex < 0) return
+		const candidates = [stackedFiles[prefetchBaseIndex - 1]?.file, stackedFiles[prefetchBaseIndex + 1]?.file]
+		const timer = setTimeout(() => {
+			for (const candidate of candidates) {
+				if (candidate?.filetype && !getCachedDiffSyntax(candidate, themeId, themeGeneration)) {
+					void highlightDiffFile(candidate, colors, themeId, themeGeneration)
+				}
+			}
+		}, 40)
+		return () => clearTimeout(timer)
+	}, [stackedFiles, prefetchBaseIndex, themeId, themeGeneration])
 
 	if (!pullRequest) {
 		return <LoadingPane content={{ title: "No pull request selected", hint: "Press b to go back" }} width={paneWidth} height={height} />

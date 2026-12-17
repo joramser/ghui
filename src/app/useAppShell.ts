@@ -1,7 +1,7 @@
 import { RegistryContext, useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import { useRenderer, useTerminalDimensions } from "@opentui/react"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-import { useContext, useEffect, useRef, useState } from "react"
+import { useContext, useEffect, useMemo, useRef, useState } from "react"
 import type { AppCommand } from "./commands/palette.js"
 
 import { colors } from "../preferences/colors.js"
@@ -51,6 +51,7 @@ import { useDiffViewState } from "../features/pullRequests/diff/useDiffViewState
 import { useViewModeState } from "./workspace/useViewModeState.js"
 import { DIFF_FILE_PANEL_AUTO_THRESHOLD, diffFilePanelOverrideAtom, selectedDiffKeyAtom, selectedDiffStateAtom } from "../features/pullRequests/diff/atoms.js"
 import { diffCommentThreadMapKey } from "../features/pullRequests/diff/comments.js"
+import { formatDiffSelectionForCopy } from "../features/pullRequests/diff/diff.js"
 import { diffViewportWidth } from "../features/pullRequests/diff/diffModel.js"
 import { useDiffLocationPreservation } from "../features/pullRequests/diff/useDiffLocationPreservation.js"
 import { showScrollbarsAtom, themeIdAtom } from "../preferences/themeAtoms.js"
@@ -400,6 +401,7 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		syncDiffScrollState,
 		ensureDiffLineVisible,
 		jumpDiffFile,
+		jumpDiffHunk,
 		selectDiffFile,
 		openChangedFilesModal,
 		selectChangedFile,
@@ -610,6 +612,10 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 		setFilterDraft,
 	})
 
+	const diffSelectionCopy = useMemo(
+		() => formatDiffSelectionForCopy(selectedDiffCommentAnchor, selectedDiffCommentRangeAnchors),
+		[selectedDiffCommentAnchor, selectedDiffCommentRangeAnchors],
+	)
 	const { commandPaletteCommands, selectedCommandIndex, selectedCommand, runCommand, runCommandById } = useCommandRegistry({
 		commandPaletteActive,
 		commandPalette,
@@ -620,6 +626,8 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 			readyDiffFileCount: readyDiffFiles.length,
 			diffFileIndex,
 			selectedDiffCommentAnchorLabel: selectedDiffCommentLabel,
+			selectedDiffCopyText: diffSelectionCopy?.text ?? null,
+			selectedDiffCopyLineCount: diffSelectionCopy?.lineCount ?? 0,
 			selectedDiffCommentThreadCount: selectedDiffCommentThread.length,
 			hasDiffCommentThreads: diffCommentThreadAnchors.length > 0,
 			diffRangeActive: diffCommentRangeActive,
@@ -649,6 +657,7 @@ export const useAppShell = ({ systemThemeGeneration, onRefreshSystemTheme }: Use
 			setDiffFilePanelOverride(!currentlyVisible)
 		},
 		jumpDiffFile,
+		jumpDiffHunk,
 		moveDiffCommentThread,
 		openSelectedDiffComment,
 		toggleDiffCommentRange,

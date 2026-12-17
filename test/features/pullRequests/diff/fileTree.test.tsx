@@ -4,7 +4,7 @@ import { act } from "react"
 import type { DiffFilePatch } from "../../../../src/features/pullRequests/diff/diff.js"
 import { DiffFilePanel } from "../../../../src/features/pullRequests/diff/DiffFilePanel.js"
 import { fileIconForPath, folderIcon } from "../../../../src/features/pullRequests/diff/fileIcons.js"
-import { ancestorDirPathsForFile, buildDiffFileTree } from "../../../../src/features/pullRequests/diff/fileTree.js"
+import { ancestorDirPathsForFile, buildDiffFileTree, orderDiffFilesInTreeOrder } from "../../../../src/features/pullRequests/diff/fileTree.js"
 
 const patchFile = (name: string, patch = "@@ -1,1 +1,2 @@\n a\n+b"): DiffFilePatch => ({ name, filetype: undefined, patch })
 
@@ -41,6 +41,12 @@ describe("diff file tree", () => {
 			"  dir:tests(1)",
 			"    file:test_pipelines.py#2",
 			"file:README.md#0",
+		])
+		expect(orderDiffFilesInTreeOrder(files).map((file) => file.name)).toEqual([
+			"mcp/server/src/mcp_server/firestore/pipelines.py",
+			"mcp/server/src/mcp_server/firestore/queries.py",
+			"mcp/server/tests/test_pipelines.py",
+			"README.md",
 		])
 	})
 
@@ -92,6 +98,46 @@ describe("diff file tree", () => {
 				await setup.mockMouse.click(4, 4)
 			})
 			expect(selected).toEqual([0])
+		} finally {
+			await act(async () => {
+				await setup.dispose()
+			})
+		}
+	})
+
+	test("scrolls independently with mouse wheel and shows added file status badge", async () => {
+		const files = Array.from({ length: 12 }, (_, index) =>
+			patchFile(
+				`src/file-${String(index).padStart(2, "0")}.ts`,
+				index === 0 ? "--- /dev/null\n+++ b/src/file-00.ts\n@@ -0,0 +1 @@\n+export const x = 1" : "@@ -1,1 +1,2 @@\n a\n+b",
+			),
+		)
+		const setup = await testRender(
+			<DiffFilePanel
+				files={files}
+				currentFileIndex={0}
+				width={30}
+				height={8}
+				pickerActive={false}
+				pickerQuery=""
+				pickerSelectedIndex={0}
+				pickerResults={[]}
+				onSelectFile={() => {}}
+			/>,
+			{ width: 30, height: 8, useMouse: true },
+		)
+		try {
+			const initial = await setup.waitForFrame((text) => text.includes("file-00.ts"))
+			expect(initial).toContain(" A ")
+			expect(initial).not.toContain("file-11.ts")
+
+			await act(async () => {
+				await setup.mockMouse.scroll(4, 3, "down")
+				await setup.mockMouse.scroll(4, 3, "down")
+				await setup.mockMouse.scroll(4, 3, "down")
+			})
+			const scrolled = await setup.waitForFrame((text) => text.includes("file-11.ts"))
+			expect(scrolled).toContain("file-11.ts")
 		} finally {
 			await act(async () => {
 				await setup.dispose()

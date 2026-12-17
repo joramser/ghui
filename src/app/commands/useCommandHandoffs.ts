@@ -18,6 +18,7 @@ export interface UseCommandHandoffsInput {
 	readonly openChangedFilesModal: () => void
 	readonly toggleDiffFilePanel: () => void
 	readonly jumpDiffFile: (direction: 1 | -1) => void
+	readonly jumpDiffHunk: (direction: 1 | -1) => void
 	readonly moveDiffCommentThread: (direction: 1 | -1) => void
 	readonly openSelectedDiffComment: () => void
 	readonly toggleDiffCommentRange: () => void
@@ -42,6 +43,7 @@ export const useCommandHandoffs = ({
 	openChangedFilesModal,
 	toggleDiffFilePanel,
 	jumpDiffFile,
+	jumpDiffHunk,
 	moveDiffCommentThread,
 	openSelectedDiffComment,
 	toggleDiffCommentRange,
@@ -70,6 +72,8 @@ export const useCommandHandoffs = ({
 	useEffect(() => registerHandoff("toggleDiffFilePanel", toggleDiffFilePanel), [toggleDiffFilePanel])
 	useEffect(() => registerHandoff("jumpDiffFileNext", () => jumpDiffFile(1)), [jumpDiffFile])
 	useEffect(() => registerHandoff("jumpDiffFilePrevious", () => jumpDiffFile(-1)), [jumpDiffFile])
+	useEffect(() => registerHandoff("jumpDiffHunkNext", () => jumpDiffHunk(1)), [jumpDiffHunk])
+	useEffect(() => registerHandoff("jumpDiffHunkPrevious", () => jumpDiffHunk(-1)), [jumpDiffHunk])
 	useEffect(() => registerHandoff("moveDiffCommentThreadNext", () => moveDiffCommentThread(1)), [moveDiffCommentThread])
 	useEffect(() => registerHandoff("moveDiffCommentThreadPrevious", () => moveDiffCommentThread(-1)), [moveDiffCommentThread])
 	useEffect(() => registerHandoff("openSelectedDiffComment", openSelectedDiffComment), [openSelectedDiffComment])

@@ -44,6 +44,9 @@ export const buildDiffViewCtx = ({
 	toggleFilePanel: () => runCommandById("diff.toggle-file-panel"),
 	nextFile: () => runCommandById("diff.next-file"),
 	previousFile: () => runCommandById("diff.previous-file"),
+	nextHunk: () => runCommandById("diff.next-hunk"),
+	previousHunk: () => runCommandById("diff.previous-hunk"),
+	copyLines: () => runCommandById("diff.copy-lines"),
 	openInBrowser: () => runCommandById("pull.open-browser"),
 	openInEditor: () => runCommandById("pull.open-editor"),
 })

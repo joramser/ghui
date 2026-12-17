@@ -1,10 +1,18 @@
 import { describe, expect, test } from "bun:test"
 import { colors, isHexColor, mixHex, surfaceBackground, themeDefinitions } from "../../../../src/preferences/colors.js"
 import { diffLanguage } from "../../../../src/features/pullRequests/diff/diffLanguage.js"
-import { buildStackedDiffFiles, diffAnchorAtRenderLine, getStackedDiffCommentAnchors, type DiffFilePatch } from "../../../../src/features/pullRequests/diff/diff.js"
+import {
+	adjacentDiffHunkTarget,
+	buildStackedDiffFiles,
+	diffAnchorAtRenderLine,
+	diffFileStatus,
+	formatDiffSelectionForCopy,
+	getStackedDiffCommentAnchors,
+	type DiffFilePatch,
+} from "../../../../src/features/pullRequests/diff/diff.js"
 import { diffViewport, expandDiffTabs, layoutDiffFile, sliceDiffText, splitDiffWidths } from "../../../../src/features/pullRequests/diff/diffModel.js"
 import { diffLineGutter } from "../../../../src/features/pullRequests/diff/DiffRowView.js"
-import { highlightDiffFile, mergeAndSliceSpans } from "../../../../src/features/pullRequests/diff/syntaxHighlight.js"
+import { getCachedDiffSyntax, highlightDiffFile, mergeAndSliceSpans } from "../../../../src/features/pullRequests/diff/syntaxHighlight.js"
 import { wordDiff } from "../../../../src/features/pullRequests/diff/wordDiff.js"
 
 const file = (patch: string, filetype = "typescript"): DiffFilePatch => ({ name: "test.ts", patch, filetype })
@@ -61,6 +69,27 @@ describe("diff row model", () => {
 		expect(diffViewport(100, 50.9, 10)).toEqual({ start: 35, end: 75 })
 		expect(diffViewport(100, 90, 10)).toEqual({ start: 75, end: 100 })
 		expect(diffViewport(10, 100, 10)).toEqual({ start: 10, end: 10 })
+	})
+
+	test("detects file statuses, jumps across hunks, and formats copied lines cleanly", () => {
+		expect(diffFileStatus(file("--- /dev/null\n+++ b/new.ts\n@@ -0,0 +1 @@\n+x"))).toBe("A")
+		expect(diffFileStatus(file("--- a/old.ts\n+++ /dev/null\n@@ -1 +0,0 @@\n-x"))).toBe("D")
+		expect(diffFileStatus(file("rename from a.ts\nrename to b.ts\n@@ -1 +1 @@\n x"))).toBe("R")
+		expect(diffFileStatus(change)).toBe("M")
+
+		const stacked = buildStackedDiffFiles([file("@@ -1,1 +1,1 @@\n-a\n+b\n@@ -10,1 +10,1 @@\n-c\n+d"), file("@@ -1,1 +1,1 @@\n+e")], "unified", "none", 80)
+		const anchors = getStackedDiffCommentAnchors(stacked)
+		const firstHunk = adjacentDiffHunkTarget(stacked, anchors, null, 1)
+		const secondHunk = adjacentDiffHunkTarget(stacked, anchors, firstHunk!.anchor, 1)
+		const thirdHunk = adjacentDiffHunkTarget(stacked, anchors, secondHunk!.anchor, 1)
+		expect(firstHunk?.anchor.text).toBe("a")
+		expect(secondHunk?.anchor.text).toBe("c")
+		expect(thirdHunk?.anchor.text).toBe("e")
+		expect(adjacentDiffHunkTarget(stacked, anchors, thirdHunk!.anchor, 1)).toBeNull()
+		expect(adjacentDiffHunkTarget(stacked, anchors, thirdHunk!.anchor, -1)?.anchor.text).toBe("c")
+
+		expect(formatDiffSelectionForCopy(anchors[0]!, [])).toEqual({ text: "a", lineCount: 1 })
+		expect(formatDiffSelectionForCopy(anchors[0]!, anchors.slice(0, 2))).toEqual({ text: "a\nb", lineCount: 2 })
 	})
 })
 
@@ -142,5 +171,6 @@ describe("diff highlighting", () => {
 		const lineText = 'snapshot = pipeline.execute("ok")'
 		const callOffset = lineText.indexOf("execute")
 		expect(syntax.new.get(2)?.find((span) => span.start <= callOffset && span.end > callOffset)).toMatchObject({ fg: system.colors.status.passing })
+		expect(getCachedDiffSyntax(python, "system", 0)).toBe(syntax)
 	})
 })

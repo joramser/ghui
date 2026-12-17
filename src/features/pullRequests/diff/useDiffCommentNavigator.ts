@@ -5,6 +5,7 @@ import {
 	type DiffFilePatch,
 	type StackedDiffCommentAnchor,
 	type StackedDiffFilePatch,
+	adjacentDiffHunkTarget,
 	diffAnchorOnSide,
 	diffAnchorAtRenderLine,
 	diffCommentLocationKey,
@@ -57,6 +58,7 @@ export interface DiffCommentNavigator {
 	readonly scrollToDiffFile: (index: number) => void
 	readonly selectDiffFile: (index: number) => void
 	readonly jumpDiffFile: (delta: 1 | -1) => void
+	readonly jumpDiffHunk: (delta: 1 | -1) => void
 	readonly openChangedFilesModal: () => void
 	readonly selectChangedFile: () => void
 	readonly navigableDiffCommentAnchors: () => readonly StackedDiffCommentAnchor[]
@@ -156,12 +158,32 @@ export const useDiffCommentNavigator = (input: DiffCommentNavigatorInput): DiffC
 		const targetSide = diffPreferredSide ?? selectedDiffCommentAnchor?.side
 		const nextAnchor =
 			diffCommentAnchors.find((anchor) => anchor.fileIndex === nextIndex && anchor.side === targetSide) ?? diffCommentAnchors.find((anchor) => anchor.fileIndex === nextIndex)
-		if (nextAnchor) setDiffCommentAnchorIndex(diffCommentAnchors.indexOf(nextAnchor))
+		if (nextAnchor) {
+			if (nextAnchor !== selectedDiffCommentAnchor) suppressNextDiffCommentScrollRef.current = true
+			setDiffCommentAnchorIndex(diffCommentAnchors.indexOf(nextAnchor))
+		}
 		scrollToDiffFile(nextIndex)
 	}
 
 	const jumpDiffFile = (delta: 1 | -1) => {
 		selectDiffFile(diffFileIndex + delta)
+	}
+
+	const jumpDiffHunk = (delta: 1 | -1) => {
+		const target = adjacentDiffHunkTarget(stackedDiffFiles, diffCommentAnchors, selectedDiffCommentAnchor, delta, diffPreferredSide)
+		if (!target) return
+		setDiffCommentRangeStartIndex(null)
+		const scroll = diffScrollRef.current
+		if (scroll) {
+			const viewportHeight = Math.max(1, scroll.viewport.height)
+			const maxScrollTop = Math.max(0, scroll.scrollHeight - viewportHeight)
+			const targetTop = Math.max(0, Math.min(maxScrollTop, target.headerRenderLine - DIFF_STICKY_HEADER_LINES))
+			suppressNextDiffCommentScrollRef.current = true
+			scroll.scrollTo({ x: 0, y: targetTop })
+			syncDiffScrollState()
+		}
+		setDiffCommentAnchorIndex(diffCommentAnchors.indexOf(target.anchor))
+		setDiffFileIndex(target.anchor.fileIndex)
 	}
 
 	const openChangedFilesModal = () => {
@@ -187,10 +209,29 @@ export const useDiffCommentNavigator = (input: DiffCommentNavigatorInput): DiffC
 		const anchors = navigableDiffCommentAnchors()
 		if (anchors.length === 0) return
 		const currentAnchor = selectedDiffCommentAnchor && anchors.includes(selectedDiffCommentAnchor) ? selectedDiffCommentAnchor : anchors[0]
+		const scroll = diffScrollRef.current
+		if (scroll && currentAnchor && !diffCommentRangeActive && !options.preserveViewportRow) {
+			const visibleTop = Math.floor(scroll.scrollTop) + DIFF_STICKY_HEADER_LINES
+			const visibleBottom = Math.floor(scroll.scrollTop) + Math.max(1, scroll.viewport.height)
+			const isVisible = currentAnchor.endRenderLine >= visibleTop && currentAnchor.renderLine < visibleBottom
+			if (!isVisible) {
+				const targetSide = diffPreferredSide ?? currentAnchor.side
+				const inView = anchors.filter((anchor) => anchor.endRenderLine >= visibleTop && anchor.renderLine < visibleBottom)
+				if (inView.length > 0) {
+					const edgeRow = delta > 0 ? inView[0]!.renderLine : inView[inView.length - 1]!.renderLine
+					const snapped = inView.find((anchor) => anchor.renderLine === edgeRow && anchor.side === targetSide) ?? inView.find((anchor) => anchor.renderLine === edgeRow)
+					if (snapped) {
+						suppressNextDiffCommentScrollRef.current = true
+						setDiffCommentAnchorIndex(diffCommentAnchors.indexOf(snapped))
+						setDiffFileIndex(snapped.fileIndex)
+						return
+					}
+				}
+			}
+		}
 		const nextAnchor = verticalDiffAnchor(anchors, currentAnchor ?? null, delta, diffPreferredSide)
 		if (!nextAnchor) return
 		if (options.preserveViewportRow) {
-			const scroll = diffScrollRef.current
 			if (scroll && currentAnchor) {
 				const maxScreenOffset = Math.max(DIFF_STICKY_HEADER_LINES, scroll.viewport.height - 2)
 				const screenOffset = Math.max(DIFF_STICKY_HEADER_LINES, Math.min(maxScreenOffset, currentAnchor.renderLine - scroll.scrollTop))
@@ -243,7 +284,17 @@ export const useDiffCommentNavigator = (input: DiffCommentNavigatorInput): DiffC
 		const stackedFile = stackedDiffFiles[fileIndex]
 		if (!stackedFile || renderLine < stackedFile.diffStartLine || renderLine >= stackedFile.diffStartLine + stackedFile.diffHeight) return
 		const fileAnchors = diffCommentAnchors.filter((anchor) => anchor.fileIndex === fileIndex)
-		const nextAnchor = diffAnchorAtRenderLine(fileAnchors, renderLine, side)
+		let nextAnchor = diffAnchorAtRenderLine(fileAnchors, renderLine, side)
+		if (!nextAnchor) {
+			const fileOffset = stackedFile.headerLine - (stackedFile.index > 0 ? 1 : 0)
+			const clickedRow = stackedFile.rows[renderLine - fileOffset]
+			if (clickedRow?.kind === "hunk-header") {
+				const firstInHunk = fileAnchors.find((anchor) => anchor.renderLine > renderLine)
+				if (firstInHunk) {
+					nextAnchor = (side ? fileAnchors.find((anchor) => anchor.renderLine === firstInHunk.renderLine && anchor.side === side) : undefined) ?? firstInHunk
+				}
+			}
+		}
 		if (!nextAnchor) return
 		if (nextAnchor !== selectedDiffCommentAnchor) suppressNextDiffCommentScrollRef.current = true
 		setDiffPreferredSide(side ?? nextAnchor.side)
@@ -326,6 +377,7 @@ export const useDiffCommentNavigator = (input: DiffCommentNavigatorInput): DiffC
 		scrollToDiffFile,
 		selectDiffFile,
 		jumpDiffFile,
+		jumpDiffHunk,
 		openChangedFilesModal,
 		selectChangedFile,
 		navigableDiffCommentAnchors,

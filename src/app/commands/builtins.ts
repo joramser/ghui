@@ -20,6 +20,7 @@ import { pushToastEffect } from "../notice/toasts.js"
 import { type PullRequestUserQueueMode, pullRequestQueueModes } from "../../features/pullRequests/model/domain.js"
 import { pullRequestMetadataText } from "../../features/pullRequests/presentation.js"
 import { labelCacheAtom, selectedPullRequestAtom } from "../../features/pullRequests/atoms.js"
+import { commandRuntimeAtom } from "./runtimeAtom.js"
 import {
 	changedFilesReasonAtom,
 	changedFilesSubtitleAtom,
@@ -609,6 +610,44 @@ export const globalCommands: readonly CommandDefinition[] = [
 		shortcut: "[",
 		disabledReason: changedFilesReasonAtom,
 		run: Effect.sync(() => invokeHandoff("jumpDiffFilePrevious")),
+	}),
+	defineCommand({
+		id: "diff.next-hunk",
+		title: "Next diff hunk",
+		scope: "Diff",
+		subtitle: diffCommentAnchorSubtitleAtom,
+		shortcut: "}",
+		disabledReason: changedFilesReasonAtom,
+		keywords: ["hunk", "change", "jump"],
+		run: Effect.sync(() => invokeHandoff("jumpDiffHunkNext")),
+	}),
+	defineCommand({
+		id: "diff.previous-hunk",
+		title: "Previous diff hunk",
+		scope: "Diff",
+		subtitle: diffCommentAnchorSubtitleAtom,
+		shortcut: "{",
+		disabledReason: changedFilesReasonAtom,
+		keywords: ["hunk", "change", "jump"],
+		run: Effect.sync(() => invokeHandoff("jumpDiffHunkPrevious")),
+	}),
+	defineCommand({
+		id: "diff.copy-lines",
+		title: "Copy selected diff line or range",
+		scope: "Diff",
+		subtitle: diffCommentAnchorSubtitleAtom,
+		shortcut: "y",
+		disabledReason: selectedDiffLineReasonAtom,
+		keywords: ["clipboard", "yank", "copy", "code"],
+		run: Effect.gen(function* () {
+			const { selectedDiffCopyText, selectedDiffCopyLineCount } = yield* Atom.get(commandRuntimeAtom)
+			if (selectedDiffCopyText === null) return
+			const label = selectedDiffCopyLineCount > 1 ? `Copied ${selectedDiffCopyLineCount} lines` : "Copied line"
+			yield* Clipboard.use((clipboard) => clipboard.copy(selectedDiffCopyText)).pipe(
+				Effect.tap(() => pushToastEffect(label, "success")),
+				Effect.catch(flashErrorEffect),
+			)
+		}),
 	}),
 	defineCommand({
 		id: "diff.open-comment-target",

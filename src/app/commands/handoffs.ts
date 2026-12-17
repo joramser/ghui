@@ -33,6 +33,8 @@ type Handoff =
 	| "toggleDiffFilePanel"
 	| "jumpDiffFileNext"
 	| "jumpDiffFilePrevious"
+	| "jumpDiffHunkNext"
+	| "jumpDiffHunkPrevious"
 	| "moveDiffCommentThreadNext"
 	| "moveDiffCommentThreadPrevious"
 	| "openSelectedDiffComment"

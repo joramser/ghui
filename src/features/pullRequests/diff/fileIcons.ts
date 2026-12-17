@@ -1,4 +1,5 @@
 import { colors } from "../../../preferences/colors.js"
+import type { DiffFileStatus } from "./diff.js"
 
 export interface FileIcon {
 	readonly glyph: string
@@ -13,6 +14,19 @@ export const folderIcon = (collapsed: boolean): FileIcon => ({
 	glyph: collapsed ? folderClosedGlyph : folderOpenGlyph,
 	color: colors.muted,
 })
+
+export const diffFileStatusColor = (status: DiffFileStatus): string => {
+	switch (status) {
+		case "A":
+			return colors.status.passing
+		case "D":
+			return colors.status.failing
+		case "R":
+			return colors.status.review
+		default:
+			return colors.status.pending
+	}
+}
 
 const iconByExtension = (ext: string): FileIcon | null => {
 	switch (ext) {

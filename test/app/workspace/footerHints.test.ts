@@ -69,12 +69,12 @@ describe("resolveFooterHints", () => {
 		expect(rendered).toBe("b back  d diff  c comments  a checks  y copy  o browser  e editor  t labels  r refresh  ⇧Y meta  ? commands")
 	})
 
-	test("diff view omits obvious line/open hints and surfaces files, range, threads, split, panel, browser, editor", () => {
-		const normal = formatHints(baseCtx({ width: 120, diffFullView: true }))
-		expect(normal).toBe("b back  f files  v range  n/p thread  w wrap  ⇧V split  ⇧F panel  [] file  o browser  e editor  r reload  ? commands")
+	test("diff view omits obvious line/open hints and surfaces files, range, copy, hunks, threads, split, panel, browser, editor", () => {
+		const normal = formatHints(baseCtx({ width: 140, diffFullView: true }))
+		expect(normal).toBe("b back  f files  v range  y copy  {} hunk  [] file  n/p thread  w wrap  ⇧V split  ⇧F panel  o browser  e editor  r reload  ? commands")
 
 		const range = formatHints(baseCtx({ width: 120, diffFullView: true, diffRangeActive: true }))
-		expect(range).toBe("enter comment  v clear  ? commands")
+		expect(range).toBe("enter comment  y copy  v clear  ? commands")
 	})
 
 	test("comments view omits arrow move, keeps enter reply only on real comments, and appends ? commands", () => {

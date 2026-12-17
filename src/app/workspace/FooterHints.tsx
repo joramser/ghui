@@ -34,6 +34,7 @@ const diffViewHints = (ctx: HintsContext, compact: boolean): HintPlan => {
 		return {
 			items: [
 				{ key: "enter", label: "comment" },
+				{ key: "y", label: "copy" },
 				{ key: "v", label: "clear" },
 			],
 			trailing: commandsHint(compact),
@@ -45,11 +46,13 @@ const diffViewHints = (ctx: HintsContext, compact: boolean): HintPlan => {
 			{ key: "b", label: "back" },
 			{ key: "f", label: "files" },
 			{ key: "v", label: "range" },
+			{ key: "y", label: "copy" },
+			{ key: "{}", label: "hunk" },
+			{ key: "[]", label: "file" },
 			{ key: "n/p", label: "thread" },
 			{ key: "w", label: "wrap" },
 			{ key: "⇧V", label: "split" },
 			{ key: "⇧F", label: "panel" },
-			{ key: "[]", label: "file" },
 			{ key: "o", label: compact ? "open" : "browser" },
 			{ key: "e", label: "editor" },
 			{ key: "r", label: "reload" },
